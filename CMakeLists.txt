@@ -44,23 +44,30 @@ endif()
 set(AUDCALC_SOURCES
     src/main.cpp
     src/core/Track.hpp
+    src/core/StreamInfo.hpp
     src/core/ConfigManager.hpp   src/core/ConfigManager.cpp
     src/core/DatabaseManager.hpp src/core/DatabaseManager.cpp
     src/core/QueueManager.hpp    src/core/QueueManager.cpp
-    src/engine/MpvEngine.hpp       src/engine/MpvEngine.cpp
-    src/engine/MpvVideoWidget.hpp  src/engine/MpvVideoWidget.cpp
-    src/engine/YtDlpEngine.hpp     src/engine/YtDlpEngine.cpp
+    src/engine/MpvEngine.hpp          src/engine/MpvEngine.cpp
+    src/engine/MpvVideoWidget.hpp     src/engine/MpvVideoWidget.cpp
+    src/engine/YtDlpEngine.hpp        src/engine/YtDlpEngine.cpp
+    src/engine/PlaybackController.hpp src/engine/PlaybackController.cpp
     src/providers/IProvider.hpp
+    src/providers/TrackMatcher.hpp       src/providers/TrackMatcher.cpp
     src/providers/YouTubeProvider.hpp    src/providers/YouTubeProvider.cpp
     src/providers/SoundCloudProvider.hpp src/providers/SoundCloudProvider.cpp
     src/providers/SpotifyProvider.hpp    src/providers/SpotifyProvider.cpp
     src/providers/SearchAggregator.hpp   src/providers/SearchAggregator.cpp
+    src/ui/UiUtils.hpp
+    src/ui/CoverLoader.hpp     src/ui/CoverLoader.cpp
     src/ui/MainWindow.hpp      src/ui/MainWindow.cpp
     src/ui/SearchView.hpp      src/ui/SearchView.cpp
+    src/ui/LibraryView.hpp     src/ui/LibraryView.cpp
     src/ui/QueuePanel.hpp      src/ui/QueuePanel.cpp
     src/ui/PlayerBar.hpp       src/ui/PlayerBar.cpp
     src/ui/NowPlayingView.hpp  src/ui/NowPlayingView.cpp
     src/ui/SettingsDialog.hpp  src/ui/SettingsDialog.cpp
+    src/ui/MprisService.hpp    src/ui/MprisService.cpp
     resources/resources.qrc
 )
 

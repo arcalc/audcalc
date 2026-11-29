@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=audcalc
+GenericName=Music and Video Player
+Comment=Play YouTube, Spotify and SoundCloud from one search bar
+Exec=audcalc
+Icon=audcalc
+Terminal=false
+StartupNotify=true
+StartupWMClass=audcalc
+Categories=AudioVideo;Audio;Player;Qt;
+Keywords=music;video;youtube;spotify;soundcloud;mpv;player;

@@ -84,13 +84,15 @@ Put `libmpv-2.dll` and `yt-dlp.exe` next to `audcalc.exe`, or run `packaging\win
 VERSION         single source of the version number (read by CMake)
 install.sh      Linux one-line installer
 install.ps1     Windows one-line installer
+CMakeLists.txt
 src/main.cpp
-src/core/       Track types, ConfigManager, DatabaseManager, QueueManager
-src/engine/     MpvEngine, MpvVideoWidget, YtDlpEngine
-src/providers/  IProvider, YouTube, SoundCloud, Spotify, SearchAggregator
-src/ui/         MainWindow, SearchView, QueuePanel, PlayerBar, NowPlayingView, SettingsDialog
-resources/      resources.qrc, styles/light.qss, styles/dark.qss
-packaging/      linux (PKGBUILD, .desktop), windows (build script, installer)
+src/core/       Track types, StreamInfo, ConfigManager, DatabaseManager, QueueManager
+src/engine/     MpvEngine, MpvVideoWidget, YtDlpEngine, PlaybackController
+src/providers/  IProvider, YouTube, SoundCloud, Spotify, SearchAggregator, TrackMatcher
+src/ui/         MainWindow, SearchView, LibraryView, QueuePanel, PlayerBar, NowPlayingView,
+                SettingsDialog, CoverLoader, MprisService (Linux D-Bus)
+resources/      resources.qrc, styles/light.qss, styles/dark.qss, icons/audcalc.svg
+packaging/      linux (PKGBUILD, .desktop), windows (build_windows.ps1, installer.iss)
 website/        index.html
 ```
 
@@ -102,10 +104,6 @@ Resource paths are `:/styles/light.qss` and `:/styles/dark.qss`.
 |---|---|---|
 | Config | `~/.config/audcalc` | `%APPDATA%\audcalc` |
 | Cache | `~/.cache/audcalc` | `%LOCALAPPDATA%\audcalc\cache` |
-
-## Delivery status
-
-This repository is delivered in three parts. Part 1 (this commit) has the website, `CMakeLists.txt`, `README.md`, `main.cpp` and `Track.hpp`. The project does not build until Parts 2 (core, engine, providers) and 3 (UI, resources, packaging) are added.
 
 ## Legal
 

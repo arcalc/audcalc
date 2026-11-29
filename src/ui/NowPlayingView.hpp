@@ -1,0 +1,52 @@
+#pragma once
+
+#include <QUrl>
+#include <QWidget>
+
+#include "core/Track.hpp"
+
+class QLabel;
+class QStackedLayout;
+
+namespace audcalc {
+
+class MpvEngine;
+class MpvVideoWidget;
+class VisualizerWidget;
+
+// Shows the libmpv video surface in Video mode, and artwork, metadata and an
+// animated visualizer in Audio mode.
+class NowPlayingView : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit NowPlayingView(MpvEngine* engine, QWidget* parent = nullptr);
+
+    void setTrack(const Track& track);
+    void clearTrack();
+    void setSourceInfo(const QString& info);
+    void setPlaying(bool playing);
+    void setVideoMode(bool video);
+    void setVideoAvailable(bool available);
+
+private:
+    void updateMode();
+    void updateCover();
+
+    QStackedLayout*   m_stack = nullptr;
+    QWidget*          m_audioPage = nullptr;
+    MpvVideoWidget*   m_video = nullptr;
+    VisualizerWidget* m_visualizer = nullptr;
+    QLabel*           m_cover = nullptr;
+    QLabel*           m_title = nullptr;
+    QLabel*           m_artist = nullptr;
+    QLabel*           m_album = nullptr;
+    QLabel*           m_source = nullptr;
+    QLabel*           m_note = nullptr;
+
+    QUrl m_coverUrl;
+    bool m_videoMode = false;
+    bool m_videoAvailable = true;
+};
+
+} // namespace audcalc

@@ -1,0 +1,30 @@
+# Maintainer: audcalc contributors
+pkgname=audcalc
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Unified YouTube, Spotify and SoundCloud player with Audio/Video switching (Qt6, libmpv)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/arcalc/audcalc'
+license=('custom')
+depends=('qt6-base' 'mpv' 'yt-dlp' 'sqlite')
+makedepends=('cmake' 'ninja' 'pkgconf' 'git')
+optdepends=('qt6-svg: show the SVG window icon'
+            'ffmpeg: merge video and audio when downloading')
+source=("$pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$srcdir/$pkgname"
+  tr -d '[:space:]' < VERSION
+}
+
+build() {
+  cmake -S "$srcdir/$pkgname" -B "$srcdir/build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build "$srcdir/build"
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+}

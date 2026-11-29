@@ -1,0 +1,587 @@
+#include "engine/YtDlpEngine.hpp"
+
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QTimer>
+#include <QUrlQuery>
+
+#include <memory>
+
+#include "core/ConfigManager.hpp"
+
+namespace audcalc {
+
+namespace {
+
+QString stripTopic(QString s)
+{
+    const QString suffix = QStringLiteral(" - Topic");
+    if (s.endsWith(suffix)) {
+        s.chop(suffix.size());
+    }
+    return s.trimmed();
+}
+
+Source sourceFromExtractor(const QString& key)
+{
+    const QString k = key.toLower();
+    if (k.contains(QLatin1String("youtube"))) {
+        return Source::YouTube;
+    }
+    if (k.contains(QLatin1String("soundcloud"))) {
+        return Source::SoundCloud;
+    }
+    return Source::Local;
+}
+
+QJsonObject parseObject(const QByteArray& data)
+{
+    const int brace = data.indexOf('{');
+    if (brace < 0) {
+        return QJsonObject();
+    }
+    return QJsonDocument::fromJson(data.mid(brace)).object();
+}
+
+void addHeaders(QStringList& headers, const QJsonObject& format)
+{
+    const QJsonObject h = format.value(QStringLiteral("http_headers")).toObject();
+    for (auto it = h.constBegin(); it != h.constEnd(); ++it) {
+        const QString line = it.key() + QStringLiteral(": ") + it.value().toString();
+        if (!headers.contains(line)) {
+            headers.append(line);
+        }
+    }
+    const QString cookies = format.value(QStringLiteral("cookies")).toString();
+    if (!cookies.isEmpty()) {
+        const QString line = QStringLiteral("Cookie: ") + cookies;
+        if (!headers.contains(line)) {
+            headers.append(line);
+        }
+    }
+}
+
+// Seconds since epoch at which a signed URL stops working (0 when unknown).
+qint64 expiryOf(const QString& url)
+{
+    const QString value = QUrlQuery(QUrl(url)).queryItemValue(QStringLiteral("expire"));
+    bool ok = false;
+    const qint64 t = value.toLongLong(&ok);
+    return ok ? t : 0;
+}
+
+StreamInfo parseStream(const QJsonObject& root)
+{
+    StreamInfo info;
+    QList<QJsonObject> formats;
+    const QJsonArray requested = root.value(QStringLiteral("requested_formats")).toArray();
+    if (!requested.isEmpty()) {
+        for (const QJsonValue& v : requested) {
+            formats.append(v.toObject());
+        }
+    } else {
+        formats.append(root);
+    }
+
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    qint64 expiry = now + 4 * 3600;
+
+    for (const QJsonObject& f : std::as_const(formats)) {
+        const QString url = f.value(QStringLiteral("url")).toString();
+        if (url.isEmpty()) {
+            continue;
+        }
+        if (!f.contains(QStringLiteral("vcodec"))) {
+            // Unknown layout (generic extractors): let mpv decide.
+            if (info.videoUrl.isEmpty()) {
+                info.videoUrl = url;
+            }
+            if (info.audioUrl.isEmpty()) {
+                info.audioUrl = url;
+            }
+        } else {
+            const QString vcodec = f.value(QStringLiteral("vcodec")).toString();
+            const bool hasVideo = !vcodec.isEmpty() && vcodec != QLatin1String("none");
+            if (hasVideo) {
+                if (info.videoUrl.isEmpty()) {
+                    info.videoUrl = url;
+                }
+            } else if (info.audioUrl.isEmpty()) {
+                info.audioUrl = url;
+            }
+        }
+        addHeaders(info.httpHeaders, f);
+        const qint64 e = expiryOf(url);
+        if (e > now + 300) {
+            expiry = qMin(expiry, e - 120);
+        }
+    }
+
+    info.durationMs = qRound64(root.value(QStringLiteral("duration")).toDouble() * 1000.0);
+    info.expiresAt = expiry;
+    return info;
+}
+
+struct DownloadState {
+    QByteArray buffers[2];
+    QString    path;
+    QString    error;
+};
+
+} // namespace
+
+YtDlpEngine::YtDlpEngine(QObject* parent)
+    : QObject(parent)
+{
+}
+
+YtDlpEngine::~YtDlpEngine()
+{
+    const auto jobs = m_jobs;
+    for (auto it = jobs.cbegin(); it != jobs.cend(); ++it) {
+        QProcess* p = it.value().data();
+        if (!p) {
+            continue;
+        }
+        p->disconnect(this);
+        p->kill();
+        p->waitForFinished(300);
+    }
+}
+
+QString YtDlpEngine::executable() const
+{
+    QString path = ConfigManager::instance().ytDlpPath().trimmed();
+    if (path.isEmpty()) {
+        path = QStringLiteral("yt-dlp");
+    }
+    if (path == QLatin1String("yt-dlp")) {
+#ifdef Q_OS_WIN
+        const QString bundled = QCoreApplication::applicationDirPath() + QStringLiteral("/yt-dlp.exe");
+#else
+        const QString bundled = QCoreApplication::applicationDirPath() + QStringLiteral("/yt-dlp");
+#endif
+        if (QFileInfo::exists(bundled)) {
+            return bundled;
+        }
+    }
+    return path;
+}
+
+QString YtDlpEngine::errorText(const RunResult& r)
+{
+    if (!r.started) {
+        return QStringLiteral("Could not start yt-dlp. Check its path in Settings.");
+    }
+    const QStringList lines = QString::fromUtf8(r.err).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (qsizetype i = lines.size() - 1; i >= 0; --i) {
+        const QString line = lines.at(i).trimmed();
+        if (line.startsWith(QLatin1String("ERROR"))) {
+            return line;
+        }
+    }
+    if (!lines.isEmpty()) {
+        return lines.last().trimmed();
+    }
+    return QStringLiteral("yt-dlp exited with code %1.").arg(r.exitCode);
+}
+
+QString YtDlpEngine::audioFormatFor(const QString& quality)
+{
+    if (quality == QLatin1String("medium")) {
+        return QStringLiteral("bestaudio[abr<=128]/bestaudio/best");
+    }
+    if (quality == QLatin1String("high")) {
+        return QStringLiteral("bestaudio[abr<=160]/bestaudio/best");
+    }
+    return QStringLiteral("bestaudio/best");
+}
+
+QString YtDlpEngine::videoFormatFor(const QString& quality)
+{
+    bool ok = false;
+    const int height = quality.toInt(&ok);
+    if (!ok || height <= 0) {
+        return QStringLiteral("bv*+ba/b");
+    }
+    return QStringLiteral("bv*[height<=%1]+ba/b[height<=%1]/bv*+ba/b").arg(height);
+}
+
+Track YtDlpEngine::trackFromJson(const QJsonObject& obj, Source hint)
+{
+    const QString id = obj.value(QStringLiteral("id")).toVariant().toString();
+    if (id.isEmpty()) {
+        return Track();
+    }
+    if (hint == Source::YouTube && id.size() != 11) {
+        return Track();   // channels and playlists share search results
+    }
+
+    QString title = obj.value(QStringLiteral("track")).toString();
+    if (title.isEmpty()) {
+        title = obj.value(QStringLiteral("title")).toString();
+    }
+    if (title.isEmpty()) {
+        return Track();
+    }
+
+    QString artist = obj.value(QStringLiteral("artist")).toString();
+    if (artist.isEmpty()) {
+        artist = obj.value(QStringLiteral("uploader")).toString();
+    }
+    if (artist.isEmpty()) {
+        artist = obj.value(QStringLiteral("channel")).toString();
+    }
+
+    Track t;
+    t.source = hint;
+    t.id = id;
+    t.title = title.trimmed();
+    t.artist = stripTopic(artist);
+    t.album = obj.value(QStringLiteral("album")).toString();
+    t.isrc = obj.value(QStringLiteral("isrc")).toString();
+    t.durationMs = qRound64(obj.value(QStringLiteral("duration")).toDouble() * 1000.0);
+
+    QString page = obj.value(QStringLiteral("webpage_url")).toString();
+    if (page.isEmpty()) {
+        page = obj.value(QStringLiteral("url")).toString();
+    }
+
+    switch (hint) {
+    case Source::YouTube:
+        t.webUrl = QUrl(QStringLiteral("https://www.youtube.com/watch?v=") + id);
+        t.coverUrl = QUrl(QStringLiteral("https://i.ytimg.com/vi/%1/mqdefault.jpg").arg(id));
+        t.hasVideo = true;
+        break;
+    case Source::SoundCloud: {
+        t.webUrl = QUrl(page);
+        QString cover = obj.value(QStringLiteral("thumbnail")).toString();
+        if (cover.isEmpty()) {
+            const QJsonArray thumbs = obj.value(QStringLiteral("thumbnails")).toArray();
+            if (!thumbs.isEmpty()) {
+                cover = thumbs.last().toObject().value(QStringLiteral("url")).toString();
+            }
+        }
+        t.coverUrl = QUrl(cover);
+        t.hasVideo = false;
+        break;
+    }
+    case Source::Spotify:
+    case Source::Local:
+        t.webUrl = QUrl(page);
+        t.coverUrl = QUrl(obj.value(QStringLiteral("thumbnail")).toString());
+        t.hasVideo = true;
+        break;
+    }
+
+    if (!t.webUrl.isValid() || t.webUrl.isEmpty()) {
+        return Track();
+    }
+    return t;
+}
+
+quint64 YtDlpEngine::run(const QStringList& args, RunCallback done)
+{
+    const quint64 id = m_nextId++;
+    auto* proc = new QProcess(this);
+    m_jobs.insert(id, proc);
+
+    auto finishedFlag = std::make_shared<bool>(false);
+    const auto complete = [this, id, proc, finishedFlag, done](bool started, int exitCode,
+                                                               QProcess::ExitStatus status) {
+        if (*finishedFlag) {
+            return;
+        }
+        *finishedFlag = true;
+        RunResult r;
+        r.started = started;
+        r.exitCode = exitCode;
+        r.status = status;
+        r.out = proc->readAllStandardOutput();
+        r.err = proc->readAllStandardError();
+        m_jobs.remove(id);
+        proc->deleteLater();
+        done(r);
+    };
+
+    connect(proc, &QProcess::errorOccurred, this, [complete](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            complete(false, -1, QProcess::CrashExit);
+        }
+    });
+    connect(proc, &QProcess::finished, this, [complete](int exitCode, QProcess::ExitStatus status) {
+        complete(true, exitCode, status);
+    });
+
+    proc->setProgram(executable());
+    proc->setArguments(args);
+    proc->start();
+    return id;
+}
+
+void YtDlpEngine::cancel(quint64 id)
+{
+    if (id == 0) {
+        return;
+    }
+    QProcess* p = m_jobs.take(id).data();
+    if (!p) {
+        return;
+    }
+    p->disconnect(this);
+    p->kill();
+    p->waitForFinished(300);
+    p->deleteLater();
+}
+
+quint64 YtDlpEngine::search(Source source, const QString& query, int limit, SearchCallback callback)
+{
+    QString prefix;
+    if (source == Source::YouTube) {
+        prefix = QStringLiteral("ytsearch");
+    } else if (source == Source::SoundCloud) {
+        prefix = QStringLiteral("scsearch");
+    }
+    if (prefix.isEmpty() || query.trimmed().isEmpty()) {
+        QTimer::singleShot(0, this, [callback]() {
+            callback(QList<Track>(), QStringLiteral("Nothing to search for."));
+        });
+        return 0;
+    }
+
+    const QStringList args = {
+        QStringLiteral("--dump-json"),
+        QStringLiteral("--flat-playlist"),
+        QStringLiteral("--no-warnings"),
+        QStringLiteral("--socket-timeout"), QStringLiteral("15"),
+        QStringLiteral("%1%2:%3").arg(prefix).arg(qBound(1, limit, 50)).arg(query.trimmed()),
+    };
+
+    return run(args, [callback, source](const RunResult& r) {
+        QList<Track> tracks;
+        const QList<QByteArray> lines = r.out.split('\n');
+        for (const QByteArray& line : lines) {
+            if (line.trimmed().isEmpty()) {
+                continue;
+            }
+            const Track t = YtDlpEngine::trackFromJson(QJsonDocument::fromJson(line).object(), source);
+            if (t.isValid()) {
+                tracks.append(t);
+            }
+        }
+        if (tracks.isEmpty() && (!r.started || r.exitCode != 0)) {
+            callback(tracks, YtDlpEngine::errorText(r));
+            return;
+        }
+        callback(tracks, QString());
+    });
+}
+
+quint64 YtDlpEngine::resolveStream(const Track& track, bool wantVideo, StreamCallback callback)
+{
+    ConfigManager& cfg = ConfigManager::instance();
+    const QString format = wantVideo ? videoFormatFor(cfg.preferredVideoQuality())
+                                     : audioFormatFor(cfg.preferredAudioQuality());
+    const QStringList args = {
+        QStringLiteral("--dump-single-json"),
+        QStringLiteral("--no-warnings"),
+        QStringLiteral("--no-playlist"),
+        QStringLiteral("--socket-timeout"), QStringLiteral("20"),
+        QStringLiteral("-f"), format,
+        track.webUrl.toString(QUrl::FullyEncoded),
+    };
+
+    return run(args, [callback](const RunResult& r) {
+        const QJsonObject root = parseObject(r.out);
+        if (root.isEmpty()) {
+            callback(StreamInfo(), YtDlpEngine::errorText(r));
+            return;
+        }
+        const StreamInfo info = parseStream(root);
+        if (!info.isValid()) {
+            callback(StreamInfo(), QStringLiteral("yt-dlp returned no playable stream."));
+            return;
+        }
+        callback(info, QString());
+    });
+}
+
+quint64 YtDlpEngine::inspectUrl(const QUrl& url, InspectCallback callback)
+{
+    const QStringList args = {
+        QStringLiteral("--dump-single-json"),
+        QStringLiteral("--flat-playlist"),
+        QStringLiteral("--no-warnings"),
+        QStringLiteral("--socket-timeout"), QStringLiteral("20"),
+        url.toString(QUrl::FullyEncoded),
+    };
+
+    return run(args, [callback, url](const RunResult& r) {
+        InspectResult result;
+        const QJsonObject root = parseObject(r.out);
+        if (root.isEmpty()) {
+            callback(result, YtDlpEngine::errorText(r));
+            return;
+        }
+
+        result.title = root.value(QStringLiteral("title")).toString();
+        const QString rootKey = root.value(QStringLiteral("extractor_key")).toString();
+        const Source rootSource = sourceFromExtractor(rootKey);
+
+        if (root.value(QStringLiteral("_type")).toString() == QLatin1String("playlist")) {
+            result.isPlaylist = true;
+            const QJsonArray entries = root.value(QStringLiteral("entries")).toArray();
+            for (const QJsonValue& v : entries) {
+                const QJsonObject e = v.toObject();
+                const QString key = e.value(QStringLiteral("ie_key")).toString();
+                const Source s = key.isEmpty() ? rootSource : sourceFromExtractor(key);
+                const Track t = YtDlpEngine::trackFromJson(e, s);
+                if (t.isValid()) {
+                    result.tracks.append(t);
+                }
+            }
+        } else {
+            QJsonObject single = root;
+            if (single.value(QStringLiteral("webpage_url")).toString().isEmpty()) {
+                single.insert(QStringLiteral("webpage_url"), url.toString());
+            }
+            const Track t = YtDlpEngine::trackFromJson(single, rootSource);
+            if (t.isValid()) {
+                result.tracks.append(t);
+            }
+        }
+
+        if (result.tracks.isEmpty()) {
+            callback(result, r.exitCode != 0 ? YtDlpEngine::errorText(r)
+                                             : QStringLiteral("No playable items were found at that link."));
+            return;
+        }
+        callback(result, QString());
+    });
+}
+
+quint64 YtDlpEngine::downloadTrack(const Track& track, const QString& quality, const QString& outputDir,
+                                   ProgressCallback progress, DownloadCallback done)
+{
+    const quint64 id = m_nextId++;
+    QDir().mkpath(outputDir);
+
+    const bool audioOnly = quality == QLatin1String("audio");
+    const QString format = audioOnly
+        ? audioFormatFor(ConfigManager::instance().preferredAudioQuality())
+        : videoFormatFor(quality);
+
+    const QStringList args = {
+        QStringLiteral("--no-playlist"),
+        QStringLiteral("--newline"),
+        QStringLiteral("--progress"),
+        QStringLiteral("--no-warnings"),
+        QStringLiteral("--windows-filenames"),
+        QStringLiteral("--print"), QStringLiteral("after_move:filepath"),
+        QStringLiteral("-f"), format,
+        QStringLiteral("-P"), outputDir,
+        QStringLiteral("-o"), QStringLiteral("%(title).150B.%(ext)s"),
+        track.webUrl.toString(QUrl::FullyEncoded),
+    };
+
+    auto* proc = new QProcess(this);
+    m_jobs.insert(id, proc);
+    auto state = std::make_shared<DownloadState>();
+
+    const auto handleLine = [state, progress](const QString& raw) {
+        const QString line = raw.trimmed();
+        if (line.isEmpty()) {
+            return;
+        }
+        static const QRegularExpression percentRe(QStringLiteral("\\[download\\]\\s+(\\d+(?:\\.\\d+)?)%"));
+        const QRegularExpressionMatch m = percentRe.match(line);
+        if (m.hasMatch()) {
+            if (progress) {
+                progress(qBound(0, qRound(m.captured(1).toDouble()), 100),
+                         QStringLiteral("Downloading %1%").arg(m.captured(1)));
+            }
+            return;
+        }
+        if (line.startsWith(QLatin1String("ERROR"))) {
+            state->error = line;
+            return;
+        }
+        if (line.startsWith(QLatin1Char('['))) {
+            if (progress) {
+                progress(-1, line.left(100));   // -1: keep the current percentage
+            }
+            return;
+        }
+        if (QFileInfo::exists(line)) {
+            state->path = line;
+        }
+    };
+
+    const auto pump = [proc, state, handleLine](int channel) {
+        const QByteArray data = channel == 0 ? proc->readAllStandardOutput() : proc->readAllStandardError();
+        QByteArray& buffer = state->buffers[channel];
+        buffer.append(data);
+        qsizetype idx = buffer.indexOf('\n');
+        while (idx >= 0) {
+            handleLine(QString::fromUtf8(buffer.left(idx)));
+            buffer.remove(0, idx + 1);
+            idx = buffer.indexOf('\n');
+        }
+    };
+
+    auto finishedFlag = std::make_shared<bool>(false);
+    const auto complete = [this, id, proc, state, pump, handleLine, done, finishedFlag](
+                              bool started, int exitCode, QProcess::ExitStatus status, const QString& startError) {
+        if (*finishedFlag) {
+            return;
+        }
+        *finishedFlag = true;
+        pump(0);
+        pump(1);
+        for (int c = 0; c < 2; ++c) {
+            if (!state->buffers[c].isEmpty()) {
+                handleLine(QString::fromUtf8(state->buffers[c]));
+                state->buffers[c].clear();
+            }
+        }
+        m_jobs.remove(id);
+        proc->deleteLater();
+        if (!done) {
+            return;
+        }
+        if (started && status == QProcess::NormalExit && exitCode == 0 && !state->path.isEmpty()) {
+            done(state->path, QString());
+        } else if (!startError.isEmpty()) {
+            done(QString(), startError);
+        } else if (!state->error.isEmpty()) {
+            done(QString(), state->error);
+        } else {
+            done(QString(), QStringLiteral("The download did not finish."));
+        }
+    };
+
+    connect(proc, &QProcess::readyReadStandardOutput, this, [pump]() { pump(0); });
+    connect(proc, &QProcess::readyReadStandardError, this, [pump]() { pump(1); });
+    connect(proc, &QProcess::errorOccurred, this, [complete](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            complete(false, -1, QProcess::CrashExit,
+                     QStringLiteral("Could not start yt-dlp. Check its path in Settings."));
+        }
+    });
+    connect(proc, &QProcess::finished, this, [complete](int exitCode, QProcess::ExitStatus status) {
+        complete(true, exitCode, status, QString());
+    });
+
+    proc->setProgram(executable());
+    proc->setArguments(args);
+    proc->start();
+    return id;
+}
+
+} // namespace audcalc
