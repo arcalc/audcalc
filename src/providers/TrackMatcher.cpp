@@ -138,7 +138,7 @@ double score(const Track& target, const Track& candidate)
             break;
         }
     }
-    return qBound(0.0, total, 1.0);
+    return std::clamp(total, 0.0, 1.0);
 }
 
 QString dedupeKey(const Track& track)

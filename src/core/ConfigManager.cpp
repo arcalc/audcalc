@@ -1,5 +1,7 @@
 #include "core/ConfigManager.hpp"
 
+#include <algorithm>
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -117,7 +119,7 @@ void ConfigManager::load()
         ? QStringLiteral("video") : QStringLiteral("audio");
     merged.insert(kDefaultMode, mode);
 
-    merged.insert(kVolume, qBound(0, merged.value(kVolume).toInt(80), 100));
+    merged.insert(kVolume, std::clamp(merged.value(kVolume).toInt(80), 0, 100));
 
     const bool themeDiffers = m_data.value(kTheme).toString() != theme;
     m_data = merged;
@@ -212,11 +214,11 @@ void ConfigManager::setDefaultMode(const QString& mode)
     setString(kDefaultMode, mode == QLatin1String("video") ? QStringLiteral("video") : QStringLiteral("audio"));
 }
 
-int ConfigManager::volume() const { return qBound(0, m_data.value(kVolume).toInt(80), 100); }
+int ConfigManager::volume() const { return std::clamp(m_data.value(kVolume).toInt(80), 0, 100); }
 
 void ConfigManager::setVolume(int volume)
 {
-    const int clamped = qBound(0, volume, 100);
+    const int clamped = std::clamp(volume, 0, 100);
     if (m_data.value(kVolume).toInt(-1) == clamped) {
         return;
     }

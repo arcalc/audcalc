@@ -1,5 +1,7 @@
 #include "engine/MpvEngine.hpp"
 
+#include <algorithm>
+
 #include <QMetaObject>
 
 namespace audcalc {
@@ -50,7 +52,8 @@ MpvEngine::MpvEngine(QObject* parent)
     opt("vo", "libmpv");
     opt("idle", "yes");
     opt("keep-open", "no");
-    opt("audio-display", "no");
+    opt("vid", "no");               // audio-only is the strict default: no video track is selected
+    opt("audio-display", "no");     // never treat cover art as video
     opt("ytdl", "no");
     opt("input-default-bindings", "no");
     opt("input-vo-keyboard", "no");
@@ -260,7 +263,7 @@ void MpvEngine::stop()
 
 void MpvEngine::seekAbsolute(qint64 ms)
 {
-    const QByteArray seconds = QByteArray::number(static_cast<double>(qMax<qint64>(0, ms)) / 1000.0, 'f', 3);
+    const QByteArray seconds = QByteArray::number(static_cast<double>(std::max<qint64>(0, ms)) / 1000.0, 'f', 3);
     runCommand({QByteArrayLiteral("seek"), seconds, QByteArrayLiteral("absolute")});
 }
 
@@ -272,7 +275,7 @@ void MpvEngine::seekRelative(qint64 ms)
 
 void MpvEngine::setVolume(int percent)
 {
-    const int clamped = qBound(0, percent, 100);
+    const int clamped = std::clamp(percent, 0, 100);
     if (m_mpv) {
         double v = static_cast<double>(clamped);
         mpv_set_property(m_mpv, "volume", MPV_FORMAT_DOUBLE, &v);

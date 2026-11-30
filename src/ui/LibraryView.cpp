@@ -1,5 +1,7 @@
 #include "ui/LibraryView.hpp"
 
+#include <utility>
+
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QInputDialog>

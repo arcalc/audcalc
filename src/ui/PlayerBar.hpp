@@ -46,6 +46,7 @@ signals:
 
 private:
     void updateCover();
+    void updateModeButton();
     void updatePlayIcon();
 
     QLabel*      m_cover = nullptr;
@@ -63,6 +64,8 @@ private:
 
     QUrl m_coverUrl;
     bool m_paused = true;
+    bool m_videoMode = false;
+    bool m_videoAvailable = true;
     bool m_loading = false;
     bool m_seeking = false;
     bool m_updatingVolume = false;

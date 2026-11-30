@@ -120,11 +120,10 @@ NowPlayingView::NowPlayingView(MpvEngine* engine, QWidget* parent)
     m_visualizer = new VisualizerWidget(m_audioPage);
     col->addWidget(m_visualizer);
 
-    // Video page: the libmpv surface.
-    m_video = new MpvVideoWidget(engine, this);
-
+    // Audio-only is the default: the libmpv video surface (an OpenGL widget) is created
+    // lazily the first time Video mode is shown, so audio-only use never touches OpenGL.
+    m_engine = engine;
     m_stack->addWidget(m_audioPage);
-    m_stack->addWidget(m_video);
     m_stack->setCurrentWidget(m_audioPage);
 
     const auto applyThemeColor = [this](const QString& theme) {
@@ -188,10 +187,24 @@ void NowPlayingView::setVideoAvailable(bool available)
 void NowPlayingView::updateMode()
 {
     const bool showVideo = m_videoMode && m_videoAvailable;
-    m_stack->setCurrentWidget(showVideo ? static_cast<QWidget*>(m_video) : m_audioPage);
+    if (showVideo) {
+        ensureVideoWidget();
+    }
+    // Leaving Video mode hides the surface; MpvVideoWidget::hideEvent then sets vid=no
+    // while the audio keeps playing.
+    m_stack->setCurrentWidget((showVideo && m_video) ? static_cast<QWidget*>(m_video) : m_audioPage);
     m_note->setText(m_videoMode && !m_videoAvailable
         ? QStringLiteral("This source has no video, so it plays audio only.")
         : QString());
+}
+
+void NowPlayingView::ensureVideoWidget()
+{
+    if (m_video || !m_engine) {
+        return;
+    }
+    m_video = new MpvVideoWidget(m_engine, this);
+    m_stack->addWidget(m_video);
 }
 
 void NowPlayingView::updateCover()

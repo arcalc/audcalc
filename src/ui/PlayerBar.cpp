@@ -1,5 +1,7 @@
 #include "ui/PlayerBar.hpp"
 
+#include <algorithm>
+
 #include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -55,7 +57,7 @@ protected:
 
 int clampToInt(qint64 v)
 {
-    return static_cast<int>(qBound<qint64>(0, v, std::numeric_limits<int>::max()));
+    return static_cast<int>(std::clamp<qint64>(v, 0, std::numeric_limits<int>::max()));
 }
 
 } // namespace
@@ -136,11 +138,13 @@ PlayerBar::PlayerBar(QWidget* parent)
     root->addLayout(center, 1);
 
     // Right: mode and volume.
-    m_modeButton = new QPushButton(QStringLiteral("Audio"), this);
+    m_modeButton = new QPushButton(QStringLiteral("Audio only"), this);
     m_modeButton->setObjectName(QStringLiteral("modeButton"));
     m_modeButton->setCheckable(true);
-    m_modeButton->setMinimumWidth(84);
-    m_modeButton->setToolTip(QStringLiteral("Switch between audio-only and video"));
+    m_modeButton->setMinimumWidth(110);
+    m_modeButton->setAccessibleName(QStringLiteral("Playback mode"));
+    m_modeButton->setAccessibleDescription(
+        QStringLiteral("Switches between audio-only playback and video playback. Shortcut: Control Shift V."));
     root->addWidget(m_modeButton);
 
     auto* volumeLabel = new QLabel(QStringLiteral("Vol"), this);
@@ -156,9 +160,11 @@ PlayerBar::PlayerBar(QWidget* parent)
     connect(m_next, &QToolButton::clicked, this, &PlayerBar::nextClicked);
     connect(m_play, &QToolButton::clicked, this, &PlayerBar::playPauseClicked);
     connect(m_modeButton, &QPushButton::toggled, this, [this](bool video) {
-        m_modeButton->setText(video ? QStringLiteral("Video") : QStringLiteral("Audio"));
+        m_videoMode = video;
+        updateModeButton();
         emit videoModeToggled(video);
     });
+    updateModeButton();
 
     connect(m_seek, &QSlider::sliderPressed, this, [this]() { m_seeking = true; });
     connect(m_seek, &QSlider::valueChanged, this, [this](int value) {
@@ -283,21 +289,34 @@ void PlayerBar::updatePlayIcon()
 
 void PlayerBar::setVideoMode(bool video)
 {
+    m_videoMode = video;
+    updateModeButton();
+}
+
+void PlayerBar::updateModeButton()
+{
     const QSignalBlocker blocker(m_modeButton);
-    m_modeButton->setChecked(video);
-    m_modeButton->setText(video ? QStringLiteral("Video") : QStringLiteral("Audio"));
+    m_modeButton->setChecked(m_videoMode);
+    m_modeButton->setText(m_videoMode ? QStringLiteral("Video") : QStringLiteral("Audio only"));
+    QString tip = m_videoMode
+        ? QStringLiteral("Video mode. Click to go back to audio-only (Ctrl+Shift+V).")
+        : QStringLiteral("Audio-only mode: no video is downloaded or decoded. Click to show video (Ctrl+Shift+V).");
+    if (m_videoMode && !m_videoAvailable) {
+        tip += QStringLiteral("\nThe current source has no video, so it plays audio only.");
+    }
+    m_modeButton->setToolTip(tip);
 }
 
 void PlayerBar::setVideoAvailable(bool available)
 {
-    m_modeButton->setToolTip(available ? QStringLiteral("Switch between audio-only and video")
-                                       : QStringLiteral("The current source has no video; it plays audio only"));
+    m_videoAvailable = available;
+    updateModeButton();
 }
 
 void PlayerBar::setVolume(int percent)
 {
     m_updatingVolume = true;
-    m_volume->setValue(qBound(0, percent, 100));
+    m_volume->setValue(std::clamp(percent, 0, 100));
     m_updatingVolume = false;
 }
 

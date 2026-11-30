@@ -1,5 +1,7 @@
 #include "core/QueueManager.hpp"
 
+#include <algorithm>
+
 #include <QRandomGenerator>
 
 #include "core/DatabaseManager.hpp"
@@ -66,7 +68,7 @@ void QueueManager::insert(int index, const Track& track)
     if (!track.isValid()) {
         return;
     }
-    const int pos = qBound(0, index, count());
+    const int pos = std::clamp(index, 0, count());
     m_tracks.insert(pos, track);
     m_played.insert(pos, false);
     const bool shifted = m_current >= 0 && pos <= m_current;

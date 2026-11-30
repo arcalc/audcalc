@@ -1,5 +1,9 @@
 #include "engine/YtDlpEngine.hpp"
 
+#include <utility>
+
+#include <algorithm>
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -119,7 +123,7 @@ StreamInfo parseStream(const QJsonObject& root)
         addHeaders(info.httpHeaders, f);
         const qint64 e = expiryOf(url);
         if (e > now + 300) {
-            expiry = qMin(expiry, e - 120);
+            expiry = std::min<qint64>(expiry, e - 120);
         }
     }
 
@@ -192,6 +196,8 @@ QString YtDlpEngine::errorText(const RunResult& r)
     return QStringLiteral("yt-dlp exited with code %1.").arg(r.exitCode);
 }
 
+// Audio-only requests use "bestaudio": yt-dlp only falls back to a muxed format (the final
+// "/best") when a site offers no audio-only stream, so no video is fetched in the normal case.
 QString YtDlpEngine::audioFormatFor(const QString& quality)
 {
     if (quality == QLatin1String("medium")) {
@@ -360,7 +366,7 @@ quint64 YtDlpEngine::search(Source source, const QString& query, int limit, Sear
         QStringLiteral("--flat-playlist"),
         QStringLiteral("--no-warnings"),
         QStringLiteral("--socket-timeout"), QStringLiteral("15"),
-        QStringLiteral("%1%2:%3").arg(prefix).arg(qBound(1, limit, 50)).arg(query.trimmed()),
+        QStringLiteral("%1%2:%3").arg(prefix).arg(std::clamp(limit, 1, 50)).arg(query.trimmed()),
     };
 
     return run(args, [callback, source](const RunResult& r) {
@@ -503,7 +509,7 @@ quint64 YtDlpEngine::downloadTrack(const Track& track, const QString& quality, c
         const QRegularExpressionMatch m = percentRe.match(line);
         if (m.hasMatch()) {
             if (progress) {
-                progress(qBound(0, qRound(m.captured(1).toDouble()), 100),
+                progress(std::clamp(qRound(m.captured(1).toDouble()), 0, 100),
                          QStringLiteral("Downloading %1%").arg(m.captured(1)));
             }
             return;

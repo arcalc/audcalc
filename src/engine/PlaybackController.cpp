@@ -1,5 +1,7 @@
 #include "engine/PlaybackController.hpp"
 
+#include <algorithm>
+
 #include "core/ConfigManager.hpp"
 #include "core/DatabaseManager.hpp"
 
@@ -27,8 +29,18 @@ PlaybackController::PlaybackController(QueueManager* queue, SearchAggregator* ag
 
     const ConfigManager& cfg = ConfigManager::instance();
     m_engine->setVolume(cfg.volume());
+    // Audio-only is the default (ConfigManager::defaultMode() is "audio" until the user
+    // switches to Video); the last choice is persisted across sessions.
     m_videoMode = cfg.defaultMode() == QLatin1String("video");
     m_engine->setVideoEnabled(m_videoMode);
+
+    // Changing the playback mode in Settings applies immediately.
+    connect(&ConfigManager::instance(), &ConfigManager::settingsChanged, this, [this]() {
+        const bool video = ConfigManager::instance().defaultMode() == QLatin1String("video");
+        if (video != m_videoMode) {
+            setVideoMode(video);
+        }
+    });
 }
 
 bool PlaybackController::isPaused() const { return m_engine->isPaused(); }
@@ -290,7 +302,7 @@ void PlaybackController::seekTo(qint64 ms)
 
 void PlaybackController::setVolume(int percent)
 {
-    const int clamped = qBound(0, percent, 100);
+    const int clamped = std::clamp(percent, 0, 100);
     m_engine->setVolume(clamped);
     ConfigManager::instance().setVolume(clamped);
     emit volumeChanged(clamped);
@@ -302,6 +314,12 @@ void PlaybackController::setVideoMode(bool video)
         return;
     }
     m_videoMode = video;
+
+    // Persist the choice (the settingsChanged handler above sees an equal state and does nothing).
+    ConfigManager& cfg = ConfigManager::instance();
+    cfg.setDefaultMode(video ? QStringLiteral("video") : QStringLiteral("audio"));
+    cfg.save();
+
     emit videoModeChanged(video);
 
     if (!m_hasCurrent || !m_engine->hasFile()) {

@@ -1,5 +1,8 @@
 #include "providers/SoundCloudProvider.hpp"
 
+#include <algorithm>
+#include <utility>
+
 namespace audcalc {
 
 SoundCloudProvider::SoundCloudProvider(YtDlpEngine* engine, QObject* parent)

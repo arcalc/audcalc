@@ -1,16 +1,17 @@
 #pragma once
 
+#include <QPointer>
 #include <QUrl>
 #include <QWidget>
 
 #include "core/Track.hpp"
+#include "engine/MpvEngine.hpp"
 
 class QLabel;
 class QStackedLayout;
 
 namespace audcalc {
 
-class MpvEngine;
 class MpvVideoWidget;
 class VisualizerWidget;
 
@@ -31,8 +32,10 @@ public:
 
 private:
     void updateMode();
+    void ensureVideoWidget();
     void updateCover();
 
+    QPointer<MpvEngine> m_engine;
     QStackedLayout*   m_stack = nullptr;
     QWidget*          m_audioPage = nullptr;
     MpvVideoWidget*   m_video = nullptr;

@@ -1,5 +1,7 @@
 #include "ui/MprisService.hpp"
 
+#include <algorithm>
+
 #ifdef AUDCALC_HAS_DBUS
 
 #include <QDBusConnection>
@@ -44,7 +46,7 @@ void MprisPlayerAdaptor::Play() { m_service->play(); }
 
 void MprisPlayerAdaptor::Seek(qlonglong offset)
 {
-    const qlonglong target = qMax<qlonglong>(0, m_service->positionUs() + offset);
+    const qlonglong target = std::max<qlonglong>(0, m_service->positionUs() + offset);
     m_service->seekRelativeUs(offset);
     emit Seeked(target);
 }
@@ -165,7 +167,7 @@ double MprisService::volume() const { return static_cast<double>(m_playback->vol
 
 void MprisService::setVolume(double value)
 {
-    m_playback->setVolume(qRound(qBound(0.0, value, 1.0) * 100.0));
+    m_playback->setVolume(qRound(std::clamp(value, 0.0, 1.0) * 100.0));
 }
 
 qlonglong MprisService::positionUs() const
@@ -197,12 +199,12 @@ void MprisService::previous() { m_playback->previous(); }
 
 void MprisService::seekRelativeUs(qlonglong offsetUs)
 {
-    m_playback->seekTo(qMax<qint64>(0, m_playback->positionMs() + offsetUs / 1000));
+    m_playback->seekTo(std::max<qint64>(0, m_playback->positionMs() + offsetUs / 1000));
 }
 
 void MprisService::setPositionUs(qlonglong positionUs)
 {
-    m_playback->seekTo(qMax<qint64>(0, positionUs / 1000));
+    m_playback->seekTo(std::max<qint64>(0, positionUs / 1000));
 }
 
 } // namespace audcalc

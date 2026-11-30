@@ -1,5 +1,7 @@
 #include "ui/QueuePanel.hpp"
 
+#include <algorithm>
+
 #include <QAbstractItemModel>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -173,7 +175,7 @@ void QueuePanel::removeCurrentRow()
     }
     m_queue->remove(row);
     if (m_list->count() > 0) {
-        m_list->setCurrentRow(qMin(row, m_list->count() - 1));
+        m_list->setCurrentRow(std::min(row, m_list->count() - 1));
     }
 }
 

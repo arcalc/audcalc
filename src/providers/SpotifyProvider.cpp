@@ -1,5 +1,7 @@
 #include "providers/SpotifyProvider.hpp"
 
+#include <algorithm>
+
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -210,7 +212,7 @@ void SpotifyProvider::requestClientToken()
         } else {
             m_clientToken = token;
             m_clientTokenExpiry = QDateTime::currentSecsSinceEpoch()
-                                  + qMax(60, body.value(QLatin1String("expires_in")).toInt(3600)) - 30;
+                                  + std::max(60, body.value(QLatin1String("expires_in")).toInt(3600)) - 30;
         }
 
         const QList<TokenCallback> waiters = m_tokenWaiters;
@@ -226,7 +228,7 @@ quint64 SpotifyProvider::search(const QString& query, int limit, SearchCallback 
     const quint64 id = m_nextRequestId++;
     const auto cancelled = std::make_shared<bool>(false);
     m_searches.insert(id, cancelled);
-    runSearch(query, qBound(1, limit, kMaxSpotifyLimit), id, cancelled, callback, false);
+    runSearch(query, std::clamp(limit, 1, kMaxSpotifyLimit), id, cancelled, callback, false);
     return id;
 }
 
@@ -349,7 +351,7 @@ void SpotifyProvider::runBridgeStep(const std::shared_ptr<BridgeJob>& job)
                 double s = matcher::score(job->track, candidate);
                 if (isIsrcStep && candidate.durationMs > 0 && job->track.durationMs > 0
                     && qAbs(candidate.durationMs - job->track.durationMs) <= 3000) {
-                    s = qMin(1.0, s + 0.10);   // an ISRC query that lands on the right length
+                    s = std::min(1.0, s + 0.10);   // an ISRC query that lands on the right length
                 }
                 if (s > job->bestScore) {
                     job->bestScore = s;

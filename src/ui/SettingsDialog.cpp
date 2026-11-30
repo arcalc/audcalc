@@ -53,10 +53,11 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     form->addRow(QStringLiteral("Theme:"), m_theme);
 
     m_defaultMode = new QComboBox(this);
-    m_defaultMode->addItem(QStringLiteral("Audio only"), QStringLiteral("audio"));
+    m_defaultMode->addItem(QStringLiteral("Audio only (default)"), QStringLiteral("audio"));
     m_defaultMode->addItem(QStringLiteral("Video"), QStringLiteral("video"));
     selectData(m_defaultMode, cfg.defaultMode());
-    form->addRow(QStringLiteral("Start in:"), m_defaultMode);
+    m_defaultMode->setToolTip(QStringLiteral("Also changed by the Audio/Video button in the player bar (Ctrl+Shift+V)."));
+    form->addRow(QStringLiteral("Playback mode:"), m_defaultMode);
 
     m_audioQuality = new QComboBox(this);
     m_audioQuality->addItem(QStringLiteral("Best available"), QStringLiteral("best"));

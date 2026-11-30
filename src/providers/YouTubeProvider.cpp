@@ -1,5 +1,8 @@
 #include "providers/YouTubeProvider.hpp"
 
+#include <algorithm>
+#include <utility>
+
 namespace audcalc {
 
 YouTubeProvider::YouTubeProvider(YtDlpEngine* engine, QObject* parent)

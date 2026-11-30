@@ -1,5 +1,9 @@
 #include "providers/SearchAggregator.hpp"
 
+#include <utility>
+
+#include <algorithm>
+
 #include <QTimer>
 
 #include "providers/SoundCloudProvider.hpp"
@@ -136,7 +140,7 @@ QList<Track> SearchAggregator::merge(const SearchState& state) const
     qsizetype longest = 0;
     for (int i = 0; i < 3; ++i) {
         lists[i] = state.bySource.value(static_cast<int>(order[i]));
-        longest = qMax(longest, lists[i].size());
+        longest = std::max<qsizetype>(longest, lists[i].size());
     }
 
     QList<Track> out;

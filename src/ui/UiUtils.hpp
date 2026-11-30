@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <QAbstractItemView>
 #include <QColor>
 #include <QHeaderView>
@@ -16,7 +17,7 @@ namespace audcalc::ui {
 // m:ss, or h:mm:ss for long items.
 inline QString formatTime(qint64 ms)
 {
-    const qint64 total = qMax<qint64>(0, ms) / 1000;
+    const qint64 total = std::max<qint64>(0, ms) / 1000;
     const qint64 h = total / 3600;
     const qint64 m = (total % 3600) / 60;
     const qint64 s = total % 60;

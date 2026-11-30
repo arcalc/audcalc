@@ -7,6 +7,7 @@ A native C++20 / Qt6 desktop player that puts YouTube, Spotify (Free and Premium
 - **Providers.** YouTube and SoundCloud are searched through `yt-dlp` (asynchronous JSON extraction). Spotify is searched through its Web API for metadata only.
 - **Spotify bridging.** A Spotify track is matched to a playable YouTube or SoundCloud stream by ISRC, duration difference and normalized title and artist. No Spotify Premium is needed.
 - **Playback.** `libmpv` renders into a `QOpenGLWidget`. Switching between Audio and Video keeps the playback position. If a stream fails, the next best match from another source is tried.
+- **Audio-only by default.** Playback starts in Audio-only mode: `mpv` runs with `vid=no` and yt-dlp requests the best audio stream, so no video is downloaded or decoded and no OpenGL surface is created. The **Audio only / Video** button in the player bar (or `Ctrl+Shift+V`, or Settings > Playback mode) switches to Video mode at the current position; the choice is saved and restored on the next start.
 - **Library.** SQLite stores playlists, history and a TTL cache of resolved stream URLs.
 - **Themes.** Warm Parchment and Antique Gold (light), Deep Navy and Cerulean (dark).
 

@@ -4,11 +4,13 @@
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QInputDialog>
+#include <QKeySequence>
 #include <QLineEdit>
 #include <QLabel>
 #include <QListWidget>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QShortcut>
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QStatusBar>
@@ -180,6 +182,11 @@ void MainWindow::connectSignals()
     }
 
     connect(m_queuePanel, &QueuePanel::playIndexRequested, m_playback, &PlaybackController::playIndex);
+
+    // Ctrl+Shift+V toggles between audio-only and video.
+    auto* modeShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+V")), this);
+    connect(modeShortcut, &QShortcut::activated, this,
+            [this]() { m_playback->setVideoMode(!m_playback->videoMode()); });
 
     // Player bar -> playback.
     connect(m_playerBar, &PlayerBar::previousClicked, m_playback, &PlaybackController::previous);
