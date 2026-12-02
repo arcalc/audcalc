@@ -7,14 +7,16 @@
 #include "core/Track.hpp"
 
 class QCloseEvent;
+class QFrame;
 class QLabel;
 class QListWidget;
-class QProgressBar;
 class QPushButton;
 class QStackedWidget;
 
 namespace audcalc {
 
+class DownloadManager;
+class DownloadsView;
 class LibraryView;
 class NowPlayingView;
 class PlaybackController;
@@ -48,10 +50,16 @@ private:
     void updateThemeButton();
     void openSettings();
     void saveToPlaylist(const QList<Track>& tracks);
-    void startDownload(const Track& track, const QString& quality);
+    void queueDownload(const Track& track, const QString& formatKey);
+    void downloadCurrent(const QString& formatKey);
+    void downloadPlaylist(const QString& title, const QList<Track>& tracks);
+    void toggleLanguage();
+    void updateLanguageButton();
+    void retranslateAll();
 
     SearchAggregator*   m_aggregator = nullptr;
     QueueManager*       m_queue = nullptr;
+    DownloadManager*    m_downloads = nullptr;
     PlaybackController* m_playback = nullptr;
 
     QListWidget*    m_nav = nullptr;
@@ -60,15 +68,15 @@ private:
     NowPlayingView* m_nowPlaying = nullptr;
     LibraryView*    m_playlistsView = nullptr;
     LibraryView*    m_historyView = nullptr;
+    DownloadsView*  m_downloadsView = nullptr;
     QueuePanel*     m_queuePanel = nullptr;
     PlayerBar*      m_playerBar = nullptr;
     QPushButton*    m_themeButton = nullptr;
     QPushButton*    m_settingsButton = nullptr;
-    QLabel*         m_statusLabel = nullptr;
-    QProgressBar*   m_progress = nullptr;
+    QPushButton*    m_langButton = nullptr;
+    QFrame*         m_noticeBanner = nullptr;
 
     int m_lastPageRow = 0;
-    int m_activeDownloads = 0;
 
 #ifdef AUDCALC_HAS_DBUS
     MprisService* m_mpris = nullptr;

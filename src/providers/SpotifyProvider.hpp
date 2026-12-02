@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QJsonObject>
 #include <QList>
 #include <QPointer>
 #include <QString>
@@ -31,7 +32,16 @@ public:
     quint64 resolvePlayable(const Track& track, bool wantVideo, ResolveCallback callback) override;
     void cancel(quint64 requestId) override;
 
+    // Single-link lookups (pasted open.spotify.com links).
+    using TrackLookupCallback = std::function<void(const Track& track, const QString& error)>;
+    using PlaylistLookupCallback = std::function<void(const QString& title, const QList<Track>& tracks,
+                                                      const QString& error)>;
+    void lookupTrack(const QString& id, TrackLookupCallback callback);
+    void lookupPlaylist(const QString& id, PlaylistLookupCallback callback);
+
 private:
+    using JsonCallback = std::function<void(int status, const QJsonObject& body, const QString& error)>;
+    void getJson(const QString& path, JsonCallback callback, bool retried = false);
     struct BridgeJob;
     using TokenCallback = std::function<void(const QString& token, const QString& error)>;
 

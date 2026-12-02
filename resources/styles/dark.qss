@@ -114,3 +114,14 @@ QMenu { background-color: #1E3240; border: 1px solid #3C5A6E; padding: 4px; }
 QMenu::item { padding: 6px 22px; border-radius: 4px; }
 QMenu::item:selected { background-color: #5289AD; color: #F4FCFB; }
 QDialogButtonBox QPushButton { min-width: 80px; }
+
+/* Top bar, notices */
+QWidget#topBar { background-color: #243C4C; border-bottom: 1px solid #2F4A5C; }
+QPushButton#languageButton { padding: 4px 16px; font-weight: 600; }
+QFrame#noticeBanner { background-color: #1E3240; border-bottom: 1px solid #5289AD; }
+QFrame#noticeBanner QLabel { background: transparent; }
+QLabel#noticeText { font-size: 15px; font-weight: 700; color: #F4FCFB; }
+QLabel#noticeStatus { font-weight: 700; padding: 0 10px; color: #ACBCBF; }
+QToolButton#downloadButton { background-color: #2B4658; border: 1px solid #3C5A6E; border-radius: 8px; padding: 5px 24px 5px 12px; font-weight: 600; }
+QToolButton#downloadButton:hover { background-color: #33526A; border-color: #698696; }
+QToolButton#downloadButton::menu-button { border: none; width: 18px; }

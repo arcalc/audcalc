@@ -4,6 +4,7 @@
 
 class QComboBox;
 class QLineEdit;
+class QPushButton;
 
 namespace audcalc {
 
@@ -20,6 +21,8 @@ private:
     void applyAndAccept();
 
     QComboBox* m_theme = nullptr;
+    QPushButton* m_languageButton = nullptr;
+    QComboBox* m_downloadFormat = nullptr;
     QComboBox* m_defaultMode = nullptr;
     QLineEdit* m_ytDlp = nullptr;
     QLineEdit* m_downloadDir = nullptr;

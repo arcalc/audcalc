@@ -22,8 +22,6 @@ class SearchAggregator : public QObject {
 
 public:
     using ResolveCallback  = IProvider::ResolveCallback;
-    using ProgressCallback = YtDlpEngine::ProgressCallback;
-    using DoneCallback     = YtDlpEngine::DownloadCallback;
 
     explicit SearchAggregator(QObject* parent = nullptr);
 
@@ -42,10 +40,6 @@ public:
     // `excludedUids` (streams that already failed) are skipped.
     void resolveFallback(const Track& failed, bool wantVideo, const QSet<QString>& excludedUids,
                          ResolveCallback callback);
-
-    // Offline download. Spotify tracks are bridged to a playable source first.
-    void download(const Track& track, const QString& quality, const QString& outputDir,
-                  ProgressCallback progress, DoneCallback done);
 
 signals:
     void partialResults(quint64 id, const QList<audcalc::Track>& merged);

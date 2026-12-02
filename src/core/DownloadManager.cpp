@@ -1,0 +1,300 @@
+#include "core/DownloadManager.hpp"
+
+#include <QDir>
+#include <QRegularExpression>
+
+#include <algorithm>
+#include <utility>
+
+#include "core/ConfigManager.hpp"
+
+namespace audcalc {
+
+namespace {
+constexpr int kMaxConcurrent = 2;
+}
+
+DownloadManager::DownloadManager(SearchAggregator* aggregator, QObject* parent)
+    : QObject(parent)
+    , m_aggregator(aggregator)
+{
+}
+
+QString DownloadManager::downloadRoot() const
+{
+    return ConfigManager::instance().downloadDir();
+}
+
+QString DownloadManager::sanitizeFolderName(const QString& name)
+{
+    static const QRegularExpression bad(QStringLiteral("[\\\\/:*?\"<>|\\x00-\\x1f]"));
+    QString out = name;
+    out.replace(bad, QStringLiteral("_"));
+    out = out.simplified();
+    while (out.endsWith(QLatin1Char('.'))) {
+        out.chop(1);
+    }
+    if (out.size() > 80) {
+        out.truncate(80);
+    }
+    return out.isEmpty() ? QStringLiteral("Playlist") : out;
+}
+
+QString DownloadManager::outputDirFor(const Item& item) const
+{
+    if (item.subfolder.isEmpty()) {
+        return downloadRoot();
+    }
+    return downloadRoot() + QLatin1Char('/') + sanitizeFolderName(item.subfolder);
+}
+
+const DownloadManager::Item* DownloadManager::item(int id) const
+{
+    for (const Item& it : m_items) {
+        if (it.id == id) {
+            return &it;
+        }
+    }
+    return nullptr;
+}
+
+const DownloadManager::Group* DownloadManager::group(int id) const
+{
+    for (const Group& g : m_groups) {
+        if (g.id == id) {
+            return &g;
+        }
+    }
+    return nullptr;
+}
+
+DownloadManager::Item* DownloadManager::findMutable(int id)
+{
+    for (Item& it : m_items) {
+        if (it.id == id) {
+            return &it;
+        }
+    }
+    return nullptr;
+}
+
+int DownloadManager::enqueue(const Track& track, const QString& format, const QString& subfolder, int groupId)
+{
+    if (!track.isValid()) {
+        return 0;
+    }
+    Item it;
+    it.id = m_nextId++;
+    it.groupId = groupId;
+    it.track = track;
+    it.format = format;
+    it.subfolder = subfolder;
+    m_items.append(it);
+    emit itemAdded(it.id);
+    pump();
+    return it.id;
+}
+
+int DownloadManager::enqueuePlaylist(const QString& title, const QList<Track>& tracks, const QString& format,
+                                     const QString& subfolder)
+{
+    Group g;
+    g.id = m_nextGroupId++;
+    g.title = title;
+    g.format = format;
+    m_groups.append(g);
+    emit groupAdded(g.id);
+
+    const QString folder = subfolder.trimmed().isEmpty() ? QString() : sanitizeFolderName(subfolder);
+    for (const Track& t : tracks) {
+        enqueue(t, format, folder, g.id);
+    }
+    return g.id;
+}
+
+void DownloadManager::pump()
+{
+    int running = 0;
+    for (const Item& it : std::as_const(m_items)) {
+        if (it.state == State::Running) {
+            ++running;
+        }
+    }
+    for (int i = 0; i < m_items.size() && running < kMaxConcurrent; ++i) {
+        if (m_items.at(i).state == State::Queued) {
+            startItem(m_items.at(i).id);
+            ++running;
+        }
+    }
+}
+
+void DownloadManager::startItem(int id)
+{
+    Item* it = findMutable(id);
+    if (!it) {
+        return;
+    }
+    it->state = State::Running;
+    it->percent = 0;
+    it->error.clear();
+    emit itemChanged(id);
+
+    const Track track = it->track;
+    if (track.source == Source::Spotify) {
+        // Spotify has no downloadable audio: find the matching YouTube/SoundCloud track first.
+        m_aggregator->resolveFallback(track, false, QSet<QString>(),
+            [this, id](const StreamInfo& info, const Track& via, const QString& error) {
+                const Item* cur = item(id);
+                if (!cur || cur->state != State::Running) {
+                    return;   // cancelled while matching
+                }
+                if (!error.isEmpty() || !info.isValid()) {
+                    complete(id, QString(), error.isEmpty() ? QStringLiteral("No matching source was found.") : error);
+                    return;
+                }
+                launch(id, via);
+            });
+        return;
+    }
+    launch(id, track);
+}
+
+void DownloadManager::launch(int id, const Track& source)
+{
+    const Item* it = item(id);
+    if (!it) {
+        return;
+    }
+    const QString format = it->format;
+    const QString dir = outputDirFor(*it);
+
+    const quint64 requestId = m_aggregator->ytDlp()->downloadTrack(source, format, dir,
+        [this, id](const YtDlpEngine::DownloadProgress& p) {
+            Item* cur = findMutable(id);
+            if (!cur || cur->state != State::Running) {
+                return;
+            }
+            if (p.percent >= 0) {
+                cur->percent = p.percent;
+                cur->status.clear();
+            }
+            if (p.speedBps >= 0.0) {
+                cur->speedBps = p.speedBps;
+            }
+            if (p.etaSec >= 0) {
+                cur->etaSec = p.etaSec;
+            }
+            if (p.status != QLatin1String("download") && !p.status.isEmpty()) {
+                cur->status = p.status;
+            }
+            emit itemChanged(id);
+        },
+        [this, id](const QString& path, const QString& error) { complete(id, path, error); });
+
+    if (Item* cur = findMutable(id)) {
+        cur->requestId = requestId;
+    }
+}
+
+void DownloadManager::complete(int id, const QString& path, const QString& error)
+{
+    Item* it = findMutable(id);
+    if (!it) {
+        return;
+    }
+    it->requestId = 0;
+    if (it->state == State::Cancelled) {
+        pump();
+        return;
+    }
+    if (error.isEmpty()) {
+        it->state = State::Done;
+        it->percent = 100;
+        it->filePath = path;
+        it->speedBps = -1.0;
+        it->etaSec = -1;
+        it->status.clear();
+    } else {
+        it->state = State::Failed;
+        QString message = error;
+        if (error.contains(QLatin1String("ffmpeg"), Qt::CaseInsensitive)
+            || error.contains(QLatin1String("ffprobe"), Qt::CaseInsensitive)) {
+            message += QStringLiteral(" (ffmpeg is required for this format; install it and make sure it is on PATH)");
+        }
+        it->error = message;
+    }
+    const bool ok = it->state == State::Done;
+    emit itemChanged(id);
+    emit finished(id, ok);
+    pump();
+}
+
+void DownloadManager::cancel(int id)
+{
+    Item* it = findMutable(id);
+    if (!it || (it->state != State::Queued && it->state != State::Running)) {
+        return;
+    }
+    if (it->state == State::Running && it->requestId != 0) {
+        m_aggregator->ytDlp()->cancel(it->requestId);
+    }
+    it->requestId = 0;
+    it->state = State::Cancelled;
+    it->speedBps = -1.0;
+    it->etaSec = -1;
+    emit itemChanged(id);
+    pump();
+}
+
+void DownloadManager::cancelGroup(int groupId)
+{
+    QList<int> ids;
+    for (const Item& it : std::as_const(m_items)) {
+        if (it.groupId == groupId) {
+            ids.append(it.id);
+        }
+    }
+    for (const int id : std::as_const(ids)) {
+        cancel(id);
+    }
+}
+
+void DownloadManager::retry(int id)
+{
+    Item* it = findMutable(id);
+    if (!it || (it->state != State::Failed && it->state != State::Cancelled)) {
+        return;
+    }
+    it->state = State::Queued;
+    it->percent = 0;
+    it->speedBps = -1.0;
+    it->etaSec = -1;
+    it->error.clear();
+    it->status.clear();
+    emit itemChanged(id);
+    pump();
+}
+
+void DownloadManager::clearFinished()
+{
+    QList<Item> kept;
+    for (const Item& it : std::as_const(m_items)) {
+        if (it.state == State::Queued || it.state == State::Running) {
+            kept.append(it);
+        }
+    }
+    m_items = kept;
+
+    QList<Group> keptGroups;
+    for (const Group& g : std::as_const(m_groups)) {
+        const bool used = std::any_of(m_items.cbegin(), m_items.cend(),
+                                      [&g](const Item& it) { return it.groupId == g.id; });
+        if (used) {
+            keptGroups.append(g);
+        }
+    }
+    m_groups = keptGroups;
+    emit cleared();
+}
+
+} // namespace audcalc

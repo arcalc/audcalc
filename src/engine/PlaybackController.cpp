@@ -4,6 +4,7 @@
 
 #include "core/ConfigManager.hpp"
 #include "core/DatabaseManager.hpp"
+#include "core/Translator.hpp"
 
 namespace audcalc {
 
@@ -25,6 +26,11 @@ PlaybackController::PlaybackController(QueueManager* queue, SearchAggregator* ag
     });
     connect(m_engine, &MpvEngine::fileLoaded, this, [this]() { onEngineFileLoaded(); });
     connect(m_engine, &MpvEngine::finished, this, [this]() { onEngineFinished(); });
+    connect(m_engine, &MpvEngine::logMessage, this, [this](const QString& level, const QString& text) {
+        if (level == QLatin1String("error") || level == QLatin1String("fatal")) {
+            emit errorMessage(text);   // surfaced in the status bar
+        }
+    });
     connect(m_engine, &MpvEngine::errorOccurred, this, [this](const QString& message) { onEngineError(message); });
 
     const ConfigManager& cfg = ConfigManager::instance();
@@ -69,9 +75,9 @@ void PlaybackController::setLoading(bool loading)
 QString PlaybackController::describeSource(const Track& via) const
 {
     if (via.source == m_current.source) {
-        return QStringLiteral("Playing from %1").arg(sourceDisplayName(via.source));
+        return i18n("Playing from %1").arg(sourceDisplayName(via.source));
     }
-    return QStringLiteral("Playing from %1 (matched to the %2 track)")
+    return i18n("Playing from %1 (matched to the %2 track)")
         .arg(sourceDisplayName(via.source), sourceDisplayName(m_current.source));
 }
 
@@ -138,7 +144,7 @@ void PlaybackController::startCurrent(qint64 startMs)
     const quint64 generation = ++m_generation;
     const bool wantVideo = wantsVideo();
     setLoading(true);
-    emit sourceInfoChanged(QStringLiteral("Finding a stream..."));
+    emit sourceInfoChanged(i18n("Finding a stream..."));
 
     m_aggregator->resolve(m_current, wantVideo,
         [this, generation, wantVideo, startMs](const StreamInfo& info, const Track& via, const QString& error) {
@@ -156,7 +162,7 @@ void PlaybackController::onResolved(quint64 generation, bool wantVideo, qint64 s
         if (via.isValid()) {
             m_failedUids.insert(via.uid());
         }
-        handleFailure(error.isEmpty() ? QStringLiteral("No playable stream was returned.") : error, startMs);
+        handleFailure(error.isEmpty() ? i18n("No playable stream was returned.") : error, startMs);
         return;
     }
 
@@ -186,7 +192,7 @@ void PlaybackController::handleFailure(const QString& reason, qint64 startMs)
         const quint64 generation = ++m_generation;
         const bool wantVideo = wantsVideo();
         setLoading(true);
-        emit sourceInfoChanged(QStringLiteral("That stream failed, trying another source..."));
+        emit sourceInfoChanged(i18n("That stream failed, trying another source..."));
         m_aggregator->resolveFallback(m_current, wantVideo, m_failedUids,
             [this, generation, wantVideo, startMs](const StreamInfo& info, const Track& via, const QString& error) {
                 onResolved(generation, wantVideo, startMs, info, via, error);
@@ -196,7 +202,7 @@ void PlaybackController::handleFailure(const QString& reason, qint64 startMs)
 
     ++m_generation;
     setLoading(false);
-    emit errorMessage(QStringLiteral("Could not play \"%1\": %2").arg(m_current.title, reason));
+    emit errorMessage(i18n("Could not play \"%1\": %2").arg(m_current.title, reason));
     emit sourceInfoChanged(QString());
 
     ++m_consecutiveFailures;

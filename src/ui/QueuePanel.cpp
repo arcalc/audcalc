@@ -11,6 +11,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include "core/Translator.hpp"
 #include "ui/UiUtils.hpp"
 
 namespace audcalc {
@@ -102,6 +103,10 @@ QueuePanel::QueuePanel(QueueManager* queue, QWidget* parent)
                 QTimer::singleShot(0, this, [this]() { refresh(); });
             });
 
+    connect(&Translator::instance(), &Translator::languageChanged, this, [this]() {
+        updateRepeatText();
+        refresh();
+    });
     updateRepeatText();
     refresh();
 }
@@ -148,8 +153,8 @@ void QueuePanel::refresh()
     }
 
     m_summary->setText(m_queue->isEmpty()
-        ? QStringLiteral("The queue is empty.")
-        : QStringLiteral("%1 track(s), %2").arg(m_queue->count()).arg(ui::formatTime(total)));
+        ? i18n("The queue is empty.")
+        : i18n("%1 track(s), %2").arg(m_queue->count()).arg(ui::formatTime(total)));
     m_up->setEnabled(!m_queue->isEmpty());
     m_down->setEnabled(!m_queue->isEmpty());
     m_remove->setEnabled(!m_queue->isEmpty());
@@ -191,9 +196,9 @@ void QueuePanel::cycleRepeat()
 void QueuePanel::updateRepeatText()
 {
     switch (m_queue->repeatMode()) {
-    case RepeatMode::Off: m_repeat->setText(QStringLiteral("Repeat: off")); break;
-    case RepeatMode::All: m_repeat->setText(QStringLiteral("Repeat: all")); break;
-    case RepeatMode::One: m_repeat->setText(QStringLiteral("Repeat: one")); break;
+    case RepeatMode::Off: m_repeat->setText(i18n("Repeat: off")); break;
+    case RepeatMode::All: m_repeat->setText(i18n("Repeat: all")); break;
+    case RepeatMode::One: m_repeat->setText(i18n("Repeat: one")); break;
     }
 }
 

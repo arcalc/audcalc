@@ -3,6 +3,7 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFileDialog>
+#include <QCoreApplication>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -11,6 +12,9 @@
 #include <QVBoxLayout>
 
 #include "core/ConfigManager.hpp"
+#include "core/DownloadFormats.hpp"
+#include "core/Translator.hpp"
+#include "ui/Notice.hpp"
 
 namespace audcalc {
 
@@ -52,6 +56,11 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     selectData(m_theme, cfg.theme());
     form->addRow(QStringLiteral("Theme:"), m_theme);
 
+    // Language switcher: the button names the language it switches to (applies live, no restart).
+    m_languageButton = new QPushButton(this);
+    m_languageButton->setToolTip(QStringLiteral("Switch language / تبديل اللغة"));
+    form->addRow(QStringLiteral("Language:"), m_languageButton);
+
     m_defaultMode = new QComboBox(this);
     m_defaultMode->addItem(QStringLiteral("Audio only (default)"), QStringLiteral("audio"));
     m_defaultMode->addItem(QStringLiteral("Video"), QStringLiteral("video"));
@@ -74,6 +83,13 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     m_videoQuality->addItem(QStringLiteral("Best available"), QStringLiteral("best"));
     selectData(m_videoQuality, cfg.preferredVideoQuality());
     form->addRow(QStringLiteral("Video quality:"), m_videoQuality);
+
+    m_downloadFormat = new QComboBox(this);
+    for (const DownloadFormat& f : downloadFormats()) {
+        m_downloadFormat->addItem(f.label, f.key);
+    }
+    selectData(m_downloadFormat, cfg.downloadFormat());
+    form->addRow(QStringLiteral("Default download format:"), m_downloadFormat);
 
     form->addRow(sectionLabel(QStringLiteral("Tools and storage"), this));
 
@@ -115,6 +131,18 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     hint->setWordWrap(true);
     root->addWidget(hint);
 
+    // About and the mandatory responsibility notice.
+    root->addWidget(sectionLabel(QStringLiteral("About"), this));
+    auto* version = new QLabel(QStringLiteral("audcalc ") + QCoreApplication::applicationVersion(), this);
+    root->addWidget(version);
+    root->addWidget(new QLabel(QStringLiteral("Important notice:"), this));
+    auto* notice = new QLabel(responsibilityNotice(), this);
+    notice->setObjectName(QStringLiteral("noticeText"));
+    notice->setLayoutDirection(Qt::RightToLeft);
+    notice->setAlignment(Qt::AlignCenter);
+    notice->setWordWrap(true);
+    root->addWidget(notice);
+
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     root->addWidget(buttons);
 
@@ -122,6 +150,21 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     connect(dirBrowse, &QPushButton::clicked, this, [this]() { browseDownloadDir(); });
     connect(buttons, &QDialogButtonBox::accepted, this, [this]() { applyAndAccept(); });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+
+    const auto updateLanguageButton = [this]() {
+        m_languageButton->setText(Translator::instance().isArabic() ? QStringLiteral("English")
+                                                                    : QString::fromUtf8("العربية"));
+    };
+    connect(m_languageButton, &QPushButton::clicked, this, []() {
+        Translator& t = Translator::instance();
+        t.setLanguage(t.isArabic() ? QStringLiteral("en") : QStringLiteral("ar"));
+    });
+    connect(&Translator::instance(), &Translator::languageChanged, this, [this, updateLanguageButton]() {
+        Translator::instance().retranslate(this);
+        updateLanguageButton();
+    });
+    updateLanguageButton();
+    Translator::instance().retranslate(this);
 }
 
 void SettingsDialog::browseYtDlp()
@@ -150,6 +193,7 @@ void SettingsDialog::applyAndAccept()
     cfg.setPreferredAudioQuality(m_audioQuality->currentData().toString());
     cfg.setPreferredVideoQuality(m_videoQuality->currentData().toString());
     cfg.setDefaultMode(m_defaultMode->currentData().toString());
+    cfg.setDownloadFormat(m_downloadFormat->currentData().toString());
     cfg.setSpotifyClientId(m_spotifyId->text());
     cfg.setSpotifyClientSecret(m_spotifySecret->text());
     cfg.setSpotifyAccessToken(m_spotifyToken->text());

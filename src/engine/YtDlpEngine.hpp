@@ -32,7 +32,13 @@ public:
     using SearchCallback   = std::function<void(const QList<Track>& tracks, const QString& error)>;
     using StreamCallback   = std::function<void(const StreamInfo& info, const QString& error)>;
     using InspectCallback  = std::function<void(const InspectResult& result, const QString& error)>;
-    using ProgressCallback = std::function<void(int percent, const QString& status)>;
+    struct DownloadProgress {
+        int     percent = -1;        // -1: unknown / unchanged
+        double  speedBps = -1.0;     // bytes per second, -1 unknown
+        qint64  etaSec = -1;         // seconds, -1 unknown
+        QString status;              // e.g. "download" or a post-processing line such as "[Merger] ..."
+    };
+    using DownloadProgressCallback = std::function<void(const DownloadProgress& progress)>;
     using DownloadCallback = std::function<void(const QString& filePath, const QString& error)>;
 
     explicit YtDlpEngine(QObject* parent = nullptr);
@@ -47,9 +53,10 @@ public:
     // Inspects a pasted link: a single track or a playlist.
     quint64 inspectUrl(const QUrl& url, InspectCallback callback);
 
-    // quality: "audio" for audio only, otherwise a video height ("360".."1080") or "best".
-    quint64 downloadTrack(const Track& track, const QString& quality, const QString& outputDir,
-                          ProgressCallback progress, DownloadCallback done);
+    // formatKey: "audio:<mp3|m4a|opus|flac>" or "video:<1080|720|480|best>" (see DownloadFormats.hpp).
+    // Embeds thumbnail and metadata, and uses aria2c for multi-connection downloads when installed.
+    quint64 downloadTrack(const Track& track, const QString& formatKey, const QString& outputDir,
+                          DownloadProgressCallback progress, DownloadCallback done);
 
     void cancel(quint64 id);
 

@@ -11,7 +11,14 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
+#include <QRegularExpression>
+
+#include <memory>
+
 #include "core/ConfigManager.hpp"
+#include "core/Translator.hpp"
+#include "providers/SpotifyProvider.hpp"
+#include "ui/DownloadButton.hpp"
 #include "ui/UiUtils.hpp"
 
 namespace audcalc {
@@ -62,6 +69,9 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
     root->addWidget(m_status);
 
     m_tree = ui::createTrackTree(this);
+    m_tree->setColumnCount(6);
+    m_tree->headerItem()->setText(5, QStringLiteral("Download"));
+    m_tree->header()->setSectionResizeMode(5, QHeaderView::ResizeToContents);
     root->addWidget(m_tree, 1);
 
     auto* buttonRow = new QHBoxLayout;
@@ -77,7 +87,20 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
     buttonRow->addStretch(1);
     root->addLayout(buttonRow);
 
-    connect(m_input, &QLineEdit::returnPressed, this, [this]() { startSearch(); });
+    m_debounce.setSingleShot(true);
+    m_debounce.setInterval(300);
+    connect(&m_debounce, &QTimer::timeout, this, [this]() { startSearch(); });
+    connect(m_input, &QLineEdit::textChanged, this, [this](const QString& text) {
+        if (text.trimmed().size() >= 3) {
+            m_debounce.start();   // 300 ms after the last keystroke
+        } else {
+            m_debounce.stop();
+        }
+    });
+    connect(m_input, &QLineEdit::returnPressed, this, [this]() {
+        m_debounce.stop();
+        startSearch();
+    });
     connect(m_searchButton, &QPushButton::clicked, this, [this]() { startSearch(); });
     connect(m_pasteButton, &QPushButton::clicked, this, [this]() { showPasteLinkDialog(); });
     connect(m_chips, &QButtonGroup::idClicked, this, [this](int) {
@@ -90,7 +113,7 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
             [this](quint64 id, const QList<Track>& merged) {
                 if (id == m_activeSearch) {
                     populate(merged);
-                    m_status->setText(QStringLiteral("Searching... %1 result(s) so far").arg(merged.size()));
+                    m_status->setText(i18n("Searching... %1 result(s) so far").arg(merged.size()));
                 }
             });
     connect(m_aggregator, &SearchAggregator::searchFinished, this,
@@ -101,8 +124,7 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
                 m_activeSearch = 0;
                 m_searchButton->setEnabled(true);
                 populate(merged);
-                QString text = merged.isEmpty() ? QStringLiteral("No results.")
-                                                : QStringLiteral("%1 result(s).").arg(merged.size());
+                QString text = merged.isEmpty() ? i18n("No results.") : i18n("%1 result(s).").arg(merged.size());
                 if (!errors.isEmpty()) {
                     text += QStringLiteral(" ") + errors.join(QStringLiteral(" "));
                 }
@@ -169,7 +191,7 @@ void SearchView::startSearch()
         m_aggregator->cancelSearch(m_activeSearch);
     }
     m_tree->clear();
-    m_status->setText(QStringLiteral("Searching..."));
+    m_status->setText(i18n("Searching..."));
     m_activeSearch = m_aggregator->search(query, selectedSources(), 12);
     m_searchButton->setEnabled(true);
 }
@@ -179,7 +201,13 @@ void SearchView::populate(const QList<Track>& tracks)
     m_tree->setUpdatesEnabled(false);
     m_tree->clear();
     for (const Track& t : tracks) {
-        ui::addTrackItem(m_tree, t);
+        QTreeWidgetItem* item = ui::addTrackItem(m_tree, t);
+        auto* button = new DownloadButton("Download", m_tree);
+        connect(button, &DownloadButton::formatChosen, this, [this, t, button](const QString& key) {
+            emit downloadRequested(t, key);
+            button->showQueued();
+        });
+        m_tree->setItemWidget(item, 5, button);
     }
     m_tree->setUpdatesEnabled(true);
     updateButtons();
@@ -196,8 +224,7 @@ void SearchView::updateButtons()
 
 QString SearchView::defaultDownloadQuality() const
 {
-    const ConfigManager& cfg = ConfigManager::instance();
-    return cfg.defaultMode() == QLatin1String("video") ? cfg.preferredVideoQuality() : QStringLiteral("audio");
+    return ConfigManager::instance().downloadFormat();
 }
 
 void SearchView::playSelected()
@@ -228,10 +255,10 @@ void SearchView::showContextMenu(const QPoint& pos)
         return;
     }
     QMenu menu(this);
-    QAction* play = menu.addAction(QStringLiteral("Play now"));
-    QAction* queue = menu.addAction(QStringLiteral("Add to queue"));
-    QAction* save = menu.addAction(QStringLiteral("Save to playlist..."));
-    QAction* download = menu.addAction(QStringLiteral("Download offline"));
+    QAction* play = menu.addAction(i18n("Play now"));
+    QAction* queue = menu.addAction(i18n("Add to queue"));
+    QAction* save = menu.addAction(i18n("Save to playlist..."));
+    QAction* download = menu.addAction(i18n("Download offline"));
     QAction* chosen = menu.exec(m_tree->viewport()->mapToGlobal(pos));
     if (!chosen) {
         return;
@@ -251,13 +278,14 @@ void SearchView::showPasteLinkDialog()
 {
     QDialog dlg(this);
     dlg.setWindowTitle(QStringLiteral("Paste link and download offline"));
-    dlg.resize(780, 520);
+    dlg.resize(820, 540);
 
     auto* layout = new QVBoxLayout(&dlg);
     auto* urlRow = new QHBoxLayout;
     auto* urlEdit = new QLineEdit(&dlg);
-    urlEdit->setPlaceholderText(QStringLiteral("Paste a YouTube, SoundCloud or other supported link"));
+    urlEdit->setPlaceholderText(QStringLiteral("Paste a YouTube, SoundCloud or Spotify link"));
     urlEdit->setClearButtonEnabled(true);
+    urlEdit->setLayoutDirection(Qt::LeftToRight);   // URLs always read left to right
     auto* loadButton = new QPushButton(QStringLiteral("Load"), &dlg);
     loadButton->setObjectName(QStringLiteral("primaryButton"));
     urlRow->addWidget(urlEdit, 1);
@@ -272,54 +300,105 @@ void SearchView::showPasteLinkDialog()
     layout->addWidget(tree, 1);
 
     auto* actionRow = new QHBoxLayout;
-    auto* quality = new QComboBox(&dlg);
-    quality->addItem(QStringLiteral("Audio only"), QStringLiteral("audio"));
-    quality->addItem(QStringLiteral("Video 360p"), QStringLiteral("360"));
-    quality->addItem(QStringLiteral("Video 480p"), QStringLiteral("480"));
-    quality->addItem(QStringLiteral("Video 720p"), QStringLiteral("720"));
-    quality->addItem(QStringLiteral("Video 1080p"), QStringLiteral("1080"));
-    quality->addItem(QStringLiteral("Best video"), QStringLiteral("best"));
     auto* playButton = new QPushButton(QStringLiteral("Play now"), &dlg);
     auto* queueButton = new QPushButton(QStringLiteral("Add to queue"), &dlg);
-    auto* downloadButton = new QPushButton(QStringLiteral("Download"), &dlg);
+    auto* downloadButton = new DownloadButton("Download", &dlg);
+    auto* playlistButton = new QPushButton(QStringLiteral("Download Playlist"), &dlg);
+    playlistButton->setObjectName(QStringLiteral("primaryButton"));
+    playlistButton->setVisible(false);
     auto* closeButton = new QPushButton(QStringLiteral("Close"), &dlg);
-    actionRow->addWidget(quality);
     actionRow->addWidget(playButton);
     actionRow->addWidget(queueButton);
     actionRow->addWidget(downloadButton);
+    actionRow->addWidget(playlistButton);
     actionRow->addStretch(1);
     actionRow->addWidget(closeButton);
     layout->addLayout(actionRow);
 
     YtDlpEngine* engine = m_aggregator->ytDlp();
     quint64 inspectId = 0;
+    const auto alive = std::make_shared<bool>(true);   // guards callbacks that outlive the dialog
+    QString playlistTitle;
+    bool playlistRequested = false;
 
-    const auto load = [&]() {
+    // Shows the loaded tracks (and reveals "Download Playlist" for playlists).
+    const auto show = [&, alive](const QString& title, bool isPlaylist, const QList<Track>& tracks) {
+        if (!*alive) {
+            return;
+        }
+        loadButton->setEnabled(true);
+        for (const Track& t : tracks) {
+            ui::addTrackItem(tree, t);
+        }
+        tree->selectAll();
+        playlistTitle = title;
+        playlistButton->setVisible(isPlaylist && !tracks.isEmpty());
+        status->setText(i18n("%1: %2 item(s)").arg(title.isEmpty() ? i18n("Link") : title).arg(tracks.size()));
+    };
+    const auto fail = [&, alive](const QString& error) {
+        if (!*alive) {
+            return;
+        }
+        loadButton->setEnabled(true);
+        status->setText(error);
+    };
+
+    const auto load = [&, alive]() {
         const QString text = urlEdit->text().trimmed();
-        const QUrl url = QUrl::fromUserInput(text);
-        if (text.isEmpty() || !url.isValid()) {
-            status->setText(QStringLiteral("Enter a link first."));
+        if (text.isEmpty()) {
+            status->setText(i18n("Enter a link first."));
             return;
         }
         engine->cancel(inspectId);
+        inspectId = 0;
         tree->clear();
-        status->setText(QStringLiteral("Loading link..."));
+        playlistButton->setVisible(false);
+        status->setText(i18n("Loading link..."));
         loadButton->setEnabled(false);
-        inspectId = engine->inspectUrl(url, [&](const YtDlpEngine::InspectResult& result, const QString& error) {
-            inspectId = 0;
-            loadButton->setEnabled(true);
-            if (!error.isEmpty()) {
-                status->setText(error);
+
+        static const QRegularExpression spotifyRe(
+            QStringLiteral("open\\.spotify\\.com/(?:intl-[a-z-]+/)?(track|playlist)/([A-Za-z0-9]+)"));
+        const QRegularExpressionMatch sp = spotifyRe.match(text);
+        if (sp.hasMatch()) {
+            auto* spotify = static_cast<SpotifyProvider*>(m_aggregator->provider(Source::Spotify));
+            if (!spotify->isAvailable()) {
+                fail(i18n("Spotify links need a client ID and secret in Settings."));
                 return;
             }
-            for (const Track& t : result.tracks) {
-                ui::addTrackItem(tree, t);
+            const QString id = sp.captured(2);
+            if (sp.captured(1) == QLatin1String("track")) {
+                spotify->lookupTrack(id, [show, fail](const Track& t, const QString& error) {
+                    if (!error.isEmpty()) {
+                        fail(error);
+                        return;
+                    }
+                    show(QString(), false, QList<Track>{t});
+                });
+            } else {
+                spotify->lookupPlaylist(id, [show, fail](const QString& title, const QList<Track>& tracks,
+                                                         const QString& error) {
+                    if (!error.isEmpty()) {
+                        fail(error);
+                        return;
+                    }
+                    show(title, true, tracks);
+                });
             }
-            tree->selectAll();
-            status->setText(QStringLiteral("%1: %2 item(s)")
-                                .arg(result.title.isEmpty() ? QStringLiteral("Link") : result.title)
-                                .arg(result.tracks.size()));
-        });
+            return;
+        }
+
+        inspectId = engine->inspectUrl(QUrl::fromUserInput(text),
+            [&, alive, show, fail](const YtDlpEngine::InspectResult& result, const QString& error) {
+                if (!*alive) {
+                    return;
+                }
+                inspectId = 0;
+                if (!error.isEmpty()) {
+                    fail(error);
+                    return;
+                }
+                show(result.title, result.isPlaylist, result.tracks);
+            });
     };
 
     const auto chosen = [&]() {
@@ -347,23 +426,34 @@ void SearchView::showPasteLinkDialog()
             return;
         }
         emit addToQueueRequested(t);
-        status->setText(QStringLiteral("Added %1 item(s) to the queue.").arg(t.size()));
+        status->setText(i18n("Added %1 item(s) to the queue.").arg(t.size()));
     });
-    connect(downloadButton, &QPushButton::clicked, &dlg, [&]() {
+    connect(downloadButton, &DownloadButton::formatChosen, &dlg, [&](const QString& key) {
         const QList<Track> t = chosen();
         if (t.isEmpty()) {
             return;
         }
-        const QString q = quality->currentData().toString();
         for (const Track& track : t) {
-            emit downloadRequested(track, q);
+            emit downloadRequested(track, key);
         }
-        status->setText(QStringLiteral("Started %1 download(s). Progress is shown in the status bar.").arg(t.size()));
+        downloadButton->showQueued();
+        status->setText(i18n("Started %1 download(s). Progress is shown on the Downloads page.").arg(t.size()));
+    });
+    connect(playlistButton, &QPushButton::clicked, &dlg, [&]() {
+        playlistRequested = true;
+        dlg.accept();   // the playlist options dialog opens after this one has closed
     });
 
+    Translator::instance().retranslate(&dlg);
     urlEdit->setFocus();
     dlg.exec();
+    *alive = false;
     engine->cancel(inspectId);   // never call back into the destroyed dialog
+
+    if (playlistRequested) {
+        emit downloadPlaylistRequested(playlistTitle.isEmpty() ? i18n("Playlist") : playlistTitle,
+                                       ui::allTracks(tree));
+    }
 }
 
 } // namespace audcalc

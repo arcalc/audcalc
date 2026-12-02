@@ -4,6 +4,10 @@
 
 #include <QMetaObject>
 
+#include <clocale>
+
+#include "core/ConfigManager.hpp"
+
 namespace audcalc {
 
 namespace {
@@ -40,6 +44,9 @@ int setStringList(mpv_handle* handle, const char* name, const QStringList& value
 MpvEngine::MpvEngine(QObject* parent)
     : QObject(parent)
 {
+    // libmpv parses floating point options with the C numeric locale. Qt (and system locales such
+    // as Arabic) change it, which breaks option parsing, so reset it right before creating mpv.
+    std::setlocale(LC_NUMERIC, "C");
     m_mpv = mpv_create();
     if (!m_mpv) {
         m_lastError = QStringLiteral("Could not create the libmpv instance.");
@@ -63,6 +70,26 @@ MpvEngine::MpvEngine(QObject* parent)
     opt("network-timeout", "20");
     opt("cache", "yes");
     opt("volume-max", "100");
+    opt("audio-fallback-to-null", "no");   // never "play" silently into a null device
+    opt("mute", "no");
+    opt("gapless-audio", "yes");
+
+    // Prefer PipeWire, PulseAudio, ALSA, WASAPI and CoreAudio, in that order. A driver this libmpv
+    // build does not contain is rejected when set, so only the available ones are kept; the
+    // trailing comma lets mpv fall back to any other driver ("auto").
+    QStringList drivers;
+    for (const char* name : {"pipewire", "pulse", "alsa", "wasapi", "coreaudio"}) {
+        if (mpv_set_option_string(m_mpv, "ao", name) >= 0) {
+            drivers << QString::fromLatin1(name);
+        }
+    }
+    if (!drivers.isEmpty()) {
+        mpv_set_option_string(m_mpv, "ao", (drivers.join(QLatin1Char(',')) + QLatin1Char(',')).toUtf8().constData());
+    }
+
+    // Restore the saved volume (default 100).
+    m_volume = ConfigManager::instance().volume();
+    mpv_set_option_string(m_mpv, "volume", QByteArray::number(m_volume).constData());
 
     if (mpv_initialize(m_mpv) < 0) {
         m_lastError = QStringLiteral("libmpv failed to initialize.");
@@ -71,6 +98,7 @@ MpvEngine::MpvEngine(QObject* parent)
         return;
     }
 
+    mpv_request_log_messages(m_mpv, "warn");
     mpv_observe_property(m_mpv, 0, "time-pos", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "duration", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "pause", MPV_FORMAT_FLAG);
@@ -133,8 +161,30 @@ void MpvEngine::handleEvent(const mpv_event* event)
             emit finished();
         } else if (end->reason == MPV_END_FILE_REASON_ERROR) {
             m_hasFile = false;
-            emit errorOccurred(QString::fromUtf8(mpv_error_string(end->error)));
+            QString message = QString::fromUtf8(mpv_error_string(end->error));
+            if (!m_lastIssue.isEmpty()) {
+                message += QStringLiteral(": ") + m_lastIssue;
+            }
+            m_lastIssue.clear();
+            emit errorOccurred(message);
         }
+        break;
+    }
+
+    case MPV_EVENT_LOG_MESSAGE: {
+        const auto* msg = static_cast<const mpv_event_log_message*>(event->data);
+        if (!msg || !msg->text || !msg->level) {
+            break;
+        }
+        const QString level = QString::fromUtf8(msg->level);
+        const QString text = QString::fromUtf8(msg->text).trimmed();
+        if (text.isEmpty()) {
+            break;
+        }
+        if (level == QLatin1String("error") || level == QLatin1String("fatal")) {
+            m_lastIssue = text;
+        }
+        emit logMessage(level, text);
         break;
     }
 
@@ -211,6 +261,21 @@ bool MpvEngine::load(const StreamInfo& stream, bool wantVideo, qint64 startMs)
     }
     setStringList(m_mpv, "audio-files", externalAudio);
     setStringList(m_mpv, "http-header-fields", stream.httpHeaders);
+
+    // Forward the exact User-Agent and Referer yt-dlp used to extract the URL (avoids HTTP 403).
+    QString userAgent = QStringLiteral("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                                       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36");
+    QString referrer;
+    for (const QString& header : stream.httpHeaders) {
+        if (header.startsWith(QLatin1String("User-Agent:"), Qt::CaseInsensitive)) {
+            userAgent = header.mid(11).trimmed();
+        } else if (header.startsWith(QLatin1String("Referer:"), Qt::CaseInsensitive)) {
+            referrer = header.mid(8).trimmed();
+        }
+    }
+    mpv_set_property_string(m_mpv, "user-agent", userAgent.toUtf8().constData());
+    mpv_set_property_string(m_mpv, "referrer", referrer.toUtf8().constData());
+    m_lastIssue.clear();
 
     m_videoWanted = wantVideo;
     m_fileHasVideo = stream.hasVideo() && primary == stream.videoUrl;

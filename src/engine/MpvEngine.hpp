@@ -67,6 +67,7 @@ signals:
     void fileLoaded();
     void finished();                         // reached the end of the stream
     void errorOccurred(const QString& message);
+    void logMessage(const QString& level, const QString& text);   // mpv "warn"/"error"/"fatal" log lines
     void volumeChanged(int percent);
     void mutedChanged(bool muted);
     void aboutToDestroy();
@@ -81,6 +82,7 @@ private:
     mpv_handle*       m_mpv = nullptr;
     std::atomic_bool  m_wakePending{false};
     QString           m_lastError;
+    QString           m_lastIssue;   // most recent mpv error log line, attached to playback errors
 
     bool   m_hasFile = false;
     bool   m_fileHasVideo = false;

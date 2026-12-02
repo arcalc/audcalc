@@ -17,6 +17,8 @@ public:
 
     static QString configDir();
     static QString cacheDir();
+    static QString dataDir();   // ~/.local/share/audcalc or %LOCALAPPDATA%\audcalc
+    static QString binDir();    // dataDir()/bin: tools installed by the Tools & Plugins manager
 
     void load();
     void save();
@@ -48,8 +50,23 @@ public:
     QString defaultMode() const;             // "audio" or "video"
     void setDefaultMode(const QString& mode);
 
-    int volume() const;                      // 0..100
+    int volume() const;                      // 0..100 (default 100)
     void setVolume(int volume);
+
+    QString language() const;                // "en" (default) or "ar"
+    void setLanguage(const QString& language);
+
+    QString downloadFormat() const;          // e.g. "audio:mp3", "video:720" (see DownloadFormats.hpp)
+    void setDownloadFormat(const QString& key);
+
+    bool normalizeAudio() const;             // mpv dynaudnorm loudness normalization
+    void setNormalizeAudio(bool on);
+    bool autoQueueRelated() const;           // append related tracks when the queue ends
+    void setAutoQueueRelated(bool on);
+    bool clipboardWatch() const;             // offer to play/download copied links
+    void setClipboardWatch(bool on);
+    bool noticeAccepted() const;             // first-launch responsibility notice dismissed
+    void setNoticeAccepted(bool accepted);
 
 signals:
     void themeChanged(const QString& theme);
@@ -61,6 +78,8 @@ private:
 
     QString getString(const QString& key) const;
     void setString(const QString& key, const QString& value);
+    bool getBool(const QString& key) const;
+    void setBool(const QString& key, bool value);
 
     QJsonObject m_data;
 };

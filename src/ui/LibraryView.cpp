@@ -16,6 +16,7 @@
 #include <functional>
 
 #include "core/DatabaseManager.hpp"
+#include "core/Translator.hpp"
 #include "ui/UiUtils.hpp"
 
 namespace audcalc {
@@ -63,6 +64,17 @@ LibraryView::LibraryView(Mode mode, QWidget* parent)
     buttons->addWidget(m_playButton);
     buttons->addWidget(m_queueButton);
     buttons->addWidget(m_removeButton);
+    if (mode == Mode::Playlists) {
+        m_downloadPlaylistButton = new QPushButton(QStringLiteral("Download Playlist"), this);
+        m_downloadPlaylistButton->setObjectName(QStringLiteral("primaryButton"));
+        buttons->addWidget(m_downloadPlaylistButton);
+        connect(m_downloadPlaylistButton, &QPushButton::clicked, this, [this]() {
+            const QList<Track> t = ui::allTracks(m_tree);
+            if (!t.isEmpty()) {
+                emit downloadPlaylistRequested(m_playlistCombo->currentData(Qt::UserRole + 1).toString(), t);
+            }
+        });
+    }
     buttons->addStretch(1);
     root->addLayout(buttons);
 
@@ -132,6 +144,7 @@ void LibraryView::reloadPlaylists()
         const PlaylistRow& row = rows.at(i);
         m_playlistCombo->addItem(QStringLiteral("%1 (%2)").arg(row.name).arg(row.trackCount),
                                  QVariant::fromValue<qlonglong>(row.id));
+        m_playlistCombo->setItemData(m_playlistCombo->count() - 1, row.name, Qt::UserRole + 1);
         if (row.id == previous) {
             restore = i;
         }
@@ -151,12 +164,12 @@ void LibraryView::loadTracks()
         if (id > 0) {
             tracks = DatabaseManager::instance().playlistTracks(id);
         }
-        m_status->setText(id > 0 ? QStringLiteral("%1 track(s)").arg(tracks.size())
-                                 : QStringLiteral("No playlists yet. Create one with New, or use \"Save to playlist\" in search."));
+        m_status->setText(id > 0 ? i18n("%1 track(s)").arg(tracks.size())
+                                 : i18n("No playlists yet. Create one with New, or use \"Save to playlist\" in search."));
     } else {
         tracks = DatabaseManager::instance().history(300);
-        m_status->setText(tracks.isEmpty() ? QStringLiteral("Nothing played yet.")
-                                           : QStringLiteral("%1 recently played track(s)").arg(tracks.size()));
+        m_status->setText(tracks.isEmpty() ? i18n("Nothing played yet.")
+                                           : i18n("%1 recently played track(s)").arg(tracks.size()));
     }
 
     m_tree->setUpdatesEnabled(false);
@@ -180,6 +193,9 @@ QList<Track> LibraryView::selectedOrAll() const
 void LibraryView::updateButtons()
 {
     const bool hasTracks = m_tree->topLevelItemCount() > 0;
+    if (m_downloadPlaylistButton) {
+        m_downloadPlaylistButton->setEnabled(hasTracks);
+    }
     m_playButton->setEnabled(hasTracks);
     m_queueButton->setEnabled(hasTracks);
     if (m_mode == Mode::Playlists) {
@@ -195,7 +211,7 @@ void LibraryView::updateButtons()
 void LibraryView::createPlaylist()
 {
     bool ok = false;
-    const QString name = QInputDialog::getText(this, QStringLiteral("New playlist"), QStringLiteral("Name:"),
+    const QString name = QInputDialog::getText(this, i18n("New playlist"), i18n("Name:"),
                                                QLineEdit::Normal, QString(), &ok).trimmed();
     if (!ok || name.isEmpty()) {
         return;
@@ -215,7 +231,7 @@ void LibraryView::renamePlaylist()
         return;
     }
     bool ok = false;
-    const QString name = QInputDialog::getText(this, QStringLiteral("Rename playlist"), QStringLiteral("Name:"),
+    const QString name = QInputDialog::getText(this, i18n("Rename playlist"), i18n("Name:"),
                                                QLineEdit::Normal, QString(), &ok).trimmed();
     if (!ok || name.isEmpty()) {
         return;
@@ -230,8 +246,8 @@ void LibraryView::deletePlaylist()
     if (id <= 0) {
         return;
     }
-    const auto answer = QMessageBox::question(this, QStringLiteral("Delete playlist"),
-                                              QStringLiteral("Delete this playlist? The tracks themselves are not affected."));
+    const auto answer = QMessageBox::question(this, i18n("Delete playlist"),
+                                              i18n("Delete this playlist? The tracks themselves are not affected."));
     if (answer != QMessageBox::Yes) {
         return;
     }
@@ -259,8 +275,8 @@ void LibraryView::removeSelected()
 
 void LibraryView::clearHistory()
 {
-    const auto answer = QMessageBox::question(this, QStringLiteral("Clear history"),
-                                              QStringLiteral("Remove all entries from the listening history?"));
+    const auto answer = QMessageBox::question(this, i18n("Clear history"),
+                                              i18n("Remove all entries from the listening history?"));
     if (answer != QMessageBox::Yes) {
         return;
     }

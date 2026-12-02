@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QList>
+#include <QTimer>
 #include <QWidget>
 
 #include "core/Track.hpp"
@@ -30,7 +31,8 @@ signals:
     void playAllRequested(const QList<audcalc::Track>& tracks);
     void addToQueueRequested(const QList<audcalc::Track>& tracks);
     void saveToPlaylistRequested(const QList<audcalc::Track>& tracks);
-    void downloadRequested(const audcalc::Track& track, const QString& quality);
+    void downloadRequested(const audcalc::Track& track, const QString& formatKey);
+    void downloadPlaylistRequested(const QString& title, const QList<audcalc::Track>& tracks);
 
 private:
     void startSearch();
@@ -54,6 +56,7 @@ private:
     QPushButton*      m_saveButton = nullptr;
     QPushButton*      m_downloadButton = nullptr;
     quint64           m_activeSearch = 0;
+    QTimer            m_debounce;
 };
 
 } // namespace audcalc

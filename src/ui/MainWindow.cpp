@@ -1,6 +1,8 @@
 #include "ui/MainWindow.hpp"
 
 #include <QCloseEvent>
+#include <QDialog>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QInputDialog>
@@ -8,7 +10,6 @@
 #include <QLineEdit>
 #include <QLabel>
 #include <QListWidget>
-#include <QProgressBar>
 #include <QPushButton>
 #include <QShortcut>
 #include <QSignalBlocker>
@@ -18,12 +19,17 @@
 
 #include "core/ConfigManager.hpp"
 #include "core/DatabaseManager.hpp"
+#include "core/DownloadManager.hpp"
+#include "core/Translator.hpp"
 #include "core/QueueManager.hpp"
 #include "engine/PlaybackController.hpp"
 #include "providers/SearchAggregator.hpp"
+#include "ui/DownloadsView.hpp"
 #include "ui/LibraryView.hpp"
 #include "ui/NowPlayingView.hpp"
+#include "ui/Notice.hpp"
 #include "ui/PlayerBar.hpp"
+#include "ui/PlaylistDownloadDialog.hpp"
 #include "ui/QueuePanel.hpp"
 #include "ui/SearchView.hpp"
 #include "ui/SettingsDialog.hpp"
@@ -41,7 +47,8 @@ constexpr int kRowNowPlaying = 1;
 constexpr int kRowQueue = 2;
 constexpr int kRowPlaylists = 3;
 constexpr int kRowHistory = 4;
-constexpr int kRowPaste = 5;
+constexpr int kRowDownloads = 5;
+constexpr int kRowPaste = 6;
 }
 
 MainWindow::MainWindow(QWidget* parent)
@@ -58,11 +65,13 @@ MainWindow::MainWindow(QWidget* parent)
     m_aggregator = new SearchAggregator(this);
     m_queue = new QueueManager(this);
     m_playback = new PlaybackController(m_queue, m_aggregator, this);
+    m_downloads = new DownloadManager(m_aggregator, this);
 
     buildUi();
     connectSignals();
 
     m_queue->restore();
+    Translator::instance().retranslate(this);   // stored language (English by default)
     m_playerBar->setVolume(m_playback->volume());
     m_playerBar->setVideoMode(m_playback->videoMode());
     m_nowPlaying->setVideoMode(m_playback->videoMode());
@@ -78,7 +87,7 @@ MainWindow::MainWindow(QWidget* parent)
 #endif
 
     if (!m_playback->engine()->isValid()) {
-        statusBar()->showMessage(QStringLiteral("libmpv could not start: ") + m_playback->engine()->lastError());
+        statusBar()->showMessage(i18n("libmpv could not start: ") + m_playback->engine()->lastError());
     }
 }
 
@@ -88,6 +97,41 @@ void MainWindow::buildUi()
     auto* outer = new QVBoxLayout(central);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
+
+    // Top bar with the language switcher.
+    auto* topBar = new QWidget(central);
+    topBar->setObjectName(QStringLiteral("topBar"));
+    auto* topLayout = new QHBoxLayout(topBar);
+    topLayout->setContentsMargins(12, 6, 12, 6);
+    topLayout->addStretch(1);
+    m_langButton = new QPushButton(topBar);
+    m_langButton->setObjectName(QStringLiteral("languageButton"));
+    m_langButton->setCursor(Qt::PointingHandCursor);
+    m_langButton->setToolTip(QStringLiteral("Switch language / تبديل اللغة"));
+    m_langButton->setAccessibleName(QStringLiteral("Language / اللغة"));
+    topLayout->addWidget(m_langButton);
+    outer->addWidget(topBar);
+
+    // First-launch responsibility notice (dismissed once, kept in Settings and the status bar).
+    m_noticeBanner = new QFrame(central);
+    m_noticeBanner->setObjectName(QStringLiteral("noticeBanner"));
+    auto* bannerLayout = new QHBoxLayout(m_noticeBanner);
+    bannerLayout->setContentsMargins(14, 8, 14, 8);
+    auto* bannerText = new QLabel(responsibilityNotice(), m_noticeBanner);
+    bannerText->setObjectName(QStringLiteral("noticeText"));
+    bannerText->setLayoutDirection(Qt::RightToLeft);
+    bannerText->setAlignment(Qt::AlignCenter);
+    bannerText->setWordWrap(true);
+    auto* acceptButton = new QPushButton(QStringLiteral("I understand"), m_noticeBanner);
+    bannerLayout->addWidget(bannerText, 1);
+    bannerLayout->addWidget(acceptButton);
+    m_noticeBanner->setVisible(!ConfigManager::instance().noticeAccepted());
+    connect(acceptButton, &QPushButton::clicked, this, [this]() {
+        ConfigManager::instance().setNoticeAccepted(true);
+        ConfigManager::instance().save();
+        m_noticeBanner->hide();
+    });
+    outer->addWidget(m_noticeBanner);
 
     auto* body = new QHBoxLayout;
     body->setSpacing(0);
@@ -113,7 +157,8 @@ void MainWindow::buildUi()
     m_nav->addItem(QStringLiteral("Queue"));
     m_nav->addItem(QStringLiteral("Playlists"));
     m_nav->addItem(QStringLiteral("History"));
-    m_nav->addItem(QStringLiteral("Paste URL / Downloads"));
+    m_nav->addItem(QStringLiteral("Downloads"));
+    m_nav->addItem(QStringLiteral("Paste URL"));
     m_nav->setCurrentRow(kRowSearch);
     sideLayout->addWidget(m_nav, 1);
 
@@ -132,7 +177,9 @@ void MainWindow::buildUi()
     m_pages->addWidget(m_search);
     m_pages->addWidget(m_nowPlaying);
     m_pages->addWidget(m_playlistsView);
+    m_downloadsView = new DownloadsView(m_downloads, m_pages);
     m_pages->addWidget(m_historyView);
+    m_pages->addWidget(m_downloadsView);
     body->addWidget(m_pages, 1);
 
     // Queue on the right.
@@ -146,16 +193,13 @@ void MainWindow::buildUi()
     outer->addWidget(m_playerBar);
     setCentralWidget(central);
 
-    // Status bar with download progress.
-    m_statusLabel = new QLabel(this);
-    m_progress = new QProgressBar(this);
-    m_progress->setRange(0, 100);
-    m_progress->setFixedWidth(180);
-    m_progress->setTextVisible(true);
-    m_progress->hide();
-    statusBar()->addWidget(m_statusLabel, 1);
-    statusBar()->addPermanentWidget(m_progress);
+    // The responsibility notice stays visible in the status bar.
+    auto* noticeStatus = new QLabel(responsibilityNotice(), this);
+    noticeStatus->setObjectName(QStringLiteral("noticeStatus"));
+    noticeStatus->setLayoutDirection(Qt::RightToLeft);
+    statusBar()->addPermanentWidget(noticeStatus);
 
+    updateLanguageButton();
     updateThemeButton();
 }
 
@@ -173,7 +217,22 @@ void MainWindow::connectSignals()
     connect(m_search, &SearchView::playAllRequested, m_playback, &PlaybackController::playTracksNow);
     connect(m_search, &SearchView::addToQueueRequested, m_queue, &QueueManager::addMany);
     connect(m_search, &SearchView::saveToPlaylistRequested, this, &MainWindow::saveToPlaylist);
-    connect(m_search, &SearchView::downloadRequested, this, &MainWindow::startDownload);
+    connect(m_search, &SearchView::downloadRequested, this, &MainWindow::queueDownload);
+    connect(m_search, &SearchView::downloadPlaylistRequested, this, &MainWindow::downloadPlaylist);
+    connect(m_playlistsView, &LibraryView::downloadPlaylistRequested, this, &MainWindow::downloadPlaylist);
+    connect(m_playerBar, &PlayerBar::downloadRequested, this, &MainWindow::downloadCurrent);
+    connect(m_nowPlaying, &NowPlayingView::downloadRequested, this, &MainWindow::downloadCurrent);
+    connect(m_langButton, &QPushButton::clicked, this, [this]() { toggleLanguage(); });
+    connect(&Translator::instance(), &Translator::languageChanged, this, [this]() { retranslateAll(); });
+    connect(m_downloads, &DownloadManager::finished, this, [this](int id, bool ok) {
+        const DownloadManager::Item* it = m_downloads->item(id);
+        if (!it) {
+            return;
+        }
+        statusBar()->showMessage(ok ? i18n("Finished downloading \"%1\".").arg(it->track.title)
+                                    : i18n("Download failed for \"%1\": %2").arg(it->track.title, it->error),
+                                 ok ? 8000 : 15000);
+    });
 
     for (LibraryView* view : {m_playlistsView, m_historyView}) {
         connect(view, &LibraryView::playNowRequested, m_playback, &PlaybackController::playTrackNow);
@@ -257,6 +316,9 @@ void MainWindow::onNavRow(int row)
         m_historyView->refresh();
         showPage(m_historyView, row);
         break;
+    case kRowDownloads:
+        showPage(m_downloadsView, row);
+        break;
     case kRowPaste:
         restoreNavRow();
         m_search->showPasteLinkDialog();
@@ -288,8 +350,8 @@ void MainWindow::toggleTheme()
 void MainWindow::updateThemeButton()
 {
     m_themeButton->setText(ConfigManager::instance().theme() == QLatin1String("dark")
-                               ? QStringLiteral("Switch to light theme")
-                               : QStringLiteral("Switch to dark theme"));
+                               ? i18n("Switch to light theme")
+                               : i18n("Switch to dark theme"));
 }
 
 void MainWindow::openSettings()
@@ -310,12 +372,12 @@ void MainWindow::saveToPlaylist(const QList<Track>& tracks)
     for (const PlaylistRow& row : rows) {
         names.append(row.name);
     }
-    const QString newLabel = QStringLiteral("New playlist...");
+    const QString newLabel = i18n("New playlist...");
     names.append(newLabel);
 
     bool ok = false;
-    const QString choice = QInputDialog::getItem(this, QStringLiteral("Save to playlist"),
-                                                 QStringLiteral("Playlist:"), names, 0, false, &ok);
+    const QString choice = QInputDialog::getItem(this, i18n("Save to playlist"),
+                                                 i18n("Playlist:"), names, 0, false, &ok);
     if (!ok) {
         return;
     }
@@ -326,7 +388,7 @@ void MainWindow::saveToPlaylist(const QList<Track>& tracks)
     if (chosenIndex >= 0 && chosenIndex < rows.size()) {
         playlistId = rows.at(chosenIndex).id;
     } else {
-        const QString name = QInputDialog::getText(this, QStringLiteral("New playlist"), QStringLiteral("Name:"),
+        const QString name = QInputDialog::getText(this, i18n("New playlist"), i18n("Name:"),
                                                    QLineEdit::Normal, QString(), &ok).trimmed();
         if (!ok || name.isEmpty()) {
             return;
@@ -335,41 +397,69 @@ void MainWindow::saveToPlaylist(const QList<Track>& tracks)
         playlistName = name;
     }
     if (playlistId <= 0 || !db.addTracksToPlaylist(playlistId, tracks)) {
-        statusBar()->showMessage(QStringLiteral("Could not save to the playlist."), 8000);
+        statusBar()->showMessage(i18n("Could not save to the playlist."), 8000);
         return;
     }
-    statusBar()->showMessage(QStringLiteral("Saved %1 track(s) to \"%2\".").arg(tracks.size()).arg(playlistName), 8000);
+    statusBar()->showMessage(i18n("Saved %1 track(s) to \"%2\".").arg(tracks.size()).arg(playlistName), 8000);
     m_playlistsView->refresh();
 }
 
-void MainWindow::startDownload(const Track& track, const QString& quality)
+void MainWindow::queueDownload(const Track& track, const QString& formatKey)
 {
-    ++m_activeDownloads;
-    m_progress->setValue(0);
-    m_progress->show();
-    const QString title = track.title;
-    m_statusLabel->setText(QStringLiteral("Downloading: %1").arg(title));
+    if (m_downloads->enqueue(track, formatKey) > 0) {
+        statusBar()->showMessage(i18n("Queued \"%1\" for download.").arg(track.title), 6000);
+    }
+}
 
-    m_aggregator->download(track, quality, ConfigManager::instance().downloadDir(),
-        [this, title](int percent, const QString& status) {
-            if (percent >= 0) {
-                m_progress->setValue(percent);
-            }
-            m_statusLabel->setText(QStringLiteral("%1: %2").arg(title, status));
-        },
-        [this, title](const QString& path, const QString& error) {
-            --m_activeDownloads;
-            if (m_activeDownloads <= 0) {
-                m_activeDownloads = 0;
-                m_progress->hide();
-                m_statusLabel->clear();
-            }
-            if (error.isEmpty()) {
-                statusBar()->showMessage(QStringLiteral("Saved \"%1\" to %2").arg(title, path), 15000);
-            } else {
-                statusBar()->showMessage(QStringLiteral("Download failed for \"%1\": %2").arg(title, error), 20000);
-            }
-        });
+void MainWindow::downloadCurrent(const QString& formatKey)
+{
+    if (!m_playback->hasCurrent()) {
+        statusBar()->showMessage(i18n("Nothing is playing."), 5000);
+        return;
+    }
+    // The active track is queued directly from its URL; nothing is searched again.
+    const Track track = m_playback->currentTrack();
+    queueDownload(track, formatKey);
+    m_playerBar->showDownloadQueued();
+    m_nowPlaying->showDownloadQueued();
+}
+
+void MainWindow::downloadPlaylist(const QString& title, const QList<Track>& tracks)
+{
+    if (tracks.isEmpty()) {
+        return;
+    }
+    PlaylistDownloadDialog dialog(title, tracks, this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    const QList<Track> selected = dialog.selectedTracks();
+    if (selected.isEmpty()) {
+        return;
+    }
+    m_downloads->enqueuePlaylist(title, selected, dialog.formatKey(), dialog.subfolderName());
+    statusBar()->showMessage(i18n("Queued %1 track(s) from \"%2\" for download.").arg(selected.size()).arg(title), 8000);
+    m_nav->setCurrentRow(kRowDownloads);
+}
+
+void MainWindow::toggleLanguage()
+{
+    Translator& translator = Translator::instance();
+    translator.setLanguage(translator.isArabic() ? QStringLiteral("en") : QStringLiteral("ar"));
+}
+
+void MainWindow::updateLanguageButton()
+{
+    // The button names the language it switches to.
+    m_langButton->setText(Translator::instance().isArabic() ? QStringLiteral("English")
+                                                            : QString::fromUtf8("العربية"));
+}
+
+void MainWindow::retranslateAll()
+{
+    Translator::instance().retranslate(this);
+    updateThemeButton();
+    updateLanguageButton();
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)

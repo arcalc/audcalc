@@ -12,6 +12,7 @@ class QStackedLayout;
 
 namespace audcalc {
 
+class DownloadButton;
 class MpvVideoWidget;
 class VisualizerWidget;
 
@@ -29,6 +30,10 @@ public:
     void setPlaying(bool playing);
     void setVideoMode(bool video);
     void setVideoAvailable(bool available);
+    void showDownloadQueued();
+
+signals:
+    void downloadRequested(const QString& formatKey);   // download the current track
 
 private:
     void updateMode();
@@ -46,6 +51,7 @@ private:
     QLabel*           m_album = nullptr;
     QLabel*           m_source = nullptr;
     QLabel*           m_note = nullptr;
+    DownloadButton*   m_download = nullptr;
 
     QUrl m_coverUrl;
     bool m_videoMode = false;

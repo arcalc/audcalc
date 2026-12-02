@@ -16,7 +16,9 @@
 
 #include <limits>
 
+#include "core/Translator.hpp"
 #include "ui/CoverLoader.hpp"
+#include "ui/DownloadButton.hpp"
 #include "ui/UiUtils.hpp"
 
 namespace audcalc {
@@ -119,6 +121,9 @@ PlayerBar::PlayerBar(QWidget* parent)
     transport->addWidget(m_prev);
     transport->addWidget(m_play);
     transport->addWidget(m_next);
+    m_download = new DownloadButton("Download Current", this);
+    transport->addSpacing(14);
+    transport->addWidget(m_download);
     transport->addStretch(1);
     center->addLayout(transport);
 
@@ -129,11 +134,14 @@ PlayerBar::PlayerBar(QWidget* parent)
     m_seek = new SeekSlider(Qt::Horizontal, this);
     m_seek->setRange(0, 0);
     m_seek->setEnabled(false);
+    m_seek->setLayoutDirection(Qt::LeftToRight);   // the timeline always runs left to right
     m_total = new QLabel(QStringLiteral("0:00"), this);
     m_total->setMinimumWidth(44);
     seekRow->addWidget(m_elapsed);
     seekRow->addWidget(m_seek, 1);
     seekRow->addWidget(m_total);
+    m_elapsed->setLayoutDirection(Qt::LeftToRight);
+    m_total->setLayoutDirection(Qt::LeftToRight);
     center->addLayout(seekRow);
     root->addLayout(center, 1);
 
@@ -156,6 +164,14 @@ PlayerBar::PlayerBar(QWidget* parent)
 
     updatePlayIcon();
 
+    connect(m_download, &DownloadButton::formatChosen, this, &PlayerBar::downloadRequested);
+    connect(&Translator::instance(), &Translator::languageChanged, this, [this]() {
+        updatePlayIcon();
+        updateModeButton();
+        if (m_coverUrl.isEmpty() && m_subtitle->text().isEmpty()) {
+            m_title->setText(i18n("Nothing playing"));
+        }
+    });
     connect(m_prev, &QToolButton::clicked, this, &PlayerBar::previousClicked);
     connect(m_next, &QToolButton::clicked, this, &PlayerBar::nextClicked);
     connect(m_play, &QToolButton::clicked, this, &PlayerBar::playPauseClicked);
@@ -221,7 +237,7 @@ void PlayerBar::setTrack(const Track& track)
 
 void PlayerBar::clearTrack()
 {
-    m_title->setText(QStringLiteral("Nothing playing"));
+    m_title->setText(i18n("Nothing playing"));
     m_title->setToolTip(QString());
     m_subtitle->clear();
     m_info->clear();
@@ -283,8 +299,7 @@ void PlayerBar::setLoading(bool loading)
 void PlayerBar::updatePlayIcon()
 {
     m_play->setIcon(style()->standardIcon(m_paused ? QStyle::SP_MediaPlay : QStyle::SP_MediaPause));
-    m_play->setToolTip(m_loading ? QStringLiteral("Loading...")
-                                 : (m_paused ? QStringLiteral("Play") : QStringLiteral("Pause")));
+    m_play->setToolTip(m_loading ? i18n("Loading...") : (m_paused ? i18n("Play") : i18n("Pause")));
 }
 
 void PlayerBar::setVideoMode(bool video)
@@ -297,12 +312,12 @@ void PlayerBar::updateModeButton()
 {
     const QSignalBlocker blocker(m_modeButton);
     m_modeButton->setChecked(m_videoMode);
-    m_modeButton->setText(m_videoMode ? QStringLiteral("Video") : QStringLiteral("Audio only"));
+    m_modeButton->setText(m_videoMode ? i18n("Video") : i18n("Audio only"));
     QString tip = m_videoMode
-        ? QStringLiteral("Video mode. Click to go back to audio-only (Ctrl+Shift+V).")
-        : QStringLiteral("Audio-only mode: no video is downloaded or decoded. Click to show video (Ctrl+Shift+V).");
+        ? i18n("Video mode. Click to go back to audio-only (Ctrl+Shift+V).")
+        : i18n("Audio-only mode: no video is downloaded or decoded. Click to show video (Ctrl+Shift+V).");
     if (m_videoMode && !m_videoAvailable) {
-        tip += QStringLiteral("\nThe current source has no video, so it plays audio only.");
+        tip += QLatin1Char('\n') + i18n("The current source has no video, so it plays audio only.");
     }
     m_modeButton->setToolTip(tip);
 }
@@ -311,6 +326,11 @@ void PlayerBar::setVideoAvailable(bool available)
 {
     m_videoAvailable = available;
     updateModeButton();
+}
+
+void PlayerBar::showDownloadQueued()
+{
+    m_download->showQueued();
 }
 
 void PlayerBar::setVolume(int percent)

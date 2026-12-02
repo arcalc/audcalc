@@ -292,6 +292,81 @@ void SpotifyProvider::runSearch(const QString& query, int limit, quint64 id,
     });
 }
 
+void SpotifyProvider::getJson(const QString& path, JsonCallback callback, bool retried)
+{
+    ensureToken([this, path, callback, retried](const QString& token, const QString& error) {
+        if (!error.isEmpty()) {
+            callback(0, QJsonObject(), error);
+            return;
+        }
+        QNetworkRequest request(QUrl(QStringLiteral("https://api.spotify.com/v1/") + path));
+        request.setRawHeader(QByteArrayLiteral("Authorization"), QByteArrayLiteral("Bearer ") + token.toUtf8());
+        QNetworkReply* reply = m_nam->get(request);
+        QTimer::singleShot(20000, reply, [reply]() {
+            if (reply->isRunning()) {
+                reply->abort();
+            }
+        });
+        connect(reply, &QNetworkReply::finished, this, [this, reply, path, callback, retried, token]() {
+            reply->deleteLater();
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QJsonObject body = QJsonDocument::fromJson(reply->readAll()).object();
+            if (status == 401 && !retried) {
+                if (token == ConfigManager::instance().spotifyAccessToken()) {
+                    m_userTokenRejected = true;
+                } else {
+                    m_clientToken.clear();
+                    m_clientTokenExpiry = 0;
+                }
+                getJson(path, callback, true);
+                return;
+            }
+            callback(status, body, status == 200 ? QString() : describeError(status, body, reply->errorString()));
+        });
+    });
+}
+
+void SpotifyProvider::lookupTrack(const QString& id, TrackLookupCallback callback)
+{
+    getJson(QStringLiteral("tracks/") + id,
+        [callback](int, const QJsonObject& body, const QString& error) {
+            if (!error.isEmpty()) {
+                callback(Track(), error);
+                return;
+            }
+            QJsonArray items;
+            items.append(body);
+            QJsonObject tracks;
+            tracks.insert(QStringLiteral("items"), items);
+            QJsonObject wrapper;
+            wrapper.insert(QStringLiteral("tracks"), tracks);
+            const QList<Track> parsed = parseTracks(wrapper);
+            callback(parsed.isEmpty() ? Track() : parsed.first(),
+                     parsed.isEmpty() ? QStringLiteral("Spotify returned no track.") : QString());
+        });
+}
+
+void SpotifyProvider::lookupPlaylist(const QString& id, PlaylistLookupCallback callback)
+{
+    getJson(QStringLiteral("playlists/") + id,
+        [callback](int, const QJsonObject& body, const QString& error) {
+            if (!error.isEmpty()) {
+                callback(QString(), QList<Track>(), error);
+                return;
+            }
+            QJsonArray items;
+            const QJsonArray entries = jarr(jobj(body, "tracks"), "items");
+            for (const QJsonValue& entry : entries) {
+                items.append(entry.toObject().value(QLatin1String("track")));
+            }
+            QJsonObject tracks;
+            tracks.insert(QStringLiteral("items"), items);
+            QJsonObject wrapper;
+            wrapper.insert(QStringLiteral("tracks"), tracks);
+            callback(jstr(body, "name"), parseTracks(wrapper), QString());
+        });
+}
+
 quint64 SpotifyProvider::resolvePlayable(const Track& track, bool wantVideo, ResolveCallback callback)
 {
     const QString mode = wantVideo ? QStringLiteral("video") : QStringLiteral("audio");

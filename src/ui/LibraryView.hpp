@@ -27,6 +27,7 @@ signals:
     void playNowRequested(const audcalc::Track& track);
     void playAllRequested(const QList<audcalc::Track>& tracks);
     void addToQueueRequested(const QList<audcalc::Track>& tracks);
+    void downloadPlaylistRequested(const QString& title, const QList<audcalc::Track>& tracks);
 
 private:
     void reloadPlaylists();
@@ -50,6 +51,7 @@ private:
     QPushButton* m_playButton = nullptr;
     QPushButton* m_queueButton = nullptr;
     QPushButton* m_removeButton = nullptr;
+    QPushButton* m_downloadPlaylistButton = nullptr;
 };
 
 } // namespace audcalc

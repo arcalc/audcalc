@@ -12,6 +12,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrlQuery>
 
@@ -362,9 +363,11 @@ quint64 YtDlpEngine::search(Source source, const QString& query, int limit, Sear
     }
 
     const QStringList args = {
-        QStringLiteral("--dump-json"),
         QStringLiteral("--flat-playlist"),
+        QStringLiteral("--dump-json"),
         QStringLiteral("--no-warnings"),
+        QStringLiteral("--skip-download"),
+        QStringLiteral("--ignore-errors"),
         QStringLiteral("--socket-timeout"), QStringLiteral("15"),
         QStringLiteral("%1%2:%3").arg(prefix).arg(std::clamp(limit, 1, 50)).arg(query.trimmed()),
     };
@@ -472,29 +475,64 @@ quint64 YtDlpEngine::inspectUrl(const QUrl& url, InspectCallback callback)
     });
 }
 
-quint64 YtDlpEngine::downloadTrack(const Track& track, const QString& quality, const QString& outputDir,
-                                   ProgressCallback progress, DownloadCallback done)
+quint64 YtDlpEngine::downloadTrack(const Track& track, const QString& formatKey, const QString& outputDir,
+                                   DownloadProgressCallback progress, DownloadCallback done)
 {
     const quint64 id = m_nextId++;
     QDir().mkpath(outputDir);
 
-    const bool audioOnly = quality == QLatin1String("audio");
-    const QString format = audioOnly
-        ? audioFormatFor(ConfigManager::instance().preferredAudioQuality())
-        : videoFormatFor(quality);
+    // Accept "audio", plain heights and "best" for backward compatibility.
+    QString key = formatKey;
+    if (key == QLatin1String("audio")) {
+        key = QStringLiteral("audio:m4a");
+    } else if (!key.contains(QLatin1Char(':'))) {
+        key = QStringLiteral("video:") + key;
+    }
+    const QString kind = key.section(QLatin1Char(':'), 0, 0);
+    const QString arg = key.section(QLatin1Char(':'), 1);
 
-    const QStringList args = {
+    QStringList args = {
         QStringLiteral("--no-playlist"),
         QStringLiteral("--newline"),
-        QStringLiteral("--progress"),
         QStringLiteral("--no-warnings"),
         QStringLiteral("--windows-filenames"),
+        QStringLiteral("--embed-metadata"),
+        QStringLiteral("--embed-thumbnail"),
+        QStringLiteral("--progress"),
+        QStringLiteral("--progress-template"),
+        QStringLiteral("download:AUDCALC|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|"
+                       "%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s"),
         QStringLiteral("--print"), QStringLiteral("after_move:filepath"),
-        QStringLiteral("-f"), format,
-        QStringLiteral("-P"), outputDir,
-        QStringLiteral("-o"), QStringLiteral("%(title).150B.%(ext)s"),
-        track.webUrl.toString(QUrl::FullyEncoded),
     };
+
+    if (kind == QLatin1String("audio")) {
+        const QString codec = arg.isEmpty() ? QStringLiteral("m4a") : arg;
+        args << QStringLiteral("-f") << audioFormatFor(ConfigManager::instance().preferredAudioQuality())
+             << QStringLiteral("-x") << QStringLiteral("--audio-format") << codec;
+        if (codec == QLatin1String("mp3")) {
+            args << QStringLiteral("--audio-quality") << QStringLiteral("320K");
+        }
+    } else {
+        bool ok = false;
+        const int height = arg.toInt(&ok);
+        if (ok && height > 0) {
+            args << QStringLiteral("-f")
+                 << QStringLiteral("bv*[height<=%1]+ba/b[height<=%1]/b").arg(height)
+                 << QStringLiteral("--merge-output-format") << QStringLiteral("mp4");
+        } else {
+            args << QStringLiteral("-f") << QStringLiteral("bv*+ba/b");
+        }
+    }
+
+    // Multi-connection downloads when aria2c is available.
+    if (!QStandardPaths::findExecutable(QStringLiteral("aria2c")).isEmpty()) {
+        args << QStringLiteral("--external-downloader") << QStringLiteral("aria2c")
+             << QStringLiteral("--downloader-args") << QStringLiteral("aria2c:-x 8 -k 1M");
+    }
+
+    args << QStringLiteral("-P") << outputDir
+         << QStringLiteral("-o") << QStringLiteral("%(title).150B.%(ext)s")
+         << track.webUrl.toString(QUrl::FullyEncoded);
 
     auto* proc = new QProcess(this);
     m_jobs.insert(id, proc);
@@ -505,12 +543,38 @@ quint64 YtDlpEngine::downloadTrack(const Track& track, const QString& quality, c
         if (line.isEmpty()) {
             return;
         }
+        if (line.startsWith(QLatin1String("AUDCALC|"))) {
+            const QStringList f = line.split(QLatin1Char('|'));
+            if (f.size() >= 6 && progress) {
+                DownloadProgress p;
+                const double downloaded = f.at(1).toDouble();
+                const double exact = f.at(2).toDouble();
+                const double total = exact > 0.0 ? exact : f.at(3).toDouble();
+                if (total > 0.0) {
+                    p.percent = std::clamp(qRound(downloaded / total * 100.0), 0, 100);
+                }
+                bool ok = false;
+                const double speed = f.at(4).toDouble(&ok);
+                if (ok) {
+                    p.speedBps = speed;
+                }
+                const qint64 eta = f.at(5).toLongLong(&ok);
+                if (ok) {
+                    p.etaSec = eta;
+                }
+                p.status = QStringLiteral("download");
+                progress(p);
+            }
+            return;
+        }
         static const QRegularExpression percentRe(QStringLiteral("\\[download\\]\\s+(\\d+(?:\\.\\d+)?)%"));
         const QRegularExpressionMatch m = percentRe.match(line);
         if (m.hasMatch()) {
             if (progress) {
-                progress(std::clamp(qRound(m.captured(1).toDouble()), 0, 100),
-                         QStringLiteral("Downloading %1%").arg(m.captured(1)));
+                DownloadProgress p;
+                p.percent = std::clamp(qRound(m.captured(1).toDouble()), 0, 100);
+                p.status = QStringLiteral("download");
+                progress(p);
             }
             return;
         }
@@ -520,7 +584,9 @@ quint64 YtDlpEngine::downloadTrack(const Track& track, const QString& quality, c
         }
         if (line.startsWith(QLatin1Char('['))) {
             if (progress) {
-                progress(-1, line.left(100));   // -1: keep the current percentage
+                DownloadProgress p;
+                p.status = line.left(80);   // post-processing: merging, extracting audio, embedding
+                progress(p);
             }
             return;
         }

@@ -10,6 +10,8 @@
 #include <cmath>
 
 #include "core/ConfigManager.hpp"
+#include "core/Translator.hpp"
+#include "ui/DownloadButton.hpp"
 #include "engine/MpvVideoWidget.hpp"
 #include "ui/CoverLoader.hpp"
 
@@ -115,6 +117,10 @@ NowPlayingView::NowPlayingView(MpvEngine* engine, QWidget* parent)
     col->addWidget(m_album);
     col->addWidget(m_source);
     col->addWidget(m_note);
+    m_download = new DownloadButton("Download Current", m_audioPage);
+    col->addSpacing(8);
+    col->addWidget(m_download, 0, Qt::AlignHCenter);
+    connect(m_download, &DownloadButton::formatChosen, this, &NowPlayingView::downloadRequested);
     col->addStretch(1);
 
     m_visualizer = new VisualizerWidget(m_audioPage);
@@ -154,7 +160,7 @@ void NowPlayingView::setTrack(const Track& track)
 
 void NowPlayingView::clearTrack()
 {
-    m_title->setText(QStringLiteral("Nothing playing"));
+    m_title->setText(i18n("Nothing playing"));
     m_artist->clear();
     m_album->clear();
     m_source->clear();
@@ -194,8 +200,13 @@ void NowPlayingView::updateMode()
     // while the audio keeps playing.
     m_stack->setCurrentWidget((showVideo && m_video) ? static_cast<QWidget*>(m_video) : m_audioPage);
     m_note->setText(m_videoMode && !m_videoAvailable
-        ? QStringLiteral("This source has no video, so it plays audio only.")
+        ? i18n("This source has no video, so it plays audio only.")
         : QString());
+}
+
+void NowPlayingView::showDownloadQueued()
+{
+    m_download->showQueued();
 }
 
 void NowPlayingView::ensureVideoWidget()

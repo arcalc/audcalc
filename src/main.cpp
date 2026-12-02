@@ -9,6 +9,7 @@
 
 #include "core/ConfigManager.hpp"
 #include "core/Track.hpp"
+#include "core/Translator.hpp"
 #include "ui/MainWindow.hpp"
 
 #ifndef AUDCALC_VERSION
@@ -74,6 +75,7 @@ int main(int argc, char* argv[])
 
     audcalc::ConfigManager& config = audcalc::ConfigManager::instance();
     config.load();
+    audcalc::Translator::instance().setLanguage(config.language());   // English unless the user chose Arabic
 
     applyTheme(app, config.theme());
     QObject::connect(&config, &audcalc::ConfigManager::themeChanged, &app,

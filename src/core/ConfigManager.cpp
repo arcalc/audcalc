@@ -23,6 +23,12 @@ const QString kSpotifySecret = QStringLiteral("spotifyClientSecret");
 const QString kSpotifyToken = QStringLiteral("spotifyAccessToken");
 const QString kDefaultMode  = QStringLiteral("defaultMode");
 const QString kVolume       = QStringLiteral("volume");
+const QString kDownloadFormat = QStringLiteral("downloadFormat");
+const QString kNormalize    = QStringLiteral("normalizeAudio");
+const QString kAutoQueue    = QStringLiteral("autoQueueRelated");
+const QString kClipboard    = QStringLiteral("clipboardWatch");
+const QString kNotice       = QStringLiteral("noticeAccepted");
+const QString kLanguage     = QStringLiteral("language");
 
 QJsonObject defaultValues()
 {
@@ -40,7 +46,13 @@ QJsonObject defaultValues()
     o.insert(kSpotifySecret, QString());
     o.insert(kSpotifyToken, QString());
     o.insert(kDefaultMode, QStringLiteral("audio"));
-    o.insert(kVolume, 80);
+    o.insert(kVolume, 100);
+    o.insert(kDownloadFormat, QStringLiteral("audio:mp3"));
+    o.insert(kNormalize, false);
+    o.insert(kAutoQueue, false);
+    o.insert(kClipboard, true);
+    o.insert(kNotice, false);
+    o.insert(kLanguage, QStringLiteral("en"));
     return o;
 }
 
@@ -96,6 +108,27 @@ QString ConfigManager::cacheDir()
 #endif
 }
 
+QString ConfigManager::dataDir()
+{
+#ifdef Q_OS_WIN
+    QString base = qEnvironmentVariable("LOCALAPPDATA");
+    if (base.isEmpty()) {
+        base = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    }
+#else
+    QString base = qEnvironmentVariable("XDG_DATA_HOME");
+    if (base.isEmpty()) {
+        base = QDir::homePath() + QStringLiteral("/.local/share");
+    }
+#endif
+    return QDir::cleanPath(base + QStringLiteral("/audcalc"));
+}
+
+QString ConfigManager::binDir()
+{
+    return dataDir() + QStringLiteral("/bin");
+}
+
 void ConfigManager::load()
 {
     QJsonObject merged = defaultValues();
@@ -119,7 +152,7 @@ void ConfigManager::load()
         ? QStringLiteral("video") : QStringLiteral("audio");
     merged.insert(kDefaultMode, mode);
 
-    merged.insert(kVolume, std::clamp(merged.value(kVolume).toInt(80), 0, 100));
+    merged.insert(kVolume, std::clamp(merged.value(kVolume).toInt(100), 0, 100));
 
     const bool themeDiffers = m_data.value(kTheme).toString() != theme;
     m_data = merged;
@@ -214,7 +247,44 @@ void ConfigManager::setDefaultMode(const QString& mode)
     setString(kDefaultMode, mode == QLatin1String("video") ? QStringLiteral("video") : QStringLiteral("audio"));
 }
 
-int ConfigManager::volume() const { return std::clamp(m_data.value(kVolume).toInt(80), 0, 100); }
+int ConfigManager::volume() const { return std::clamp(m_data.value(kVolume).toInt(100), 0, 100); }
+
+QString ConfigManager::language() const
+{
+    return getString(kLanguage) == QLatin1String("ar") ? QStringLiteral("ar") : QStringLiteral("en");
+}
+
+void ConfigManager::setLanguage(const QString& language)
+{
+    setString(kLanguage, language == QLatin1String("ar") ? QStringLiteral("ar") : QStringLiteral("en"));
+}
+
+QString ConfigManager::downloadFormat() const
+{
+    const QString key = getString(kDownloadFormat);
+    return key.isEmpty() ? QStringLiteral("audio:mp3") : key;
+}
+void ConfigManager::setDownloadFormat(const QString& key) { setString(kDownloadFormat, key); }
+
+bool ConfigManager::getBool(const QString& key) const { return m_data.value(key).toBool(); }
+
+void ConfigManager::setBool(const QString& key, bool value)
+{
+    if (m_data.contains(key) && m_data.value(key).toBool() == value) {
+        return;
+    }
+    m_data.insert(key, value);
+    emit settingsChanged();
+}
+
+bool ConfigManager::normalizeAudio() const { return getBool(kNormalize); }
+void ConfigManager::setNormalizeAudio(bool on) { setBool(kNormalize, on); }
+bool ConfigManager::autoQueueRelated() const { return getBool(kAutoQueue); }
+void ConfigManager::setAutoQueueRelated(bool on) { setBool(kAutoQueue, on); }
+bool ConfigManager::clipboardWatch() const { return m_data.value(kClipboard).toBool(true); }
+void ConfigManager::setClipboardWatch(bool on) { setBool(kClipboard, on); }
+bool ConfigManager::noticeAccepted() const { return getBool(kNotice); }
+void ConfigManager::setNoticeAccepted(bool accepted) { setBool(kNotice, accepted); }
 
 void ConfigManager::setVolume(int volume)
 {

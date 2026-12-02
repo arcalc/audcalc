@@ -13,6 +13,8 @@ class QToolButton;
 
 namespace audcalc {
 
+class DownloadButton;
+
 // Bottom transport bar: cover, title/artist/source, previous / play-pause /
 // next, seek slider with elapsed and total time, Audio/Video toggle, volume.
 class PlayerBar : public QWidget {
@@ -31,6 +33,7 @@ public:
     void setVideoMode(bool video);
     void setVideoAvailable(bool available);
     void setVolume(int percent);
+    void showDownloadQueued();
 
 protected:
     void mousePressEvent(QMouseEvent* event) override;
@@ -43,6 +46,7 @@ signals:
     void volumeChanged(int percent);
     void videoModeToggled(bool video);
     void nowPlayingRequested();
+    void downloadRequested(const QString& formatKey);   // download the current track
 
 private:
     void updateCover();
@@ -58,6 +62,7 @@ private:
     QToolButton* m_prev = nullptr;
     QToolButton* m_play = nullptr;
     QToolButton* m_next = nullptr;
+    DownloadButton* m_download = nullptr;
     QSlider*     m_seek = nullptr;
     QSlider*     m_volume = nullptr;
     QPushButton* m_modeButton = nullptr;

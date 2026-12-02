@@ -6,6 +6,7 @@
 
 #include <QTimer>
 
+#include "core/Translator.hpp"
 #include "providers/SoundCloudProvider.hpp"
 #include "providers/SpotifyProvider.hpp"
 #include "providers/TrackMatcher.hpp"
@@ -58,7 +59,7 @@ quint64 SearchAggregator::search(const QString& query, const QList<Source>& sour
             continue;
         }
         if (!p->isAvailable()) {
-            state.errors.append(QStringLiteral("%1 is not configured (see Settings).").arg(p->displayName()));
+            state.errors.append(i18n("%1 is not configured (see Settings).").arg(p->displayName()));
             continue;
         }
         active.append(s);
@@ -248,28 +249,6 @@ void SearchAggregator::runFallbackStep(const std::shared_ptr<FallbackJob>& job)
                     job->callback(info, resolved, QString());
                 });
         });
-}
-
-void SearchAggregator::download(const Track& track, const QString& quality, const QString& outputDir,
-                                ProgressCallback progress, DoneCallback done)
-{
-    if (track.source == Source::Spotify) {
-        if (progress) {
-            progress(0, QStringLiteral("Finding a playable source..."));
-        }
-        resolve(track, false,
-            [this, quality, outputDir, progress, done](const StreamInfo& info, const Track& via, const QString& error) {
-                if (!error.isEmpty() || !info.isValid()) {
-                    if (done) {
-                        done(QString(), error.isEmpty() ? QStringLiteral("No source found.") : error);
-                    }
-                    return;
-                }
-                m_ytdlp->downloadTrack(via, quality, outputDir, progress, done);
-            });
-        return;
-    }
-    m_ytdlp->downloadTrack(track, quality, outputDir, std::move(progress), std::move(done));
 }
 
 } // namespace audcalc
