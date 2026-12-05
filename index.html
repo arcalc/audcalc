@@ -92,6 +92,10 @@ section h2{font-size:clamp(2rem,3.4vw,2.8rem);margin-bottom:14px}
 .term pre{margin:0;padding:16px;overflow-x:auto;font:400 .85rem/1.6 'IBM Plex Mono',monospace}
 .stack{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
 .stack .card h3{font-family:'IBM Plex Mono',monospace;font-size:1rem}
+.notice{border:2px solid var(--accent);background:var(--badge-bg);border-radius:10px;padding:14px 18px;margin:22px 0 0;font-size:1.2rem;font-weight:600;text-align:center;line-height:1.8}
+.card a{text-decoration:underline;text-underline-offset:3px}
+.card a:hover{color:var(--accent-hover)}
+footer .notice{margin:0 0 22px}
 footer{border-top:1px solid var(--border);padding:36px 0;color:var(--text-2);font-size:.9rem;position:relative;z-index:1}
 [dir=rtl] .links{margin-inline-start:12px}
 @media(max-width:900px){.hero .wrap{grid-template-columns:1fr}.links{display:none}nav .wrap{gap:12px}.brand{margin-inline-end:auto}}
@@ -114,6 +118,7 @@ footer{border-top:1px solid var(--border);padding:36px 0;color:var(--text-2);fon
     <a href="#architecture" data-en="Architecture" data-ar="البنية">Architecture</a>
     <a href="#build" data-en="Platforms &amp; Build" data-ar="المنصات والبناء">Platforms &amp; Build</a>
     <a href="#downloads" data-en="Downloads" data-ar="التنزيلات">Downloads</a>
+    <a href="#developer" data-en="Developer" data-ar="المطوّر">Developer</a>
   </div>
   <div class="tools">
     <button class="btn" id="themeBtn" data-en="Dark / Light" data-ar="داكن / فاتح">Dark / Light</button>
@@ -123,7 +128,7 @@ footer{border-top:1px solid var(--border);padding:36px 0;color:var(--text-2);fon
 
 <header class="hero" id="top"><div class="wrap">
   <div>
-    <span class="badge mono" data-en="Native C++20 · Qt6 · libmpv" data-ar="تطبيق أصلي بـ C++20 · Qt6 · libmpv">Native C++20 · Qt6 · libmpv</span>
+    <span class="badge mono" data-en="Native C++20 · Qt6 · libmpv · v1.5.0" data-ar="تطبيق أصلي بـ C++20 · Qt6 · libmpv · v1.5.0">Native C++20 · Qt6 · libmpv · v1.5.0</span>
     <h1 data-en="One search bar for every stream." data-ar="شريط بحث واحد لكل البث.">One search bar for every stream.</h1>
     <p class="lead" data-en="audcalc brings YouTube, Spotify (Free and Premium) and SoundCloud into one native desktop app for Linux and Windows. Search once, queue tracks from any source, and switch between Audio and Video in one click without losing your place." data-ar="يجمع audcalc يوتيوب وسبوتيفاي (المجاني والمدفوع) وساوندكلاود في تطبيق مكتبي أصلي لنظامي لينكس وويندوز. ابحث مرة واحدة، وأضف مقاطع من أي مصدر إلى قائمة التشغيل، وبدّل بين الصوت والفيديو بنقرة واحدة دون أن تفقد موضعك.">audcalc brings YouTube, Spotify (Free and Premium) and SoundCloud into one native desktop app for Linux and Windows. Search once, queue tracks from any source, and switch between Audio and Video in one click without losing your place.</p>
     <div class="pills mono">
@@ -137,6 +142,7 @@ footer{border-top:1px solid var(--border);padding:36px 0;color:var(--text-2);fon
       <a class="btn primary" href="#downloads" data-en="Get audcalc" data-ar="احصل على audcalc">Get audcalc</a>
       <a class="btn" href="#architecture" data-en="Read the architecture" data-ar="اقرأ عن البنية">Read the architecture</a>
     </div>
+    <p class="notice" dir="rtl" lang="ar" role="note" data-en="أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية" data-ar="أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية">أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية</p>
   </div>
   <div class="demo" dir="ltr">
     <input id="q" type="search" autocomplete="off" data-ph-en="Search YouTube, Spotify and SoundCloud" data-ph-ar="ابحث في يوتيوب وسبوتيفاي وساوندكلاود" aria-label="Search">
@@ -176,6 +182,14 @@ footer{border-top:1px solid var(--border);padding:36px 0;color:var(--text-2);fon
     <div class="card"><h3 data-en="A queue that mixes sources" data-ar="قائمة تشغيل تمزج المصادر">A queue that mixes sources</h3><p data-en="YouTube, Spotify and SoundCloud items play back to back, and the queue is saved between sessions." data-ar="تُشغَّل مقاطع يوتيوب وسبوتيفاي وساوندكلاود تباعًا، وتُحفظ القائمة بين الجلسات.">YouTube, Spotify and SoundCloud items play back to back, and the queue is saved between sessions.</p></div>
     <div class="card"><h3 data-en="Audio or Video in one click" data-ar="صوت أو فيديو بنقرة واحدة">Audio or Video in one click</h3><p data-en="libmpv renders straight into the window. Switching modes keeps the playback position." data-ar="يعرض libmpv مباشرة داخل النافذة، ويحافظ تبديل الوضع على موضع التشغيل.">libmpv renders straight into the window. Switching modes keeps the playback position.</p></div>
     <div class="card"><h3 data-en="Playback that recovers" data-ar="تشغيل يتعافى من الأعطال">Playback that recovers</h3><p data-en="If a stream fails, audcalc tries the next best match from another source before giving up." data-ar="إذا تعطل البث، يجرّب audcalc أفضل مطابقة تالية من مصدر آخر قبل أن يتوقف.">If a stream fails, audcalc tries the next best match from another source before giving up.</p></div>
+    <div class="card"><h3 data-en="No accounts or API keys" data-ar="بدون حسابات أو مفاتيح">No accounts or API keys</h3><p data-en="YouTube, YouTube Music and SoundCloud work out of the box through yt-dlp. Spotify track, album and playlist links are read from public pages and matched to a playable YouTube Music, YouTube or SoundCloud result." data-ar="يعمل يوتيوب ويوتيوب ميوزك وساوندكلاود مباشرة عبر yt-dlp. تُقرأ روابط المقاطع والألبومات وقوائم سبوتيفاي من الصفحات العامة وتُطابَق مع نتيجة قابلة للتشغيل من يوتيوب ميوزك أو يوتيوب أو ساوندكلاود.">YouTube, YouTube Music and SoundCloud work out of the box through yt-dlp. Spotify track, album and playlist links are read from public pages and matched to a playable YouTube Music, YouTube or SoundCloud result.</p></div>
+    <div class="card"><h3 data-en="YouTube Music search and a smart filter" data-ar="بحث يوتيوب ميوزك ومرشّح ذكي">YouTube Music search and a smart filter</h3><p data-en="Choose YouTube Music, YouTube, SoundCloud or all sources at once. An optional filter hides results that say “music” in many languages (unless they say “without music”) and mahraganat or mawwal titles." data-ar="اختر يوتيوب ميوزك أو يوتيوب أو ساوندكلاود أو كل المصادر معاً. مرشّح اختياري يخفي النتائج التي تحتوي على «موسيقى» بلغات كثيرة (إلا إذا كُتب «بدون موسيقى») وعناوين المهرجانات والمواويل.">Choose YouTube Music, YouTube, SoundCloud or all sources at once. An optional filter hides results that say “music” in many languages (unless they say “without music”) and mahraganat or mawwal titles.</p></div>
+    <div class="card"><h3 data-en="Tools and updates built in" data-ar="أدوات وتحديثات مدمجة">Tools and updates built in</h3><p data-en="audcalc checks for yt-dlp, ffmpeg, ffprobe, aria2c, mpv and a JavaScript runtime, asks before downloading anything, and installs official standalone binaries into its own folder. Settings lists installed and available tools and checks GitHub for new versions." data-ar="يفحص audcalc وجود yt-dlp وffmpeg وffprobe وaria2c وmpv وبيئة جافاسكربت، ويسأل قبل تنزيل أي شيء، ويثبّت الملفات التنفيذية الرسمية في مجلده الخاص. تعرض الإعدادات الأدوات المثبّتة والمتاحة وتتحقق من الإصدارات الجديدة على جيت هب.">audcalc checks for yt-dlp, ffmpeg, ffprobe, aria2c, mpv and a JavaScript runtime, asks before downloading anything, and installs official standalone binaries into its own folder. Settings lists installed and available tools and checks GitHub for new versions.</p></div>
+    <div class="card"><h3 data-en="Merge playlists from anywhere" data-ar="دمج قوائم التشغيل من أي منصة">Merge playlists from anywhere</h3><p data-en="Paste several playlist links from YouTube, YouTube Music, SoundCloud and Spotify, remove duplicates, reorder, then save one playlist, play it or download it. Cancelled downloads delete their partial files." data-ar="الصق عدة روابط قوائم من يوتيوب ويوتيوب ميوزك وساوندكلاود وسبوتيفاي، وأزل المكرر وأعد الترتيب، ثم احفظ قائمة واحدة أو شغّلها أو نزّلها. التحميلات الملغاة تحذف ملفاتها غير المكتملة.">Paste several playlist links from YouTube, YouTube Music, SoundCloud and Spotify, remove duplicates, reorder, then save one playlist, play it or download it. Cancelled downloads delete their partial files.</p></div>
+    <div class="card"><h3 data-en="Download what you play" data-ar="نزّل ما تشغّله">Download what you play</h3><p data-en="One click saves the current track as MP3 (320 kbps), M4A, OPUS or FLAC, or as 1080p, 720p, 480p or best-quality video. Cover art and metadata are embedded, and aria2c is used for faster downloads when it is installed." data-ar="بنقرة واحدة تُحفظ المقطوعة الحالية بصيغة MP3 (320 كيلوبت) أو M4A أو OPUS أو FLAC، أو فيديو بدقة 1080p أو 720p أو 480p أو بأفضل جودة. تُدمج صورة الغلاف والبيانات الوصفية، ويُستخدم aria2c لتسريع التحميل عند توفره.">One click saves the current track as MP3 (320 kbps), M4A, OPUS or FLAC, or as 1080p, 720p, 480p or best-quality video. Cover art and metadata are embedded, and aria2c is used for faster downloads when it is installed.</p></div>
+    <div class="card"><h3 data-en="Playlist downloads and a queue" data-ar="تحميل القوائم وقائمة التنزيلات">Playlist downloads and a queue</h3><p data-en="Open or paste a YouTube, SoundCloud or Spotify playlist, choose the format and the tracks, and audcalc saves it into its own folder. The Downloads page shows progress, speed and time left for every item and for the whole playlist." data-ar="افتح أو الصق قائمة تشغيل من يوتيوب أو ساوندكلاود أو سبوتيفاي، واختر الصيغة والمقاطع، ويحفظها audcalc في مجلد خاص بها. تعرض صفحة التنزيلات التقدم والسرعة والوقت المتبقي لكل عنصر وللقائمة كاملة.">Open or paste a YouTube, SoundCloud or Spotify playlist, choose the format and the tracks, and audcalc saves it into its own folder. The Downloads page shows progress, speed and time left for every item and for the whole playlist.</p></div>
+    <div class="card"><h3 data-en="Fast parallel search" data-ar="بحث متوازٍ وسريع">Fast parallel search</h3><p data-en="Every source is searched at the same time with yt-dlp’s flat-playlist mode, and results appear as each one finishes. Typing is debounced by 300 ms and an outdated search is cancelled when you start a new one." data-ar="يُبحث في كل مصدر في الوقت نفسه بوضع القوائم المسطحة في yt-dlp، وتظهر النتائج فور انتهاء كل مصدر. يُؤخَّر البحث 300 ملّي ثانية أثناء الكتابة، ويُلغى البحث القديم عند بدء بحث جديد.">Every source is searched at the same time with yt-dlp’s flat-playlist mode, and results appear as each one finishes. Typing is debounced by 300 ms and an outdated search is cancelled when you start a new one.</p></div>
+    <div class="card"><h3 data-en="English and Arabic" data-ar="العربية والإنجليزية">English and Arabic</h3><p data-en="Switch the whole interface between English and Arabic (right to left) on the fly, with no restart. Your choice is remembered." data-ar="بدّل الواجهة كلها بين الإنجليزية والعربية (من اليمين إلى اليسار) فوراً دون إعادة تشغيل. يُحفظ اختيارك.">Switch the whole interface between English and Arabic (right to left) on the fly, with no restart. Your choice is remembered.</p></div>
     <div class="card"><h3 data-en="Paste links, save offline" data-ar="الصق الروابط واحفظ للاستماع دون اتصال">Paste links, save offline</h3><p data-en="Paste any supported link, choose audio or video quality, and download tracks for offline listening." data-ar="الصق أي رابط مدعوم، واختر جودة الصوت أو الفيديو، ونزّل المقاطع للاستماع دون اتصال.">Paste any supported link, choose audio or video quality, and download tracks for offline listening.</p></div>
   </div>
 </div></section>
@@ -219,7 +233,19 @@ powershell -File packaging\windows\build_windows.ps1</pre></div>
   </div>
 </div></section>
 
+<section id="developer"><div class="wrap">
+  <h2 data-en="Developer &amp; Contact" data-ar="المطوّر والتواصل">Developer &amp; Contact</h2>
+  <p class="sub" data-en="audcalc is built and maintained by Mahmoud El Sheikh." data-ar="يطوّر audcalc ويشرف عليه محمود الشيخ.">audcalc is built and maintained by Mahmoud El Sheikh.</p>
+  <div class="cards">
+    <div class="card"><h3 data-en="Mahmoud El Sheikh" data-ar="محمود الشيخ">Mahmoud El Sheikh</h3><p class="mono" data-en="Handle: arcalc" data-ar="المعرّف: arcalc">Handle: arcalc</p></div>
+    <div class="card"><h3 data-en="GitHub" data-ar="جيت هب">GitHub</h3><p><a href="https://github.com/arcalc" rel="noopener">github.com/arcalc</a><br><a href="https://github.com/arcalc/audcalc" rel="noopener">github.com/arcalc/audcalc</a></p></div>
+    <div class="card"><h3 data-en="Portfolio" data-ar="الموقع الشخصي">Portfolio</h3><p><a href="https://arcalc.github.io/arcalc" rel="noopener">arcalc.github.io/arcalc</a></p></div>
+    <div class="card"><h3 data-en="Email" data-ar="البريد الإلكتروني">Email</h3><p><a href="mailto:arcalc@proton.me">arcalc@proton.me</a></p></div>
+  </div>
+</div></section>
+
 <footer><div class="wrap">
+  <p class="notice" dir="rtl" lang="ar" role="note" data-en="أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية" data-ar="أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية">أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية</p>
   <span class="brand">audcalc</span>
   <p data-en="Built with Qt6, libmpv and yt-dlp. Play only content you have the right to access, and follow each service’s terms of use." data-ar="بُني باستخدام Qt6 وlibmpv وyt-dlp. شغّل فقط المحتوى الذي يحق لك الوصول إليه، والتزم بشروط استخدام كل خدمة.">Built with Qt6, libmpv and yt-dlp. Play only content you have the right to access, and follow each service’s terms of use.</p>
 </div></footer>
