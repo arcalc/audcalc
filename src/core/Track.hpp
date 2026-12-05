@@ -9,12 +9,13 @@
 
 namespace audcalc {
 
-enum class Source { YouTube, SoundCloud, Spotify, Local };
+enum class Source { YouTube, YouTubeMusic, SoundCloud, Spotify, Local };
 
 inline QString sourceToString(Source s)
 {
     switch (s) {
     case Source::YouTube:    return QStringLiteral("youtube");
+    case Source::YouTubeMusic: return QStringLiteral("youtubemusic");
     case Source::SoundCloud: return QStringLiteral("soundcloud");
     case Source::Spotify:    return QStringLiteral("spotify");
     case Source::Local:      return QStringLiteral("local");
@@ -25,6 +26,7 @@ inline QString sourceToString(Source s)
 inline Source sourceFromString(const QString& s)
 {
     if (s == QLatin1String("youtube"))    return Source::YouTube;
+    if (s == QLatin1String("youtubemusic")) return Source::YouTubeMusic;
     if (s == QLatin1String("soundcloud")) return Source::SoundCloud;
     if (s == QLatin1String("spotify"))    return Source::Spotify;
     return Source::Local;
@@ -34,6 +36,7 @@ inline QString sourceDisplayName(Source s)
 {
     switch (s) {
     case Source::YouTube:    return QStringLiteral("YouTube");
+    case Source::YouTubeMusic: return QStringLiteral("YouTube Music");
     case Source::SoundCloud: return QStringLiteral("SoundCloud");
     case Source::Spotify:    return QStringLiteral("Spotify");
     case Source::Local:      return QStringLiteral("Local");

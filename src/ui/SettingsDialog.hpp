@@ -2,35 +2,60 @@
 
 #include <QDialog>
 
+#include "core/UpdateChecker.hpp"
+
+class QCheckBox;
 class QComboBox;
+class QLabel;
 class QLineEdit;
 class QPushButton;
+class QTextBrowser;
+class QTreeWidget;
 
 namespace audcalc {
 
-// Theme, yt-dlp path, download folder, quality preferences and Spotify credentials.
+class ToolsManager;
+
+// Settings: general options, Plugins & Tools (installed / available), app updates and About.
 class SettingsDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit SettingsDialog(QWidget* parent = nullptr);
+    SettingsDialog(ToolsManager* tools, UpdateChecker* updates, QWidget* parent = nullptr);
+
+signals:
+    void checkDependenciesRequested();
 
 private:
+    QWidget* buildGeneralTab();
+    QWidget* buildToolsTab();
+    QWidget* buildUpdatesTab();
     void browseYtDlp();
     void browseDownloadDir();
+    void rebuildTools();
+    void showUpdateResult(const UpdateChecker::Result& result);
     void applyAndAccept();
 
-    QComboBox* m_theme = nullptr;
+    ToolsManager*  m_tools = nullptr;
+    UpdateChecker* m_updates = nullptr;
+
+    QComboBox*   m_theme = nullptr;
     QPushButton* m_languageButton = nullptr;
-    QComboBox* m_downloadFormat = nullptr;
-    QComboBox* m_defaultMode = nullptr;
-    QLineEdit* m_ytDlp = nullptr;
-    QLineEdit* m_downloadDir = nullptr;
-    QComboBox* m_audioQuality = nullptr;
-    QComboBox* m_videoQuality = nullptr;
-    QLineEdit* m_spotifyId = nullptr;
-    QLineEdit* m_spotifySecret = nullptr;
-    QLineEdit* m_spotifyToken = nullptr;
+    QComboBox*   m_defaultMode = nullptr;
+    QComboBox*   m_audioQuality = nullptr;
+    QComboBox*   m_videoQuality = nullptr;
+    QComboBox*   m_downloadFormat = nullptr;
+    QCheckBox*   m_smartFilter = nullptr;
+    QLineEdit*   m_ytDlp = nullptr;
+    QLineEdit*   m_downloadDir = nullptr;
+
+    QTreeWidget* m_toolsTree = nullptr;
+    QLabel*      m_toolsStatus = nullptr;
+
+    QLabel*       m_updateStatus = nullptr;
+    QTextBrowser* m_updateNotes = nullptr;
+    QPushButton*  m_checkUpdates = nullptr;
+    QPushButton*  m_updateNow = nullptr;
 };
 
 } // namespace audcalc

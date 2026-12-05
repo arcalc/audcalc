@@ -1,18 +1,26 @@
 #include "ui/SettingsDialog.hpp"
 
+#include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QFileDialog>
-#include <QCoreApplication>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
+#include <QTabWidget>
+#include <QTextBrowser>
+#include <QTreeWidget>
 #include <QVBoxLayout>
 
 #include "core/ConfigManager.hpp"
 #include "core/DownloadFormats.hpp"
+#include "core/ToolsManager.hpp"
 #include "core/Translator.hpp"
 #include "ui/Notice.hpp"
 
@@ -35,119 +43,23 @@ QLabel* sectionLabel(const QString& text, QWidget* parent)
 
 } // namespace
 
-SettingsDialog::SettingsDialog(QWidget* parent)
+SettingsDialog::SettingsDialog(ToolsManager* tools, UpdateChecker* updates, QWidget* parent)
     : QDialog(parent)
+    , m_tools(tools)
+    , m_updates(updates)
 {
     setWindowTitle(QStringLiteral("Settings"));
-    setMinimumWidth(560);
-
-    const ConfigManager& cfg = ConfigManager::instance();
+    resize(760, 640);
 
     auto* root = new QVBoxLayout(this);
-    auto* form = new QFormLayout;
-    form->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
-    form->setLabelAlignment(Qt::AlignRight);
-
-    form->addRow(sectionLabel(QStringLiteral("Appearance and playback"), this));
-
-    m_theme = new QComboBox(this);
-    m_theme->addItem(QStringLiteral("Light (Warm Parchment and Antique Gold)"), QStringLiteral("light"));
-    m_theme->addItem(QStringLiteral("Dark (Deep Navy and Cerulean)"), QStringLiteral("dark"));
-    selectData(m_theme, cfg.theme());
-    form->addRow(QStringLiteral("Theme:"), m_theme);
-
-    // Language switcher: the button names the language it switches to (applies live, no restart).
-    m_languageButton = new QPushButton(this);
-    m_languageButton->setToolTip(QStringLiteral("Switch language / تبديل اللغة"));
-    form->addRow(QStringLiteral("Language:"), m_languageButton);
-
-    m_defaultMode = new QComboBox(this);
-    m_defaultMode->addItem(QStringLiteral("Audio only (default)"), QStringLiteral("audio"));
-    m_defaultMode->addItem(QStringLiteral("Video"), QStringLiteral("video"));
-    selectData(m_defaultMode, cfg.defaultMode());
-    m_defaultMode->setToolTip(QStringLiteral("Also changed by the Audio/Video button in the player bar (Ctrl+Shift+V)."));
-    form->addRow(QStringLiteral("Playback mode:"), m_defaultMode);
-
-    m_audioQuality = new QComboBox(this);
-    m_audioQuality->addItem(QStringLiteral("Best available"), QStringLiteral("best"));
-    m_audioQuality->addItem(QStringLiteral("High (up to 160 kbps)"), QStringLiteral("high"));
-    m_audioQuality->addItem(QStringLiteral("Medium (up to 128 kbps)"), QStringLiteral("medium"));
-    selectData(m_audioQuality, cfg.preferredAudioQuality());
-    form->addRow(QStringLiteral("Audio quality:"), m_audioQuality);
-
-    m_videoQuality = new QComboBox(this);
-    m_videoQuality->addItem(QStringLiteral("360p"), QStringLiteral("360"));
-    m_videoQuality->addItem(QStringLiteral("480p"), QStringLiteral("480"));
-    m_videoQuality->addItem(QStringLiteral("720p"), QStringLiteral("720"));
-    m_videoQuality->addItem(QStringLiteral("1080p"), QStringLiteral("1080"));
-    m_videoQuality->addItem(QStringLiteral("Best available"), QStringLiteral("best"));
-    selectData(m_videoQuality, cfg.preferredVideoQuality());
-    form->addRow(QStringLiteral("Video quality:"), m_videoQuality);
-
-    m_downloadFormat = new QComboBox(this);
-    for (const DownloadFormat& f : downloadFormats()) {
-        m_downloadFormat->addItem(f.label, f.key);
-    }
-    selectData(m_downloadFormat, cfg.downloadFormat());
-    form->addRow(QStringLiteral("Default download format:"), m_downloadFormat);
-
-    form->addRow(sectionLabel(QStringLiteral("Tools and storage"), this));
-
-    auto* ytRow = new QHBoxLayout;
-    m_ytDlp = new QLineEdit(cfg.ytDlpPath(), this);
-    auto* ytBrowse = new QPushButton(QStringLiteral("Browse..."), this);
-    ytRow->addWidget(m_ytDlp, 1);
-    ytRow->addWidget(ytBrowse);
-    form->addRow(QStringLiteral("yt-dlp:"), ytRow);
-
-    auto* dirRow = new QHBoxLayout;
-    m_downloadDir = new QLineEdit(cfg.downloadDir(), this);
-    auto* dirBrowse = new QPushButton(QStringLiteral("Browse..."), this);
-    dirRow->addWidget(m_downloadDir, 1);
-    dirRow->addWidget(dirBrowse);
-    form->addRow(QStringLiteral("Download folder:"), dirRow);
-
-    form->addRow(sectionLabel(QStringLiteral("Spotify (search only; playback is matched to YouTube or SoundCloud)"), this));
-
-    m_spotifyId = new QLineEdit(cfg.spotifyClientId(), this);
-    m_spotifyId->setPlaceholderText(QStringLiteral("Client ID from developer.spotify.com"));
-    form->addRow(QStringLiteral("Client ID:"), m_spotifyId);
-
-    m_spotifySecret = new QLineEdit(cfg.spotifyClientSecret(), this);
-    m_spotifySecret->setEchoMode(QLineEdit::Password);
-    m_spotifySecret->setPlaceholderText(QStringLiteral("Client secret"));
-    form->addRow(QStringLiteral("Client secret:"), m_spotifySecret);
-
-    m_spotifyToken = new QLineEdit(cfg.spotifyAccessToken(), this);
-    m_spotifyToken->setEchoMode(QLineEdit::Password);
-    m_spotifyToken->setPlaceholderText(QStringLiteral("Optional user access token"));
-    form->addRow(QStringLiteral("Access token:"), m_spotifyToken);
-
-    root->addLayout(form);
-
-    auto* hint = new QLabel(QStringLiteral("Spotify Premium is not required. Leave the Spotify fields empty "
-                                           "to search YouTube and SoundCloud only."), this);
-    hint->setObjectName(QStringLiteral("statusLabel"));
-    hint->setWordWrap(true);
-    root->addWidget(hint);
-
-    // About and the mandatory responsibility notice.
-    root->addWidget(sectionLabel(QStringLiteral("About"), this));
-    auto* version = new QLabel(QStringLiteral("audcalc ") + QCoreApplication::applicationVersion(), this);
-    root->addWidget(version);
-    root->addWidget(new QLabel(QStringLiteral("Important notice:"), this));
-    auto* notice = new QLabel(responsibilityNotice(), this);
-    notice->setObjectName(QStringLiteral("noticeText"));
-    notice->setLayoutDirection(Qt::RightToLeft);
-    notice->setAlignment(Qt::AlignCenter);
-    notice->setWordWrap(true);
-    root->addWidget(notice);
+    auto* tabs = new QTabWidget(this);
+    tabs->addTab(buildGeneralTab(), QStringLiteral("General"));
+    tabs->addTab(buildToolsTab(), QStringLiteral("Plugins & Tools"));
+    tabs->addTab(buildUpdatesTab(), QStringLiteral("App Updates"));
+    root->addWidget(tabs, 1);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     root->addWidget(buttons);
-
-    connect(ytBrowse, &QPushButton::clicked, this, [this]() { browseYtDlp(); });
-    connect(dirBrowse, &QPushButton::clicked, this, [this]() { browseDownloadDir(); });
     connect(buttons, &QDialogButtonBox::accepted, this, [this]() { applyAndAccept(); });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
@@ -162,15 +74,286 @@ SettingsDialog::SettingsDialog(QWidget* parent)
     connect(&Translator::instance(), &Translator::languageChanged, this, [this, updateLanguageButton]() {
         Translator::instance().retranslate(this);
         updateLanguageButton();
+        rebuildTools();
     });
     updateLanguageButton();
+    rebuildTools();
     Translator::instance().retranslate(this);
+}
+
+QWidget* SettingsDialog::buildGeneralTab()
+{
+    const ConfigManager& cfg = ConfigManager::instance();
+    auto* page = new QWidget(this);
+    auto* form = new QFormLayout(page);
+    form->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
+    form->setLabelAlignment(Qt::AlignRight);
+
+    form->addRow(sectionLabel(QStringLiteral("Appearance and playback"), page));
+
+    m_theme = new QComboBox(page);
+    m_theme->addItem(QStringLiteral("Light (Warm Parchment and Antique Gold)"), QStringLiteral("light"));
+    m_theme->addItem(QStringLiteral("Dark (Deep Navy and Cerulean)"), QStringLiteral("dark"));
+    selectData(m_theme, cfg.theme());
+    form->addRow(QStringLiteral("Theme:"), m_theme);
+
+    m_languageButton = new QPushButton(page);
+    m_languageButton->setToolTip(QStringLiteral("Switch language / تبديل اللغة"));
+    form->addRow(QStringLiteral("Language:"), m_languageButton);
+
+    m_defaultMode = new QComboBox(page);
+    m_defaultMode->addItem(QStringLiteral("Audio only (default)"), QStringLiteral("audio"));
+    m_defaultMode->addItem(QStringLiteral("Video"), QStringLiteral("video"));
+    selectData(m_defaultMode, cfg.defaultMode());
+    m_defaultMode->setToolTip(QStringLiteral("Also changed by the Audio/Video button in the player bar (Ctrl+Shift+V)."));
+    form->addRow(QStringLiteral("Playback mode:"), m_defaultMode);
+
+    m_audioQuality = new QComboBox(page);
+    m_audioQuality->addItem(QStringLiteral("Best available"), QStringLiteral("best"));
+    m_audioQuality->addItem(QStringLiteral("High (up to 160 kbps)"), QStringLiteral("high"));
+    m_audioQuality->addItem(QStringLiteral("Medium (up to 128 kbps)"), QStringLiteral("medium"));
+    selectData(m_audioQuality, cfg.preferredAudioQuality());
+    form->addRow(QStringLiteral("Audio quality:"), m_audioQuality);
+
+    m_videoQuality = new QComboBox(page);
+    m_videoQuality->addItem(QStringLiteral("360p"), QStringLiteral("360"));
+    m_videoQuality->addItem(QStringLiteral("480p"), QStringLiteral("480"));
+    m_videoQuality->addItem(QStringLiteral("720p"), QStringLiteral("720"));
+    m_videoQuality->addItem(QStringLiteral("1080p"), QStringLiteral("1080"));
+    m_videoQuality->addItem(QStringLiteral("Best available"), QStringLiteral("best"));
+    selectData(m_videoQuality, cfg.preferredVideoQuality());
+    form->addRow(QStringLiteral("Video quality:"), m_videoQuality);
+
+    m_downloadFormat = new QComboBox(page);
+    for (const DownloadFormat& f : downloadFormats()) {
+        m_downloadFormat->addItem(f.label, f.key);
+    }
+    selectData(m_downloadFormat, cfg.downloadFormat());
+    form->addRow(QStringLiteral("Default download format:"), m_downloadFormat);
+
+    m_smartFilter = new QCheckBox(QStringLiteral("Smart filter: hide results that say \"music\" or are mahraganat / mawwal"), page);
+    m_smartFilter->setChecked(cfg.smartFilter());
+    m_smartFilter->setToolTip(QStringLiteral("Titles that say \"without music\" (for example: بدون موسيقى) are always shown."));
+    form->addRow(m_smartFilter);
+
+    form->addRow(sectionLabel(QStringLiteral("Tools and storage"), page));
+
+    auto* ytRow = new QHBoxLayout;
+    m_ytDlp = new QLineEdit(cfg.ytDlpPath(), page);
+    m_ytDlp->setLayoutDirection(Qt::LeftToRight);
+    auto* ytBrowse = new QPushButton(QStringLiteral("Browse..."), page);
+    ytRow->addWidget(m_ytDlp, 1);
+    ytRow->addWidget(ytBrowse);
+    form->addRow(QStringLiteral("yt-dlp:"), ytRow);
+
+    auto* dirRow = new QHBoxLayout;
+    m_downloadDir = new QLineEdit(cfg.downloadDir(), page);
+    m_downloadDir->setLayoutDirection(Qt::LeftToRight);
+    auto* dirBrowse = new QPushButton(QStringLiteral("Browse..."), page);
+    dirRow->addWidget(m_downloadDir, 1);
+    dirRow->addWidget(dirBrowse);
+    form->addRow(QStringLiteral("Download folder:"), dirRow);
+
+    auto* hint = new QLabel(QStringLiteral("No accounts or API keys are needed. Spotify links are read from public pages and matched to YouTube Music, YouTube or SoundCloud."), page);
+    hint->setObjectName(QStringLiteral("statusLabel"));
+    hint->setWordWrap(true);
+    form->addRow(hint);
+
+    connect(ytBrowse, &QPushButton::clicked, this, [this]() { browseYtDlp(); });
+    connect(dirBrowse, &QPushButton::clicked, this, [this]() { browseDownloadDir(); });
+    return page;
+}
+
+QWidget* SettingsDialog::buildToolsTab()
+{
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+
+    layout->addWidget(sectionLabel(QStringLiteral("Plugins & Tools"), page));
+    auto* intro = new QLabel(QStringLiteral("Tools are downloaded from their official GitHub releases into audcalc's own folder. No administrator rights are needed."), page);
+    intro->setObjectName(QStringLiteral("statusLabel"));
+    intro->setWordWrap(true);
+    layout->addWidget(intro);
+
+    m_toolsTree = new QTreeWidget(page);
+    m_toolsTree->setColumnCount(5);
+    m_toolsTree->setHeaderLabels({QStringLiteral("Name"), QStringLiteral("Version"), QStringLiteral("Location"),
+                                  QStringLiteral("Status"), QStringLiteral("Action")});
+    m_toolsTree->setRootIsDecorated(true);
+    m_toolsTree->setAlternatingRowColors(true);
+    m_toolsTree->setSelectionMode(QAbstractItemView::NoSelection);
+    m_toolsTree->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    m_toolsTree->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    m_toolsTree->header()->setSectionResizeMode(2, QHeaderView::Stretch);
+    m_toolsTree->header()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+    m_toolsTree->header()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
+    layout->addWidget(m_toolsTree, 1);
+
+    m_toolsStatus = new QLabel(page);
+    m_toolsStatus->setObjectName(QStringLiteral("statusLabel"));
+    m_toolsStatus->setWordWrap(true);
+    layout->addWidget(m_toolsStatus);
+
+    auto* row = new QHBoxLayout;
+    auto* check = new QPushButton(QStringLiteral("Check Dependencies"), page);
+    check->setObjectName(QStringLiteral("primaryButton"));
+    row->addWidget(check);
+    row->addStretch(1);
+    layout->addLayout(row);
+
+    connect(check, &QPushButton::clicked, this, [this]() { emit checkDependenciesRequested(); });
+    connect(m_tools, &ToolsManager::toolsChanged, this, [this]() { rebuildTools(); });
+    connect(m_tools, &ToolsManager::installProgress, this, [this](const QString& id, int percent, const QString& message) {
+        for (int g = 0; g < m_toolsTree->topLevelItemCount(); ++g) {
+            QTreeWidgetItem* group = m_toolsTree->topLevelItem(g);
+            for (int i = 0; i < group->childCount(); ++i) {
+                QTreeWidgetItem* item = group->child(i);
+                if (item->data(0, Qt::UserRole).toString() == id) {
+                    item->setText(3, QStringLiteral("%1 %2%").arg(message).arg(percent));
+                }
+            }
+        }
+    });
+    connect(m_tools, &ToolsManager::installFinished, this, [this](const QString& id, bool ok, const QString& message) {
+        const ToolsManager::Tool* t = m_tools->tool(id);
+        const QString name = t ? t->name : id;
+        m_toolsStatus->setText(ok ? i18n("Installed %1.").arg(name)
+                                  : i18n("Could not install %1: %2").arg(name, message));
+    });
+    m_tools->refresh();
+    return page;
+}
+
+void SettingsDialog::rebuildTools()
+{
+    m_toolsTree->clear();
+    auto* installed = new QTreeWidgetItem(m_toolsTree);
+    installed->setText(0, i18n("Installed Plugins & Tools"));
+    auto* available = new QTreeWidgetItem(m_toolsTree);
+    available->setText(0, i18n("Available to Install"));
+    for (QTreeWidgetItem* group : {installed, available}) {
+        QFont f = group->font(0);
+        f.setBold(true);
+        group->setFont(0, f);
+    }
+
+    for (const ToolsManager::Tool& t : m_tools->tools()) {
+        auto* row = new QTreeWidgetItem(t.installed ? installed : available);
+        row->setData(0, Qt::UserRole, t.id);
+        row->setText(0, t.name);
+        row->setText(1, t.version);
+        row->setText(2, t.path);
+        row->setToolTip(2, t.path);
+        row->setTextAlignment(1, Qt::AlignLeft | Qt::AlignVCenter);
+        row->setTextAlignment(2, Qt::AlignLeft | Qt::AlignVCenter);
+
+        if (t.installed) {
+            row->setText(3, i18n("Installed") + QLatin1Char(' ') + QChar(0x2713));
+            if (t.managed || t.installable) {
+                auto* update = new QPushButton(i18n("Update"), m_toolsTree);
+                const QString id = t.id;
+                connect(update, &QPushButton::clicked, this, [this, id]() { m_tools->install(id); });
+                m_toolsTree->setItemWidget(row, 4, update);
+            }
+        } else if (t.installable) {
+            row->setText(3, i18n("Not installed"));
+            auto* download = new QPushButton(i18n("Download"), m_toolsTree);
+            const QString id = t.id;
+            connect(download, &QPushButton::clicked, this, [this, id]() { m_tools->install(id); });
+            m_toolsTree->setItemWidget(row, 4, download);
+        } else {
+            row->setText(3, i18n("Not installed"));
+            row->setToolTip(3, t.note);
+            row->setText(4, i18n("Use your package manager"));
+        }
+    }
+    installed->setExpanded(true);
+    available->setExpanded(true);
+}
+
+QWidget* SettingsDialog::buildUpdatesTab()
+{
+    auto* page = new QWidget(this);
+    auto* layout = new QVBoxLayout(page);
+
+    layout->addWidget(sectionLabel(QStringLiteral("App Updates"), page));
+    auto* version = new QLabel(i18n("Current version: %1").arg(UpdateChecker::currentVersion()), page);
+    version->setLayoutDirection(Qt::LeftToRight);
+    layout->addWidget(version);
+
+    m_updateStatus = new QLabel(page);
+    m_updateStatus->setWordWrap(true);
+    layout->addWidget(m_updateStatus);
+
+    m_updateNotes = new QTextBrowser(page);
+    m_updateNotes->setOpenExternalLinks(true);
+    layout->addWidget(m_updateNotes, 1);
+
+    auto* row = new QHBoxLayout;
+    m_checkUpdates = new QPushButton(QStringLiteral("Check for updates"), page);
+    m_updateNow = new QPushButton(QStringLiteral("Update Now"), page);
+    m_updateNow->setObjectName(QStringLiteral("primaryButton"));
+    m_updateNow->setEnabled(false);
+    row->addWidget(m_checkUpdates);
+    row->addWidget(m_updateNow);
+    row->addStretch(1);
+    layout->addLayout(row);
+
+    layout->addWidget(sectionLabel(QStringLiteral("About"), page));
+    layout->addWidget(new QLabel(QStringLiteral("Important notice:"), page));
+    auto* notice = new QLabel(responsibilityNotice(), page);
+    notice->setObjectName(QStringLiteral("noticeText"));
+    notice->setLayoutDirection(Qt::RightToLeft);
+    notice->setAlignment(Qt::AlignCenter);
+    notice->setWordWrap(true);
+    layout->addWidget(notice);
+
+    connect(m_checkUpdates, &QPushButton::clicked, this, [this]() {
+        m_checkUpdates->setEnabled(false);
+        m_updateStatus->setText(i18n("Checking GitHub..."));
+        m_updates->check();
+    });
+    connect(m_updates, &UpdateChecker::finished, this, [this](const UpdateChecker::Result& r) {
+        m_checkUpdates->setEnabled(true);
+        showUpdateResult(r);
+    });
+    connect(m_updateNow, &QPushButton::clicked, this, [this]() {
+        const auto answer = QMessageBox::question(this, i18n("Update Now"),
+            i18n("audcalc will close and the updater will run in a terminal window. Continue?"));
+        if (answer != QMessageBox::Yes) {
+            return;
+        }
+        QString error;
+        if (UpdateChecker::launchUpdater(&error)) {
+            QApplication::quit();
+        } else {
+            QMessageBox::warning(this, i18n("Update Now"), error);
+        }
+    });
+    return page;
+}
+
+void SettingsDialog::showUpdateResult(const UpdateChecker::Result& r)
+{
+    if (!r.error.isEmpty()) {
+        m_updateStatus->setText(i18n("Could not check for updates: %1").arg(r.error));
+        m_updateNow->setEnabled(false);
+        return;
+    }
+    const QString latest = r.hasRelease ? r.latestTag : r.mainVersion;
+    m_updateStatus->setText(r.updateAvailable ? i18n("A newer version is available: %1").arg(latest)
+                                              : i18n("audcalc is up to date (latest: %1).").arg(latest));
+    m_updateNow->setEnabled(r.updateAvailable);
+    if (!r.notes.isEmpty()) {
+        m_updateNotes->setMarkdown(r.notes);
+    } else {
+        m_updateNotes->clear();
+    }
 }
 
 void SettingsDialog::browseYtDlp()
 {
-    const QString file = QFileDialog::getOpenFileName(this, QStringLiteral("Select the yt-dlp executable"),
-                                                      m_ytDlp->text());
+    const QString file = QFileDialog::getOpenFileName(this, i18n("Select the yt-dlp executable"), m_ytDlp->text());
     if (!file.isEmpty()) {
         m_ytDlp->setText(file);
     }
@@ -178,8 +361,7 @@ void SettingsDialog::browseYtDlp()
 
 void SettingsDialog::browseDownloadDir()
 {
-    const QString dir = QFileDialog::getExistingDirectory(this, QStringLiteral("Select the download folder"),
-                                                          m_downloadDir->text());
+    const QString dir = QFileDialog::getExistingDirectory(this, i18n("Select the download folder"), m_downloadDir->text());
     if (!dir.isEmpty()) {
         m_downloadDir->setText(dir);
     }
@@ -194,9 +376,7 @@ void SettingsDialog::applyAndAccept()
     cfg.setPreferredVideoQuality(m_videoQuality->currentData().toString());
     cfg.setDefaultMode(m_defaultMode->currentData().toString());
     cfg.setDownloadFormat(m_downloadFormat->currentData().toString());
-    cfg.setSpotifyClientId(m_spotifyId->text());
-    cfg.setSpotifyClientSecret(m_spotifySecret->text());
-    cfg.setSpotifyAccessToken(m_spotifyToken->text());
+    cfg.setSmartFilter(m_smartFilter->isChecked());
     cfg.setTheme(m_theme->currentData().toString());
     cfg.save();
     accept();

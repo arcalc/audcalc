@@ -48,6 +48,8 @@ set(AUDCALC_SOURCES
     src/core/DownloadFormats.hpp
     src/core/Translator.hpp      src/core/Translator.cpp
     src/core/DownloadManager.hpp src/core/DownloadManager.cpp
+    src/core/ToolsManager.hpp    src/core/ToolsManager.cpp
+    src/core/UpdateChecker.hpp   src/core/UpdateChecker.cpp
     src/core/ConfigManager.hpp   src/core/ConfigManager.cpp
     src/core/DatabaseManager.hpp src/core/DatabaseManager.cpp
     src/core/QueueManager.hpp    src/core/QueueManager.cpp
@@ -57,6 +59,8 @@ set(AUDCALC_SOURCES
     src/engine/PlaybackController.hpp src/engine/PlaybackController.cpp
     src/providers/IProvider.hpp
     src/providers/TrackMatcher.hpp       src/providers/TrackMatcher.cpp
+    src/providers/ContentFilter.hpp      src/providers/ContentFilter.cpp
+    src/providers/YouTubeMusicProvider.hpp src/providers/YouTubeMusicProvider.cpp
     src/providers/YouTubeProvider.hpp    src/providers/YouTubeProvider.cpp
     src/providers/SoundCloudProvider.hpp src/providers/SoundCloudProvider.cpp
     src/providers/SpotifyProvider.hpp    src/providers/SpotifyProvider.cpp
@@ -66,6 +70,7 @@ set(AUDCALC_SOURCES
     src/ui/DownloadButton.hpp         src/ui/DownloadButton.cpp
     src/ui/DownloadsView.hpp          src/ui/DownloadsView.cpp
     src/ui/PlaylistDownloadDialog.hpp src/ui/PlaylistDownloadDialog.cpp
+    src/ui/MergePlaylistsDialog.hpp   src/ui/MergePlaylistsDialog.cpp
     src/ui/CoverLoader.hpp     src/ui/CoverLoader.cpp
     src/ui/MainWindow.hpp      src/ui/MainWindow.cpp
     src/ui/SearchView.hpp      src/ui/SearchView.cpp

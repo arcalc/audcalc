@@ -29,6 +29,8 @@ const QString kAutoQueue    = QStringLiteral("autoQueueRelated");
 const QString kClipboard    = QStringLiteral("clipboardWatch");
 const QString kNotice       = QStringLiteral("noticeAccepted");
 const QString kLanguage     = QStringLiteral("language");
+const QString kSmartFilter  = QStringLiteral("smartFilter");
+const QString kDepCheck     = QStringLiteral("dependencyCheck");
 
 QJsonObject defaultValues()
 {
@@ -53,6 +55,8 @@ QJsonObject defaultValues()
     o.insert(kClipboard, true);
     o.insert(kNotice, false);
     o.insert(kLanguage, QStringLiteral("en"));
+    o.insert(kSmartFilter, true);
+    o.insert(kDepCheck, true);
     return o;
 }
 
@@ -283,6 +287,10 @@ bool ConfigManager::autoQueueRelated() const { return getBool(kAutoQueue); }
 void ConfigManager::setAutoQueueRelated(bool on) { setBool(kAutoQueue, on); }
 bool ConfigManager::clipboardWatch() const { return m_data.value(kClipboard).toBool(true); }
 void ConfigManager::setClipboardWatch(bool on) { setBool(kClipboard, on); }
+bool ConfigManager::smartFilter() const { return m_data.value(kSmartFilter).toBool(true); }
+void ConfigManager::setSmartFilter(bool on) { setBool(kSmartFilter, on); }
+bool ConfigManager::dependencyCheck() const { return m_data.value(kDepCheck).toBool(true); }
+void ConfigManager::setDependencyCheck(bool on) { setBool(kDepCheck, on); }
 bool ConfigManager::noticeAccepted() const { return getBool(kNotice); }
 void ConfigManager::setNoticeAccepted(bool accepted) { setBool(kNotice, accepted); }
 

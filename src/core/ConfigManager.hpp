@@ -65,6 +65,10 @@ public:
     void setAutoQueueRelated(bool on);
     bool clipboardWatch() const;             // offer to play/download copied links
     void setClipboardWatch(bool on);
+    bool smartFilter() const;                // hide results with "music"/mahraganat words (default on)
+    void setSmartFilter(bool on);
+    bool dependencyCheck() const;            // offer to install missing tools at startup (default on)
+    void setDependencyCheck(bool on);
     bool noticeAccepted() const;             // first-launch responsibility notice dismissed
     void setNoticeAccepted(bool accepted);
 

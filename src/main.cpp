@@ -9,6 +9,7 @@
 
 #include "core/ConfigManager.hpp"
 #include "core/Track.hpp"
+#include "core/ToolsManager.hpp"
 #include "core/Translator.hpp"
 #include "ui/MainWindow.hpp"
 
@@ -70,6 +71,7 @@ int main(int argc, char* argv[])
     parser.addVersionOption();
     parser.process(app);
 
+    audcalc::ToolsManager::applyLocalBinToPath();   // ~/.local/share/audcalc/bin first on PATH
     registerMetaTypes();
     app.setStyle(QStringLiteral("Fusion"));
 

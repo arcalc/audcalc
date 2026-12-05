@@ -49,8 +49,8 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
     auto* chipRow = new QHBoxLayout;
     m_chips = new QButtonGroup(this);
     m_chips->setExclusive(true);
-    const QStringList chipNames = {QStringLiteral("All"), QStringLiteral("YouTube"),
-                                   QStringLiteral("Spotify"), QStringLiteral("SoundCloud")};
+    const QStringList chipNames = {QStringLiteral("All Sources"), QStringLiteral("YouTube Music"),
+                                   QStringLiteral("YouTube"), QStringLiteral("SoundCloud")};
     for (int i = 0; i < chipNames.size(); ++i) {
         auto* chip = new QPushButton(chipNames.at(i), this);
         chip->setCheckable(true);
@@ -168,17 +168,12 @@ void SearchView::focusSearch()
 QList<Source> SearchView::selectedSources() const
 {
     switch (m_chips->checkedId()) {
-    case 1:  return {Source::YouTube};
-    case 2:  return {Source::Spotify};
+    case 1:  return {Source::YouTubeMusic};
+    case 2:  return {Source::YouTube};
     case 3:  return {Source::SoundCloud};
     default: break;
     }
-    QList<Source> all = {Source::YouTube, Source::SoundCloud};
-    const IProvider* spotify = m_aggregator->provider(Source::Spotify);
-    if (spotify && spotify->isAvailable()) {
-        all.append(Source::Spotify);   // skipped silently when Spotify is not configured
-    }
-    return all;
+    return {Source::YouTubeMusic, Source::YouTube, Source::SoundCloud};   // all sources, searched in parallel
 }
 
 void SearchView::startSearch()
@@ -357,14 +352,10 @@ void SearchView::showPasteLinkDialog()
         loadButton->setEnabled(false);
 
         static const QRegularExpression spotifyRe(
-            QStringLiteral("open\\.spotify\\.com/(?:intl-[a-z-]+/)?(track|playlist)/([A-Za-z0-9]+)"));
+            QStringLiteral("open\\.spotify\\.com/(?:intl-[a-z-]+/)?(track|playlist|album)/([A-Za-z0-9]+)"));
         const QRegularExpressionMatch sp = spotifyRe.match(text);
         if (sp.hasMatch()) {
             auto* spotify = static_cast<SpotifyProvider*>(m_aggregator->provider(Source::Spotify));
-            if (!spotify->isAvailable()) {
-                fail(i18n("Spotify links need a client ID and secret in Settings."));
-                return;
-            }
             const QString id = sp.captured(2);
             if (sp.captured(1) == QLatin1String("track")) {
                 spotify->lookupTrack(id, [show, fail](const Track& t, const QString& error) {
@@ -375,8 +366,10 @@ void SearchView::showPasteLinkDialog()
                     show(QString(), false, QList<Track>{t});
                 });
             } else {
-                spotify->lookupPlaylist(id, [show, fail](const QString& title, const QList<Track>& tracks,
-                                                         const QString& error) {
+                const auto lookupList = sp.captured(1) == QLatin1String("album") ? &SpotifyProvider::lookupAlbum
+                                                                                  : &SpotifyProvider::lookupPlaylist;
+                (spotify->*lookupList)(id, [show, fail](const QString& title, const QList<Track>& tracks,
+                                                       const QString& error) {
                     if (!error.isEmpty()) {
                         fail(error);
                         return;

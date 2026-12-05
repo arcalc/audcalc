@@ -7,9 +7,11 @@
 #include <QTimer>
 
 #include "core/Translator.hpp"
+#include "providers/ContentFilter.hpp"
 #include "providers/SoundCloudProvider.hpp"
 #include "providers/SpotifyProvider.hpp"
 #include "providers/TrackMatcher.hpp"
+#include "providers/YouTubeMusicProvider.hpp"
 #include "providers/YouTubeProvider.hpp"
 
 namespace audcalc {
@@ -31,6 +33,7 @@ SearchAggregator::SearchAggregator(QObject* parent)
     : QObject(parent)
     , m_ytdlp(new YtDlpEngine(this))
     , m_youtube(new YouTubeProvider(m_ytdlp, this))
+    , m_music(new YouTubeMusicProvider(m_ytdlp, this))
     , m_soundcloud(new SoundCloudProvider(m_ytdlp, this))
     , m_spotify(new SpotifyProvider(m_ytdlp, this))
 {
@@ -40,6 +43,7 @@ IProvider* SearchAggregator::provider(Source source) const
 {
     switch (source) {
     case Source::YouTube:    return m_youtube;
+    case Source::YouTubeMusic: return m_music;
     case Source::SoundCloud: return m_soundcloud;
     case Source::Spotify:    return m_spotify;
     case Source::Local:      return m_youtube;   // generic links are handled by yt-dlp
@@ -109,7 +113,7 @@ void SearchAggregator::onProviderResult(quint64 id, Source source, const QList<T
         return;   // cancelled
     }
     SearchState& state = it.value();
-    state.bySource.insert(static_cast<int>(source), tracks);
+    state.bySource.insert(static_cast<int>(source), filter::apply(tracks));   // smart content filter
     if (!error.isEmpty()) {
         state.errors.append(error);
     }
@@ -136,10 +140,10 @@ void SearchAggregator::finishSearch(quint64 id)
 QList<Track> SearchAggregator::merge(const SearchState& state) const
 {
     // Interleave sources rank by rank so no service floods the list.
-    static const Source order[] = {Source::YouTube, Source::SoundCloud, Source::Spotify};
-    QList<Track> lists[3];
+    static const Source order[] = {Source::YouTubeMusic, Source::YouTube, Source::SoundCloud, Source::Spotify};
+    QList<Track> lists[4];
     qsizetype longest = 0;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 4; ++i) {
         lists[i] = state.bySource.value(static_cast<int>(order[i]));
         longest = std::max<qsizetype>(longest, lists[i].size());
     }
@@ -147,7 +151,7 @@ QList<Track> SearchAggregator::merge(const SearchState& state) const
     QList<Track> out;
     QSet<QString> seen;
     for (qsizetype rank = 0; rank < longest; ++rank) {
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < 4; ++i) {
             if (rank >= lists[i].size()) {
                 continue;
             }
@@ -196,7 +200,7 @@ void SearchAggregator::resolveFallback(const Track& failed, bool wantVideo, cons
     job->excluded.insert(failed.uid());
     job->callback = std::move(callback);
 
-    const QList<Source> candidates = {Source::YouTube, Source::SoundCloud};
+    const QList<Source> candidates = {Source::YouTubeMusic, Source::YouTube, Source::SoundCloud};
     for (const Source s : candidates) {
         if (s != failed.source) {
             job->order.append(s);   // other services first

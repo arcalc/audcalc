@@ -1,5 +1,6 @@
 #include "ui/MainWindow.hpp"
 
+#include <QCheckBox>
 #include <QCloseEvent>
 #include <QDialog>
 #include <QFrame>
@@ -8,6 +9,7 @@
 #include <QInputDialog>
 #include <QKeySequence>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QLabel>
 #include <QListWidget>
 #include <QPushButton>
@@ -15,11 +17,14 @@
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QStatusBar>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include "core/ConfigManager.hpp"
 #include "core/DatabaseManager.hpp"
 #include "core/DownloadManager.hpp"
+#include "core/ToolsManager.hpp"
+#include "core/UpdateChecker.hpp"
 #include "core/Translator.hpp"
 #include "core/QueueManager.hpp"
 #include "engine/PlaybackController.hpp"
@@ -27,6 +32,7 @@
 #include "ui/DownloadsView.hpp"
 #include "ui/LibraryView.hpp"
 #include "ui/NowPlayingView.hpp"
+#include "ui/MergePlaylistsDialog.hpp"
 #include "ui/Notice.hpp"
 #include "ui/PlayerBar.hpp"
 #include "ui/PlaylistDownloadDialog.hpp"
@@ -49,6 +55,7 @@ constexpr int kRowPlaylists = 3;
 constexpr int kRowHistory = 4;
 constexpr int kRowDownloads = 5;
 constexpr int kRowPaste = 6;
+constexpr int kRowMerge = 7;
 }
 
 MainWindow::MainWindow(QWidget* parent)
@@ -66,12 +73,21 @@ MainWindow::MainWindow(QWidget* parent)
     m_queue = new QueueManager(this);
     m_playback = new PlaybackController(m_queue, m_aggregator, this);
     m_downloads = new DownloadManager(m_aggregator, this);
+    m_tools = new ToolsManager(this);
+    m_updates = new UpdateChecker(this);
 
     buildUi();
     connectSignals();
 
     m_queue->restore();
     Translator::instance().retranslate(this);   // stored language (English by default)
+
+    // Offer to install missing tools shortly after startup (can be switched off in the dialog).
+    QTimer::singleShot(1500, this, [this]() {
+        if (ConfigManager::instance().dependencyCheck()) {
+            checkDependencies(false);
+        }
+    });
     m_playerBar->setVolume(m_playback->volume());
     m_playerBar->setVideoMode(m_playback->videoMode());
     m_nowPlaying->setVideoMode(m_playback->videoMode());
@@ -159,6 +175,7 @@ void MainWindow::buildUi()
     m_nav->addItem(QStringLiteral("History"));
     m_nav->addItem(QStringLiteral("Downloads"));
     m_nav->addItem(QStringLiteral("Paste URL"));
+    m_nav->addItem(QStringLiteral("Merge Playlists"));
     m_nav->setCurrentRow(kRowSearch);
     sideLayout->addWidget(m_nav, 1);
 
@@ -223,6 +240,20 @@ void MainWindow::connectSignals()
     connect(m_playerBar, &PlayerBar::downloadRequested, this, &MainWindow::downloadCurrent);
     connect(m_nowPlaying, &NowPlayingView::downloadRequested, this, &MainWindow::downloadCurrent);
     connect(m_langButton, &QPushButton::clicked, this, [this]() { toggleLanguage(); });
+    connect(m_tools, &ToolsManager::installProgress, this, [this](const QString& id, int percent, const QString& message) {
+        const ToolsManager::Tool* t = m_tools->tool(id);
+        statusBar()->showMessage(QStringLiteral("%1: %2 %3%").arg(t ? t->name : id, message).arg(percent));
+    });
+    connect(m_tools, &ToolsManager::installFinished, this, [this](const QString& id, bool ok, const QString& message) {
+        const ToolsManager::Tool* t = m_tools->tool(id);
+        const QString name = t ? t->name : id;
+        statusBar()->showMessage(ok ? i18n("Installed %1.").arg(name)
+                                    : i18n("Could not install %1: %2").arg(name, message), 12000);
+    });
+    connect(m_tools, &ToolsManager::archInstallFinished, this, [this](bool ok, const QString& output) {
+        statusBar()->showMessage(ok ? i18n("System packages installed.")
+                                    : i18n("Installing system packages failed: %1").arg(output), 15000);
+    });
     connect(&Translator::instance(), &Translator::languageChanged, this, [this]() { retranslateAll(); });
     connect(m_downloads, &DownloadManager::finished, this, [this](int id, bool ok) {
         const DownloadManager::Item* it = m_downloads->item(id);
@@ -323,6 +354,10 @@ void MainWindow::onNavRow(int row)
         restoreNavRow();
         m_search->showPasteLinkDialog();
         break;
+    case kRowMerge:
+        restoreNavRow();
+        openMergeDialog();
+        break;
     default:
         break;
     }
@@ -356,7 +391,8 @@ void MainWindow::updateThemeButton()
 
 void MainWindow::openSettings()
 {
-    SettingsDialog dialog(this);
+    SettingsDialog dialog(m_tools, m_updates, this);
+    connect(&dialog, &SettingsDialog::checkDependenciesRequested, this, [this]() { checkDependencies(true); });
     dialog.exec();
 }
 
@@ -460,6 +496,72 @@ void MainWindow::retranslateAll()
     Translator::instance().retranslate(this);
     updateThemeButton();
     updateLanguageButton();
+}
+
+void MainWindow::openMergeDialog()
+{
+    MergePlaylistsDialog dialog(m_aggregator, this);
+    connect(&dialog, &MergePlaylistsDialog::playRequested, m_playback, &PlaybackController::playTracksNow);
+    connect(&dialog, &MergePlaylistsDialog::downloadRequested, this, &MainWindow::downloadPlaylist);
+    dialog.exec();
+}
+
+// Inspects the system and audcalc's own bin folder. Nothing is downloaded or installed
+// until the user confirms with OK.
+void MainWindow::checkDependencies(bool userInitiated)
+{
+    connect(m_tools, &ToolsManager::toolsChanged, this, [this, userInitiated]() {
+        const QList<ToolsManager::Tool> missing = m_tools->missing();
+        QStringList installable;
+        QString list;
+        for (const ToolsManager::Tool& t : missing) {
+            list += QStringLiteral("\n- ") + t.name + (t.required ? QStringLiteral(" (") + i18n("required") + QLatin1Char(')') : QString());
+            if (t.installable && t.id != QLatin1String("ffprobe")) {
+                installable << t.id;
+            }
+        }
+
+        if (!missing.isEmpty()) {
+            QMessageBox box(QMessageBox::Question, i18n("Missing Tools"),
+                            i18n("These tools are missing:") + list + QStringLiteral("\n\n")
+                                + i18n("audcalc can download them into its own folder (no administrator rights needed). Download now?"),
+                            QMessageBox::Ok | QMessageBox::Cancel, this);
+            box.button(QMessageBox::Ok)->setText(i18n("OK"));
+            box.button(QMessageBox::Cancel)->setText(i18n("Cancel"));
+            auto* dontAsk = new QCheckBox(i18n("Do not ask again at startup"), &box);
+            if (!userInitiated) {
+                box.setCheckBox(dontAsk);
+            } else {
+                delete dontAsk;
+                dontAsk = nullptr;
+            }
+            const int answer = box.exec();
+            if (dontAsk && dontAsk->isChecked()) {
+                ConfigManager::instance().setDependencyCheck(false);
+                ConfigManager::instance().save();
+            }
+            if (answer == QMessageBox::Ok && !installable.isEmpty()) {
+                m_tools->installMany(installable);
+            }
+        } else if (userInitiated) {
+            statusBar()->showMessage(i18n("All required tools are installed."), 6000);
+        }
+
+        // Arch Linux: offer the missing system packages (mpv, PipeWire's PulseAudio layer, aria2).
+        const QStringList packages = (!missing.isEmpty() || userInitiated) ? m_tools->archMissingPackages() : QStringList();
+        if (!packages.isEmpty()) {
+            QMessageBox box(QMessageBox::Question, i18n("System packages"),
+                            i18n("These system packages are missing: %1. Install them with pacman (you will be asked for your password)?")
+                                .arg(packages.join(QStringLiteral(", "))),
+                            QMessageBox::Ok | QMessageBox::Cancel, this);
+            box.button(QMessageBox::Ok)->setText(i18n("OK"));
+            box.button(QMessageBox::Cancel)->setText(i18n("Cancel"));
+            if (box.exec() == QMessageBox::Ok) {
+                m_tools->installArchPackages(packages);
+            }
+        }
+    }, Qt::SingleShotConnection);
+    m_tools->refresh();
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)

@@ -37,6 +37,7 @@ public:
         double  speedBps = -1.0;     // bytes per second, -1 unknown
         qint64  etaSec = -1;         // seconds, -1 unknown
         QString status;              // e.g. "download" or a post-processing line such as "[Merger] ..."
+        QString destination;         // a file yt-dlp started writing (used to clean up cancelled downloads)
     };
     using DownloadProgressCallback = std::function<void(const DownloadProgress& progress)>;
     using DownloadCallback = std::function<void(const QString& filePath, const QString& error)>;
@@ -60,6 +61,8 @@ public:
 
     void cancel(quint64 id);
 
+    // Absolute path of the yt-dlp that will be used (local audcalc bin, next to the app, PATH, or the setting).
+    static QString resolveExecutable();
     static QString audioFormatFor(const QString& quality);
     static QString videoFormatFor(const QString& quality);
     static Track trackFromJson(const QJsonObject& obj, Source hint);

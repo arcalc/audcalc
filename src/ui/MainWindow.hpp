@@ -25,6 +25,8 @@ class QueueManager;
 class QueuePanel;
 class SearchAggregator;
 class SearchView;
+class ToolsManager;
+class UpdateChecker;
 #ifdef AUDCALC_HAS_DBUS
 class MprisService;
 #endif
@@ -56,10 +58,14 @@ private:
     void toggleLanguage();
     void updateLanguageButton();
     void retranslateAll();
+    void checkDependencies(bool userInitiated);
+    void openMergeDialog();
 
     SearchAggregator*   m_aggregator = nullptr;
     QueueManager*       m_queue = nullptr;
     DownloadManager*    m_downloads = nullptr;
+    ToolsManager*       m_tools = nullptr;
+    UpdateChecker*      m_updates = nullptr;
     PlaybackController* m_playback = nullptr;
 
     QListWidget*    m_nav = nullptr;

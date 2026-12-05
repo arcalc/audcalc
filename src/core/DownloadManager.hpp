@@ -30,6 +30,7 @@ public:
         QString status;             // post-processing text from yt-dlp
         QString filePath;
         QString error;
+        QStringList partialFiles;   // files yt-dlp wrote so far (.part, intermediates, output)
         quint64 requestId = 0;
     };
 
@@ -49,6 +50,7 @@ public:
     void cancel(int id);
     void cancelGroup(int groupId);
     void retry(int id);
+    int deleteIncomplete(int id);   // removes partial files of a cancelled/failed item; returns how many
     void clearFinished();
 
     const QList<Item>& items() const { return m_items; }
@@ -59,6 +61,7 @@ public:
     QString downloadRoot() const;
     QString outputDirFor(const Item& item) const;
     static QString sanitizeFolderName(const QString& name);
+    static int removePartialFiles(const QStringList& paths);
 
 signals:
     void itemAdded(int id);

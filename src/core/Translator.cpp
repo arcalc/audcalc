@@ -11,6 +11,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
+#include <QTabWidget>
 #include <QTreeWidget>
 #include <QWidget>
 
@@ -198,6 +199,49 @@ const QHash<QString, QString>& arabicMap()
         {QStringLiteral("Also changed by the Audio/Video button in the player bar (Ctrl+Shift+V)."), QString::fromUtf8("يتغير أيضاً بزر صوت/فيديو في شريط التشغيل (Ctrl+Shift+V).")},
         {QStringLiteral("Select the yt-dlp executable"), QString::fromUtf8("اختر ملف yt-dlp التنفيذي")},
         {QStringLiteral("Select the download folder"), QString::fromUtf8("اختر مجلد التنزيل")}
+        {QStringLiteral("%1 tracks fetched, %2 duplicates removed."), QString::fromUtf8("تم جلب %1 مقطع، وإزالة %2 مكرر.")},
+        {QStringLiteral("A newer version is available: %1"), QString::fromUtf8("يتوفر إصدار أحدث: %1")},
+        {QStringLiteral("All required tools are installed."), QString::fromUtf8("جميع الأدوات المطلوبة مثبتة.")},
+        {QStringLiteral("App Updates"), QString::fromUtf8("تحديث التطبيق")},
+        {QStringLiteral("Available to Install"), QString::fromUtf8("متاحة للتثبيت")},
+        {QStringLiteral("Check Dependencies"), QString::fromUtf8("فحص المتطلبات")},
+        {QStringLiteral("Check for updates"), QString::fromUtf8("التحقق من التحديثات")},
+        {QStringLiteral("Checking GitHub..."), QString::fromUtf8("جارٍ الاتصال بجيت هب...")},
+        {QStringLiteral("Could not check for updates: %1"), QString::fromUtf8("تعذّر التحقق من التحديثات: %1")},
+        {QStringLiteral("Could not install %1: %2"), QString::fromUtf8("تعذّر تثبيت %1: %2")},
+        {QStringLiteral("Current version: %1"), QString::fromUtf8("الإصدار الحالي: %1")},
+        {QStringLiteral("Delete Incomplete"), QString::fromUtf8("حذف التحميل غير المكتمل")},
+        {QStringLiteral("Do not ask again at startup"), QString::fromUtf8("لا تسأل مرة أخرى عند بدء التشغيل")},
+        {QStringLiteral("Fetch and merge"), QString::fromUtf8("جلب ودمج")},
+        {QStringLiteral("Installed"), QString::fromUtf8("مثبّت")},
+        {QStringLiteral("Installed %1."), QString::fromUtf8("تم تثبيت %1.")},
+        {QStringLiteral("Installed Plugins & Tools"), QString::fromUtf8("الإضافات والأدوات المثبّتة")},
+        {QStringLiteral("Installing system packages failed: %1"), QString::fromUtf8("فشل تثبيت حزم النظام: %1")},
+        {QStringLiteral("Merge Playlists"), QString::fromUtf8("جلب ودمج قوائم التشغيل")},
+        {QStringLiteral("Merged playlist"), QString::fromUtf8("قائمة مدمجة")},
+        {QStringLiteral("Missing Tools"), QString::fromUtf8("أدوات ناقصة")},
+        {QStringLiteral("No accounts or API keys are needed. Spotify links are read from public pages and matched to YouTube Music, YouTube or SoundCloud."), QString::fromUtf8("لا حاجة إلى حسابات أو مفاتيح API. تُقرأ روابط سبوتيفاي من الصفحات العامة وتُطابَق مع يوتيوب ميوزك أو يوتيوب أو ساوندكلاود.")},
+        {QStringLiteral("Not installed"), QString::fromUtf8("غير مثبّت")},
+        {QStringLiteral("Paste playlist links, one per line. YouTube, YouTube Music, SoundCloud and Spotify can be mixed."), QString::fromUtf8("الصق روابط قوائم التشغيل، رابطاً في كل سطر. يمكن خلط يوتيوب ويوتيوب ميوزك وساوندكلاود وسبوتيفاي.")},
+        {QStringLiteral("Plugins & Tools"), QString::fromUtf8("الإضافات والأدوات")},
+        {QStringLiteral("Save as playlist"), QString::fromUtf8("حفظ كقائمة تشغيل")},
+        {QStringLiteral("Smart filter: hide results that say \"music\" or are mahraganat / mawwal"), QString::fromUtf8("المرشّح الذكي: إخفاء النتائج التي تحتوي على «موسيقى» أو المهرجانات / المواويل")},
+        {QStringLiteral("System packages"), QString::fromUtf8("حزم النظام")},
+        {QStringLiteral("System packages installed."), QString::fromUtf8("تم تثبيت حزم النظام.")},
+        {QStringLiteral("The yt-dlp hook failed, trying a direct stream..."), QString::fromUtf8("فشل ربط yt-dlp، تجربة بث مباشر...")},
+        {QStringLiteral("These system packages are missing: %1. Install them with pacman (you will be asked for your password)?"), QString::fromUtf8("حزم النظام التالية ناقصة: %1. هل تريد تثبيتها عبر pacman (سيُطلب منك كلمة المرور)؟")},
+        {QStringLiteral("These tools are missing:"), QString::fromUtf8("الأدوات التالية ناقصة:")},
+        {QStringLiteral("Titles that say \"without music\" (for example: بدون موسيقى) are always shown."), QString::fromUtf8("العناوين التي تقول «بدون موسيقى» تظهر دائماً.")},
+        {QStringLiteral("Tools are downloaded from their official GitHub releases into audcalc's own folder. No administrator rights are needed."), QString::fromUtf8("تُنزَّل الأدوات من إصداراتها الرسمية على جيت هب إلى مجلد audcalc الخاص. لا حاجة إلى صلاحيات المسؤول.")},
+        {QStringLiteral("Update"), QString::fromUtf8("تحديث")},
+        {QStringLiteral("Update Now"), QString::fromUtf8("تحديث الآن")},
+        {QStringLiteral("Use your package manager"), QString::fromUtf8("استخدم مدير الحزم")},
+        {QStringLiteral("audcalc can download them into its own folder (no administrator rights needed). Download now?"), QString::fromUtf8("يمكن لـ audcalc تنزيلها في مجلده الخاص (دون صلاحيات المسؤول). هل تريد التنزيل الآن؟")},
+        {QStringLiteral("audcalc is up to date (latest: %1)."), QString::fromUtf8("audcalc محدّث (الأحدث: %1).")},
+        {QStringLiteral("audcalc will close and the updater will run in a terminal window. Continue?"), QString::fromUtf8("سيُغلق audcalc ويعمل المحدّث في نافذة طرفية. هل تريد المتابعة؟")},
+        {QStringLiteral("required"), QString::fromUtf8("مطلوب")},
+        {QStringLiteral("All Sources"), QString::fromUtf8("كل المصادر")},
+        {QStringLiteral("General"), QString::fromUtf8("عام")},
     };
     return map;
 }
@@ -304,6 +348,11 @@ void Translator::retranslate(QWidget* root) const
                     apply(list, QStringLiteral("row%1").arg(i), item->text(),
                           [item](const QString& s) { item->setText(s); }, *this);
                 }
+            }
+        } else if (auto* tabs = qobject_cast<QTabWidget*>(w)) {
+            for (int i = 0; i < tabs->count(); ++i) {
+                apply(tabs, QStringLiteral("tab%1").arg(i), tabs->tabText(i),
+                      [tabs, i](const QString& text) { tabs->setTabText(i, text); }, *this);
             }
         } else if (auto* menu = qobject_cast<QMenu*>(w)) {
             const QList<QAction*> actions = menu->actions();

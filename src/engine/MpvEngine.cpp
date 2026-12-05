@@ -7,6 +7,7 @@
 #include <clocale>
 
 #include "core/ConfigManager.hpp"
+#include "engine/YtDlpEngine.hpp"
 
 namespace audcalc {
 
@@ -61,7 +62,20 @@ MpvEngine::MpvEngine(QObject* parent)
     opt("keep-open", "no");
     opt("vid", "no");               // audio-only is the strict default: no video track is selected
     opt("audio-display", "no");     // never treat cover art as video
-    opt("ytdl", "no");
+    opt("ytdl", "yes");   // ytdl_hook plays page URLs through yt-dlp
+    opt("ytdl-format", "bestaudio[ext=m4a]/bestaudio/best");
+    {
+        // Tell the hook exactly which yt-dlp to run (system-wide or in audcalc's local bin), and keep it
+        // away from direct stream URLs, which are loaded with explicit headers instead.
+        const auto quoted = [](const QByteArray& v) {
+            return QByteArrayLiteral("%") + QByteArray::number(v.size()) + QByteArrayLiteral("%") + v;
+        };
+        const QByteArray scriptOpts =
+            QByteArrayLiteral("ytdl_hook-ytdl_path=") + quoted(YtDlpEngine::resolveExecutable().toUtf8())
+            + QByteArrayLiteral(",ytdl_hook-exclude=")
+            + quoted(QByteArrayLiteral("%.googlevideo%.com|%.sndcdn%.com|%.bcbits%.com"));
+        mpv_set_option_string(m_mpv, "script-opts", scriptOpts.constData());
+    }
     opt("input-default-bindings", "no");
     opt("input-vo-keyboard", "no");
     opt("osc", "no");
@@ -288,6 +302,46 @@ bool MpvEngine::load(const StreamInfo& stream, bool wantVideo, qint64 startMs)
     applyVideoState();
 
     const int rc = runCommand({QByteArrayLiteral("loadfile"), primary.toUtf8(), QByteArrayLiteral("replace")});
+    if (rc < 0) {
+        m_lastError = QString::fromUtf8(mpv_error_string(rc));
+        return false;
+    }
+    m_hasFile = true;
+    m_positionMs = startMs;
+    m_durationMs = 0;
+    m_lastEmittedPositionMs = -1000;
+    return true;
+}
+
+bool MpvEngine::loadPage(const QString& pageUrl, bool wantVideo, qint64 startMs)
+{
+    if (!m_mpv || pageUrl.isEmpty()) {
+        return false;
+    }
+    setStringList(m_mpv, "audio-files", QStringList());
+    setStringList(m_mpv, "http-header-fields", QStringList());
+    mpv_set_property_string(m_mpv, "referrer", "");
+
+    bool numeric = false;
+    const int height = ConfigManager::instance().preferredVideoQuality().toInt(&numeric);
+    const QByteArray format = wantVideo
+        ? (numeric && height > 0
+               ? QByteArrayLiteral("bestvideo[height<=?") + QByteArray::number(height) + QByteArrayLiteral("]+bestaudio/best")
+               : QByteArrayLiteral("bestvideo+bestaudio/best"))
+        : QByteArrayLiteral("bestaudio[ext=m4a]/bestaudio/best");
+    mpv_set_property_string(m_mpv, "ytdl-format", format.constData());
+
+    m_videoWanted = wantVideo;
+    m_fileHasVideo = wantVideo;
+    const QByteArray start = startMs > 0
+        ? QByteArray::number(static_cast<double>(startMs) / 1000.0, 'f', 3)
+        : QByteArrayLiteral("none");
+    mpv_set_property_string(m_mpv, "start", start.constData());
+    mpv_set_property_string(m_mpv, "pause", "no");
+    applyVideoState();
+    m_lastIssue.clear();
+
+    const int rc = runCommand({QByteArrayLiteral("loadfile"), pageUrl.toUtf8(), QByteArrayLiteral("replace")});
     if (rc < 0) {
         m_lastError = QString::fromUtf8(mpv_error_string(rc));
         return false;

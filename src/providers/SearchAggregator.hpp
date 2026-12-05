@@ -61,6 +61,7 @@ private:
 
     YtDlpEngine*  m_ytdlp = nullptr;
     IProvider*    m_youtube = nullptr;
+    IProvider*    m_music = nullptr;
     IProvider*    m_soundcloud = nullptr;
     IProvider*    m_spotify = nullptr;
 

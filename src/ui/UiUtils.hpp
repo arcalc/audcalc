@@ -31,6 +31,7 @@ inline QString sourceBadge(Source s)
 {
     switch (s) {
     case Source::YouTube:    return QStringLiteral("YT");
+    case Source::YouTubeMusic: return QStringLiteral("YM");
     case Source::SoundCloud: return QStringLiteral("SC");
     case Source::Spotify:    return QStringLiteral("SP");
     case Source::Local:      return QStringLiteral("LC");
@@ -42,6 +43,7 @@ inline QColor sourceColor(Source s)
 {
     switch (s) {
     case Source::YouTube:    return QColor(0xD9, 0x3A, 0x2F);
+    case Source::YouTubeMusic: return QColor(0xC2, 0x1F, 0x3A);
     case Source::SoundCloud: return QColor(0xE8, 0x6A, 0x10);
     case Source::Spotify:    return QColor(0x1E, 0x9E, 0x4F);
     case Source::Local:      return QColor(0x80, 0x80, 0x80);

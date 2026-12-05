@@ -160,13 +160,17 @@ YtDlpEngine::~YtDlpEngine()
     }
 }
 
-QString YtDlpEngine::executable() const
+QString YtDlpEngine::resolveExecutable()
 {
     QString path = ConfigManager::instance().ytDlpPath().trimmed();
     if (path.isEmpty()) {
         path = QStringLiteral("yt-dlp");
     }
     if (path == QLatin1String("yt-dlp")) {
+        const QString local = QStandardPaths::findExecutable(QStringLiteral("yt-dlp"), {ConfigManager::binDir()});
+        if (!local.isEmpty()) {
+            return local;
+        }
 #ifdef Q_OS_WIN
         const QString bundled = QCoreApplication::applicationDirPath() + QStringLiteral("/yt-dlp.exe");
 #else
@@ -175,8 +179,17 @@ QString YtDlpEngine::executable() const
         if (QFileInfo::exists(bundled)) {
             return bundled;
         }
+        const QString onPath = QStandardPaths::findExecutable(QStringLiteral("yt-dlp"));
+        if (!onPath.isEmpty()) {
+            return onPath;
+        }
     }
     return path;
+}
+
+QString YtDlpEngine::executable() const
+{
+    return resolveExecutable();
 }
 
 QString YtDlpEngine::errorText(const RunResult& r)
@@ -226,7 +239,7 @@ Track YtDlpEngine::trackFromJson(const QJsonObject& obj, Source hint)
     if (id.isEmpty()) {
         return Track();
     }
-    if (hint == Source::YouTube && id.size() != 11) {
+    if ((hint == Source::YouTube || hint == Source::YouTubeMusic) && id.size() != 11) {
         return Track();   // channels and playlists share search results
     }
 
@@ -262,7 +275,9 @@ Track YtDlpEngine::trackFromJson(const QJsonObject& obj, Source hint)
 
     switch (hint) {
     case Source::YouTube:
-        t.webUrl = QUrl(QStringLiteral("https://www.youtube.com/watch?v=") + id);
+    case Source::YouTubeMusic:
+        t.webUrl = QUrl((hint == Source::YouTubeMusic ? QStringLiteral("https://music.youtube.com/watch?v=")
+                                                      : QStringLiteral("https://www.youtube.com/watch?v=")) + id);
         t.coverUrl = QUrl(QStringLiteral("https://i.ytimg.com/vi/%1/mqdefault.jpg").arg(id));
         t.hasVideo = true;
         break;
@@ -354,6 +369,8 @@ quint64 YtDlpEngine::search(Source source, const QString& query, int limit, Sear
         prefix = QStringLiteral("ytsearch");
     } else if (source == Source::SoundCloud) {
         prefix = QStringLiteral("scsearch");
+    } else if (source == Source::YouTubeMusic) {
+        prefix = QStringLiteral("ytmusic");   // handled below with the music.youtube.com search URL
     }
     if (prefix.isEmpty() || query.trimmed().isEmpty()) {
         QTimer::singleShot(0, this, [callback]() {
@@ -362,6 +379,10 @@ quint64 YtDlpEngine::search(Source source, const QString& query, int limit, Sear
         return 0;
     }
 
+    const int count = std::clamp(limit, 1, 50);
+    const QString target = source == Source::YouTubeMusic
+        ? QStringLiteral("https://music.youtube.com/search?q=") + QString::fromLatin1(QUrl::toPercentEncoding(query.trimmed()))
+        : QStringLiteral("%1%2:%3").arg(prefix).arg(count).arg(query.trimmed());
     const QStringList args = {
         QStringLiteral("--flat-playlist"),
         QStringLiteral("--dump-json"),
@@ -369,7 +390,8 @@ quint64 YtDlpEngine::search(Source source, const QString& query, int limit, Sear
         QStringLiteral("--skip-download"),
         QStringLiteral("--ignore-errors"),
         QStringLiteral("--socket-timeout"), QStringLiteral("15"),
-        QStringLiteral("%1%2:%3").arg(prefix).arg(std::clamp(limit, 1, 50)).arg(query.trimmed()),
+        QStringLiteral("--playlist-end"), QString::number(count),
+        target,
     };
 
     return run(args, [callback, source](const RunResult& r) {
@@ -580,6 +602,16 @@ quint64 YtDlpEngine::downloadTrack(const Track& track, const QString& formatKey,
         }
         if (line.startsWith(QLatin1String("ERROR"))) {
             state->error = line;
+            return;
+        }
+        static const QRegularExpression destinationRe(QStringLiteral("^\\[[^\\]]+\\].*?(?:Destination: |Merging formats into \")(.+?)\"?$"));
+        const QRegularExpressionMatch dest = destinationRe.match(line);
+        if (dest.hasMatch()) {
+            if (progress) {
+                DownloadProgress p;
+                p.destination = dest.captured(1);
+                progress(p);
+            }
             return;
         }
         if (line.startsWith(QLatin1Char('['))) {

@@ -1,6 +1,7 @@
 #include "core/DownloadManager.hpp"
 
 #include <QDir>
+#include <QFile>
 #include <QRegularExpression>
 
 #include <algorithm>
@@ -187,6 +188,9 @@ void DownloadManager::launch(int id, const Track& source)
             if (p.status != QLatin1String("download") && !p.status.isEmpty()) {
                 cur->status = p.status;
             }
+            if (!p.destination.isEmpty() && !cur->partialFiles.contains(p.destination)) {
+                cur->partialFiles.append(p.destination);
+            }
             emit itemChanged(id);
         },
         [this, id](const QString& path, const QString& error) { complete(id, path, error); });
@@ -214,6 +218,7 @@ void DownloadManager::complete(int id, const QString& path, const QString& error
         it->speedBps = -1.0;
         it->etaSec = -1;
         it->status.clear();
+        it->partialFiles.clear();   // the finished file is kept
     } else {
         it->state = State::Failed;
         QString message = error;
@@ -242,8 +247,38 @@ void DownloadManager::cancel(int id)
     it->state = State::Cancelled;
     it->speedBps = -1.0;
     it->etaSec = -1;
+    // Cancelling removes the half-written files straight away.
+    removePartialFiles(it->partialFiles);
+    it->partialFiles.clear();
     emit itemChanged(id);
     pump();
+}
+
+int DownloadManager::removePartialFiles(const QStringList& paths)
+{
+    int removed = 0;
+    for (const QString& path : paths) {
+        for (const QString& suffix : {QString(), QStringLiteral(".part"), QStringLiteral(".ytdl"),
+                                      QStringLiteral(".aria2"), QStringLiteral(".temp")}) {
+            const QString file = path + suffix;
+            if (QFile::exists(file) && QFile::remove(file)) {
+                ++removed;
+            }
+        }
+    }
+    return removed;
+}
+
+int DownloadManager::deleteIncomplete(int id)
+{
+    Item* it = findMutable(id);
+    if (!it || (it->state != State::Failed && it->state != State::Cancelled)) {
+        return 0;
+    }
+    const int removed = removePartialFiles(it->partialFiles);
+    it->partialFiles.clear();
+    emit itemChanged(id);
+    return removed;
 }
 
 void DownloadManager::cancelGroup(int groupId)

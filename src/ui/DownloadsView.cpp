@@ -168,13 +168,16 @@ void DownloadsView::addItemRow(int itemId)
     layout->setContentsMargins(2, 0, 2, 0);
     QToolButton* cancel = makeButton("Cancel", "cancel", actions);
     QToolButton* retry = makeButton("Retry", "retry", actions);
+    QToolButton* discard = makeButton("Delete Incomplete", "discard", actions);
     QToolButton* folder = makeButton("Open folder", "folder", actions);
     layout->addWidget(cancel);
     layout->addWidget(retry);
+    layout->addWidget(discard);
     layout->addWidget(folder);
     m_tree->setItemWidget(row, ColActions, actions);
     connect(cancel, &QToolButton::clicked, this, [this, itemId]() { m_manager->cancel(itemId); });
     connect(retry, &QToolButton::clicked, this, [this, itemId]() { m_manager->retry(itemId); });
+    connect(discard, &QToolButton::clicked, this, [this, itemId]() { m_manager->deleteIncomplete(itemId); });
     connect(folder, &QToolButton::clicked, this, [this, itemId]() {
         const DownloadManager::Item* cur = m_manager->item(itemId);
         if (!cur) {
@@ -235,6 +238,7 @@ void DownloadsView::updateItem(int itemId)
                                || it->state == DownloadManager::State::Cancelled;
         actions->findChild<QToolButton*>(QStringLiteral("cancel"))->setVisible(active);
         actions->findChild<QToolButton*>(QStringLiteral("retry"))->setVisible(retryable);
+        actions->findChild<QToolButton*>(QStringLiteral("discard"))->setVisible(retryable && !it->partialFiles.isEmpty());
         actions->findChild<QToolButton*>(QStringLiteral("folder"))->setVisible(it->state == DownloadManager::State::Done);
     }
     if (it->groupId != 0) {

@@ -1,14 +1,17 @@
 # audcalc
 
-A native C++20 / Qt6 desktop player that puts YouTube, Spotify (Free and Premium) and SoundCloud behind one search bar, with a mixed-source queue and one-click switching between Audio and Video mode. Runs on Linux and Windows.
+A native C++20 / Qt6 desktop player that puts YouTube, YouTube Music, Spotify links and SoundCloud behind one search bar, with a mixed-source queue and one-click switching between Audio and Video mode. Runs on Linux and Windows.
 
 ## How it works
 
-- **Providers.** YouTube and SoundCloud are searched through `yt-dlp` (asynchronous JSON extraction). Spotify is searched through its Web API for metadata only.
-- **Spotify bridging.** A Spotify track is matched to a playable YouTube or SoundCloud stream by ISRC, duration difference and normalized title and artist. No Spotify Premium is needed.
-- **Playback.** `libmpv` renders into a `QOpenGLWidget`. Switching between Audio and Video keeps the playback position. If a stream fails, the next best match from another source is tried.
+- **Providers (no accounts or API keys).** YouTube, YouTube Music and SoundCloud are searched in parallel through `yt-dlp` (`--flat-playlist`, results stream in as each source finishes, 300 ms input debounce). Spotify track, album and playlist links are read from Spotify's public embed pages; Spotify has no keyless keyword search, so paste a link.
+- **Spotify bridging.** Each Spotify track is matched to a playable YouTube Music, YouTube or SoundCloud result by `artist - title`, scored by duration proximity and title similarity. No Spotify Premium is needed.
+- **Playback.** `libmpv` renders into a `QOpenGLWidget`. Page URLs are opened through mpv's `ytdl_hook` (the exact yt-dlp path is passed in `script-opts`, format `bestaudio[ext=m4a]/bestaudio/best` in audio mode); if the hook fails, audcalc resolves direct stream URLs and forwards yt-dlp's `User-Agent`/`Referer`, then falls back to another source. The C numeric locale is set right before `mpv_create()`, and mpv's error log is shown in the status bar. Switching between Audio and Video keeps the playback position.
 - **Audio-only by default.** Playback starts in Audio-only mode: `mpv` runs with `vid=no` and yt-dlp requests the best audio stream, so no video is downloaded or decoded and no OpenGL surface is created. The **Audio only / Video** button in the player bar (or `Ctrl+Shift+V`, or Settings > Playback mode) switches to Video mode at the current position; the choice is saved and restored on the next start.
 - **Library.** SQLite stores playlists, history and a TTL cache of resolved stream URLs.
+- **Smart filter (on by default, Settings).** Hides results whose title says "music" in many languages unless it also says "without music" (for example بدون موسيقى), and mahraganat / mawwal titles.
+- **Tools & updates.** Detects yt-dlp, ffmpeg, ffprobe, aria2c, mpv and a JavaScript runtime (deno or node), asks before downloading, and installs official standalone binaries into `~/.local/share/audcalc/bin` (`%LOCALAPPDATA%\audcalc\bin` on Windows) without sudo. On Arch Linux it can offer `pkexec pacman -S --needed ...` for system packages. Settings lists installed and available tools and checks GitHub for new releases.
+- **Downloads & playlists.** MP3/M4A/OPUS/FLAC or 1080p/720p/480p/best video, cover art and metadata embedded, aria2c when installed. Cancelling deletes partial files. **Merge Playlists** combines links from any platform, removes duplicates, lets you reorder, then saves, plays or downloads the result.
 - **Themes.** Warm Parchment and Antique Gold (light), Deep Navy and Cerulean (dark).
 
 ## Requirements
@@ -89,7 +92,7 @@ CMakeLists.txt
 src/main.cpp
 src/core/       Track types, StreamInfo, ConfigManager, DatabaseManager, QueueManager
 src/engine/     MpvEngine, MpvVideoWidget, YtDlpEngine, PlaybackController
-src/providers/  IProvider, YouTube, SoundCloud, Spotify, SearchAggregator, TrackMatcher
+src/providers/  IProvider, YouTube, YouTubeMusic, SoundCloud, Spotify (zero-key), SearchAggregator, TrackMatcher, ContentFilter
 src/ui/         MainWindow, SearchView, LibraryView, QueuePanel, PlayerBar, NowPlayingView,
                 SettingsDialog, CoverLoader, MprisService (Linux D-Bus)
 resources/      resources.qrc, styles/light.qss, styles/dark.qss, icons/audcalc.svg
