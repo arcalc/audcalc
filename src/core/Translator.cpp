@@ -198,7 +198,7 @@ const QHash<QString, QString>& arabicMap()
         {QStringLiteral("Important notice:"), QString::fromUtf8("تنبيه مهم:")},
         {QStringLiteral("Also changed by the Audio/Video button in the player bar (Ctrl+Shift+V)."), QString::fromUtf8("يتغير أيضاً بزر صوت/فيديو في شريط التشغيل (Ctrl+Shift+V).")},
         {QStringLiteral("Select the yt-dlp executable"), QString::fromUtf8("اختر ملف yt-dlp التنفيذي")},
-        {QStringLiteral("Select the download folder"), QString::fromUtf8("اختر مجلد التنزيل")}
+        {QStringLiteral("Select the download folder"), QString::fromUtf8("اختر مجلد التنزيل")},
         {QStringLiteral("%1 tracks fetched, %2 duplicates removed."), QString::fromUtf8("تم جلب %1 مقطع، وإزالة %2 مكرر.")},
         {QStringLiteral("A newer version is available: %1"), QString::fromUtf8("يتوفر إصدار أحدث: %1")},
         {QStringLiteral("All required tools are installed."), QString::fromUtf8("جميع الأدوات المطلوبة مثبتة.")},
