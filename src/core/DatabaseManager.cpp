@@ -1,8 +1,11 @@
 #include "core/DatabaseManager.hpp"
 
+#include <algorithm>
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSqlError>
@@ -140,6 +143,16 @@ bool DatabaseManager::open()
         QStringLiteral("CREATE TABLE IF NOT EXISTS saved_queue ("
                        "position INTEGER PRIMARY KEY, track_json TEXT NOT NULL, "
                        "is_current INTEGER NOT NULL DEFAULT 0)"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS favorites ("
+                       "uid TEXT PRIMARY KEY, track_json TEXT NOT NULL, added_at INTEGER NOT NULL)"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS search_history ("
+                       "query TEXT PRIMARY KEY, searched_at INTEGER NOT NULL)"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS downloaded_files ("
+                       "uid TEXT PRIMARY KEY, file_path TEXT NOT NULL, updated_at INTEGER NOT NULL)"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS track_stats ("
+                       "uid TEXT PRIMARY KEY, source INTEGER NOT NULL DEFAULT 0, "
+                       "track_json TEXT NOT NULL, play_count INTEGER NOT NULL DEFAULT 0, "
+                       "total_ms INTEGER NOT NULL DEFAULT 0, last_played INTEGER NOT NULL)"),
     };
     for (const QString& sql : schema) {
         if (!execSql(sql)) {
@@ -494,6 +507,235 @@ QList<Track> DatabaseManager::loadQueue(int* currentIndex) const
         out.append(t);
     }
     return out;
+}
+
+
+// ---- favorites ------------------------------------------------------------
+
+void DatabaseManager::setFavorite(const Track& track, bool favorite)
+{
+    if (!m_open || !track.isValid()) {
+        return;
+    }
+    QSqlQuery q(db());
+    if (favorite) {
+        q.prepare(QStringLiteral("INSERT OR REPLACE INTO favorites (uid, track_json, added_at) VALUES (?, ?, ?)"));
+        q.addBindValue(track.uid());
+        q.addBindValue(trackToText(track));
+        q.addBindValue(static_cast<qlonglong>(QDateTime::currentSecsSinceEpoch()));
+    } else {
+        q.prepare(QStringLiteral("DELETE FROM favorites WHERE uid = ?"));
+        q.addBindValue(track.uid());
+    }
+    if (!q.exec()) {
+        logError(q);
+        return;
+    }
+    emit favoritesChanged();
+}
+
+bool DatabaseManager::isFavorite(const QString& uid) const
+{
+    if (!m_open || uid.isEmpty()) {
+        return false;
+    }
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral("SELECT 1 FROM favorites WHERE uid = ? LIMIT 1"));
+    q.addBindValue(uid);
+    if (!q.exec()) {
+        logError(q);
+        return false;
+    }
+    return q.next();
+}
+
+QList<Track> DatabaseManager::favorites() const
+{
+    QList<Track> out;
+    if (!m_open) {
+        return out;
+    }
+    QSqlQuery q(db());
+    if (!q.exec(QStringLiteral("SELECT track_json FROM favorites ORDER BY added_at DESC"))) {
+        logError(q);
+        return out;
+    }
+    while (q.next()) {
+        const Track t = trackFromText(q.value(0).toString());
+        if (t.isValid()) {
+            out.append(t);
+        }
+    }
+    return out;
+}
+
+QSet<QString> DatabaseManager::favoriteUids() const
+{
+    QSet<QString> out;
+    if (!m_open) {
+        return out;
+    }
+    QSqlQuery q(db());
+    if (!q.exec(QStringLiteral("SELECT uid FROM favorites"))) {
+        logError(q);
+        return out;
+    }
+    while (q.next()) {
+        out.insert(q.value(0).toString());
+    }
+    return out;
+}
+
+// ---- search history -------------------------------------------------------
+
+void DatabaseManager::addSearchQuery(const QString& query)
+{
+    const QString trimmed = query.trimmed();
+    if (!m_open || trimmed.isEmpty()) {
+        return;
+    }
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral("INSERT OR REPLACE INTO search_history (query, searched_at) VALUES (?, ?)"));
+    q.addBindValue(trimmed);
+    q.addBindValue(static_cast<qlonglong>(QDateTime::currentSecsSinceEpoch()));
+    if (!q.exec()) {
+        logError(q);
+        return;
+    }
+    execSql(QStringLiteral("DELETE FROM search_history WHERE query NOT IN "
+                           "(SELECT query FROM search_history ORDER BY searched_at DESC LIMIT 50)"));
+    emit searchHistoryChanged();
+}
+
+QStringList DatabaseManager::recentSearches(int limit) const
+{
+    QStringList out;
+    if (!m_open) {
+        return out;
+    }
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral("SELECT query FROM search_history ORDER BY searched_at DESC LIMIT ?"));
+    q.addBindValue(limit);
+    if (!q.exec()) {
+        logError(q);
+        return out;
+    }
+    while (q.next()) {
+        out.append(q.value(0).toString());
+    }
+    return out;
+}
+
+void DatabaseManager::clearSearchHistory()
+{
+    if (!m_open) {
+        return;
+    }
+    execSql(QStringLiteral("DELETE FROM search_history"));
+    emit searchHistoryChanged();
+}
+
+// ---- downloaded files -----------------------------------------------------
+
+void DatabaseManager::recordDownload(const QString& uid, const QString& filePath)
+{
+    if (!m_open || uid.isEmpty() || filePath.isEmpty()) {
+        return;
+    }
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral("INSERT OR REPLACE INTO downloaded_files (uid, file_path, updated_at) VALUES (?, ?, ?)"));
+    q.addBindValue(uid);
+    q.addBindValue(filePath);
+    q.addBindValue(static_cast<qlonglong>(QDateTime::currentSecsSinceEpoch()));
+    if (!q.exec()) {
+        logError(q);
+    }
+}
+
+QString DatabaseManager::downloadedFileFor(const QString& uid) const
+{
+    if (!m_open || uid.isEmpty()) {
+        return QString();
+    }
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral("SELECT file_path FROM downloaded_files WHERE uid = ? LIMIT 1"));
+    q.addBindValue(uid);
+    if (!q.exec()) {
+        logError(q);
+        return QString();
+    }
+    if (!q.next()) {
+        return QString();
+    }
+    const QString path = q.value(0).toString();
+    return QFileInfo::exists(path) ? path : QString();
+}
+
+// ---- listening stats ------------------------------------------------------
+
+void DatabaseManager::recordPlayStats(const Track& track, qint64 listenedMs)
+{
+    if (!m_open || !track.isValid()) {
+        return;
+    }
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    const qint64 clampedMs = std::max<qint64>(0, listenedMs);
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral(
+        "INSERT INTO track_stats (uid, source, track_json, play_count, total_ms, last_played) "
+        "VALUES (?, ?, ?, 1, ?, ?) "
+        "ON CONFLICT(uid) DO UPDATE SET "
+        "track_json = excluded.track_json, "
+        "play_count = play_count + 1, "
+        "total_ms = total_ms + excluded.total_ms, "
+        "last_played = excluded.last_played"));
+    q.addBindValue(track.uid());
+    q.addBindValue(static_cast<int>(track.source));
+    q.addBindValue(trackToText(track));
+    q.addBindValue(static_cast<qlonglong>(clampedMs));
+    q.addBindValue(static_cast<qlonglong>(now));
+    if (!q.exec()) {
+        logError(q);
+    }
+}
+
+ListeningStats DatabaseManager::listeningStats(int topLimit) const
+{
+    ListeningStats stats;
+    if (!m_open) {
+        return stats;
+    }
+    {
+        QSqlQuery q(db());
+        if (q.exec(QStringLiteral("SELECT COALESCE(SUM(play_count), 0), COALESCE(SUM(total_ms), 0) FROM track_stats"))) {
+            if (q.next()) {
+                stats.totalPlays = q.value(0).toInt();
+                stats.totalDurationMs = q.value(1).toLongLong();
+            }
+        }
+    }
+    {
+        QSqlQuery q(db());
+        if (q.exec(QStringLiteral("SELECT source, COALESCE(SUM(play_count), 0) FROM track_stats GROUP BY source"))) {
+            while (q.next()) {
+                stats.bySource.insert(q.value(0).toInt(), q.value(1).toInt());
+            }
+        }
+    }
+    {
+        QSqlQuery q(db());
+        q.prepare(QStringLiteral("SELECT track_json, play_count FROM track_stats ORDER BY play_count DESC, total_ms DESC LIMIT ?"));
+        q.addBindValue(topLimit);
+        if (q.exec()) {
+            while (q.next()) {
+                const Track t = trackFromText(q.value(0).toString());
+                if (t.isValid()) {
+                    stats.topTracks.append({t, q.value(1).toInt()});
+                }
+            }
+        }
+    }
+    return stats;
 }
 
 } // namespace audcalc

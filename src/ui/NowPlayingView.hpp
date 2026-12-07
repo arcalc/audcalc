@@ -8,6 +8,8 @@
 #include "engine/MpvEngine.hpp"
 
 class QLabel;
+class QPlainTextEdit;
+class QPushButton;
 class QStackedLayout;
 
 namespace audcalc {
@@ -15,14 +17,15 @@ namespace audcalc {
 class DownloadButton;
 class MpvVideoWidget;
 class VisualizerWidget;
+class YtDlpEngine;
 
-// Shows the libmpv video surface in Video mode, and artwork, metadata and an
-// animated visualizer in Audio mode.
+// Shows the libmpv video surface in Video mode, and artwork, metadata,
+// A-B loop controls, lyrics/captions panel, and an animated visualizer in Audio mode.
 class NowPlayingView : public QWidget {
     Q_OBJECT
 
 public:
-    explicit NowPlayingView(MpvEngine* engine, QWidget* parent = nullptr);
+    explicit NowPlayingView(MpvEngine* engine, YtDlpEngine* ytdlp = nullptr, QWidget* parent = nullptr);
 
     void setTrack(const Track& track);
     void clearTrack();
@@ -33,14 +36,18 @@ public:
     void showDownloadQueued();
 
 signals:
-    void downloadRequested(const QString& formatKey);   // download the current track
+    void downloadRequested(const QString& formatKey);
 
 private:
     void updateMode();
     void ensureVideoWidget();
     void updateCover();
+    void updateLoopLabel(qint64 aMs, qint64 bMs);
+    void fetchLyrics();
+    void applyLyricsFontSize(int pt);
 
-    QPointer<MpvEngine> m_engine;
+    QPointer<MpvEngine>   m_engine;
+    QPointer<YtDlpEngine> m_ytdlp;
     QStackedLayout*   m_stack = nullptr;
     QWidget*          m_audioPage = nullptr;
     MpvVideoWidget*   m_video = nullptr;
@@ -53,9 +60,23 @@ private:
     QLabel*           m_note = nullptr;
     DownloadButton*   m_download = nullptr;
 
-    QUrl m_coverUrl;
-    bool m_videoMode = false;
-    bool m_videoAvailable = true;
+    QPushButton*      m_loopAButton = nullptr;
+    QPushButton*      m_loopBButton = nullptr;
+    QPushButton*      m_loopClearButton = nullptr;
+    QLabel*           m_loopLabel = nullptr;
+
+    QPushButton*      m_lyricsToggle = nullptr;
+    QPushButton*      m_lyricsFetch = nullptr;
+    QPushButton*      m_lyricsSmaller = nullptr;
+    QPushButton*      m_lyricsLarger = nullptr;
+    QWidget*          m_lyricsPanel = nullptr;
+    QPlainTextEdit*   m_lyricsText = nullptr;
+
+    Track   m_currentTrack;
+    QUrl    m_coverUrl;
+    quint64 m_lyricsJob = 0;
+    bool    m_videoMode = false;
+    bool    m_videoAvailable = true;
 };
 
 } // namespace audcalc

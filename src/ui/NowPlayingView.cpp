@@ -2,14 +2,20 @@
 
 #include <QColor>
 #include <QLabel>
+#include <QHBoxLayout>
 #include <QPainter>
+#include <QPlainTextEdit>
+#include <QPushButton>
 #include <QStackedLayout>
 #include <QTimer>
 #include <QVBoxLayout>
 
 #include <cmath>
 
+#include "core/ConfigManager.hpp"
 #include "core/ThemeManager.h"
+#include "engine/YtDlpEngine.hpp"
+#include "ui/UiUtils.hpp"
 #include "core/Translator.hpp"
 #include "ui/DownloadButton.hpp"
 #include "engine/MpvVideoWidget.hpp"
@@ -75,8 +81,10 @@ private:
     QColor m_color = QColor(0x7A, 0x5C, 0x14);
 };
 
-NowPlayingView::NowPlayingView(MpvEngine* engine, QWidget* parent)
+NowPlayingView::NowPlayingView(MpvEngine* engine, YtDlpEngine* ytdlp, QWidget* parent)
     : QWidget(parent)
+    , m_engine(engine)
+    , m_ytdlp(ytdlp)
 {
     m_stack = new QStackedLayout(this);
     m_stack->setContentsMargins(0, 0, 0, 0);
@@ -117,10 +125,85 @@ NowPlayingView::NowPlayingView(MpvEngine* engine, QWidget* parent)
     col->addWidget(m_album);
     col->addWidget(m_source);
     col->addWidget(m_note);
+    auto* actionRow = new QHBoxLayout;
+    actionRow->setSpacing(6);
+    actionRow->addStretch(1);
     m_download = new DownloadButton("Download Current", m_audioPage);
+    m_loopAButton = new QPushButton(i18n("Set A"), m_audioPage);
+    m_loopBButton = new QPushButton(i18n("Set B"), m_audioPage);
+    m_loopClearButton = new QPushButton(i18n("Clear A-B"), m_audioPage);
+    m_lyricsToggle = new QPushButton(i18n("Lyrics / Captions"), m_audioPage);
+    m_lyricsToggle->setCheckable(true);
+    actionRow->addWidget(m_download);
+    actionRow->addWidget(m_loopAButton);
+    actionRow->addWidget(m_loopBButton);
+    actionRow->addWidget(m_loopClearButton);
+    actionRow->addWidget(m_lyricsToggle);
+    actionRow->addStretch(1);
+
+    m_loopLabel = new QLabel(m_audioPage);
+    m_loopLabel->setObjectName(QStringLiteral("statusLabel"));
+    m_loopLabel->setAlignment(Qt::AlignCenter);
+
     col->addSpacing(8);
-    col->addWidget(m_download, 0, Qt::AlignHCenter);
+    col->addLayout(actionRow);
+    col->addWidget(m_loopLabel);
+
+    m_lyricsPanel = new QWidget(m_audioPage);
+    auto* lyricsLayout = new QVBoxLayout(m_lyricsPanel);
+    lyricsLayout->setContentsMargins(0, 6, 0, 0);
+    lyricsLayout->setSpacing(4);
+    auto* lyricsBar = new QHBoxLayout;
+    m_lyricsFetch = new QPushButton(i18n("Load Lyrics / Captions"), m_lyricsPanel);
+    m_lyricsSmaller = new QPushButton(QStringLiteral("A-"), m_lyricsPanel);
+    m_lyricsLarger = new QPushButton(QStringLiteral("A+"), m_lyricsPanel);
+    lyricsBar->addWidget(m_lyricsFetch);
+    lyricsBar->addStretch(1);
+    lyricsBar->addWidget(m_lyricsSmaller);
+    lyricsBar->addWidget(m_lyricsLarger);
+    m_lyricsText = new QPlainTextEdit(m_lyricsPanel);
+    m_lyricsText->setReadOnly(true);
+    m_lyricsText->setMaximumHeight(170);
+    m_lyricsText->setPlaceholderText(i18n("Click 'Load Lyrics / Captions' to fetch subtitles or description."));
+    lyricsLayout->addLayout(lyricsBar);
+    lyricsLayout->addWidget(m_lyricsText);
+    m_lyricsPanel->setVisible(false);
+    col->addWidget(m_lyricsPanel);
+
     connect(m_download, &DownloadButton::formatChosen, this, &NowPlayingView::downloadRequested);
+    connect(m_loopAButton, &QPushButton::clicked, this, [this]() {
+        if (m_engine) {
+            m_engine->setLoopA(m_engine->positionMs());
+        }
+    });
+    connect(m_loopBButton, &QPushButton::clicked, this, [this]() {
+        if (m_engine) {
+            m_engine->setLoopB(m_engine->positionMs());
+        }
+    });
+    connect(m_loopClearButton, &QPushButton::clicked, this, [this]() {
+        if (m_engine) {
+            m_engine->clearLoopAB();
+        }
+    });
+    if (m_engine) {
+        connect(m_engine, &MpvEngine::loopABChanged, this, &NowPlayingView::updateLoopLabel);
+    }
+    connect(m_lyricsToggle, &QPushButton::toggled, m_lyricsPanel, &QWidget::setVisible);
+    connect(m_lyricsFetch, &QPushButton::clicked, this, [this]() { fetchLyrics(); });
+    connect(m_lyricsSmaller, &QPushButton::clicked, this, [this]() {
+        const int sz = ConfigManager::instance().lyricsFontSize() - 1;
+        ConfigManager::instance().setLyricsFontSize(sz);
+        ConfigManager::instance().save();
+        applyLyricsFontSize(ConfigManager::instance().lyricsFontSize());
+    });
+    connect(m_lyricsLarger, &QPushButton::clicked, this, [this]() {
+        const int sz = ConfigManager::instance().lyricsFontSize() + 1;
+        ConfigManager::instance().setLyricsFontSize(sz);
+        ConfigManager::instance().save();
+        applyLyricsFontSize(ConfigManager::instance().lyricsFontSize());
+    });
+    applyLyricsFontSize(ConfigManager::instance().lyricsFontSize());
     col->addStretch(1);
 
     m_visualizer = new VisualizerWidget(m_audioPage);
@@ -128,7 +211,6 @@ NowPlayingView::NowPlayingView(MpvEngine* engine, QWidget* parent)
 
     // Audio-only is the default: the libmpv video surface (an OpenGL widget) is created
     // lazily the first time Video mode is shown, so audio-only use never touches OpenGL.
-    m_engine = engine;
     m_stack->addWidget(m_audioPage);
     m_stack->setCurrentWidget(m_audioPage);
 
@@ -148,6 +230,12 @@ NowPlayingView::NowPlayingView(MpvEngine* engine, QWidget* parent)
 
 void NowPlayingView::setTrack(const Track& track)
 {
+    m_currentTrack = track;
+    if (m_lyricsJob != 0 && m_ytdlp) {
+        m_ytdlp->cancel(m_lyricsJob);
+        m_lyricsJob = 0;
+    }
+    m_lyricsText->clear();
     m_title->setText(track.title);
     m_artist->setText(track.artist);
     m_album->setText(track.album);
@@ -232,6 +320,46 @@ void NowPlayingView::updateCover()
     }
     m_cover->setText(QString());
     m_cover->setPixmap(pm.scaled(m_cover->size(), Qt::KeepAspectRatio, Qt::SmoothTransformation));
+}
+
+
+void NowPlayingView::updateLoopLabel(qint64 aMs, qint64 bMs)
+{
+    if (aMs < 0 && bMs < 0) {
+        m_loopLabel->clear();
+        return;
+    }
+    const QString aText = aMs >= 0 ? ui::formatTime(aMs) : QStringLiteral("--:--");
+    const QString bText = bMs >= 0 ? ui::formatTime(bMs) : QStringLiteral("--:--");
+    m_loopLabel->setText(i18n("A-B Loop: %1 - %2").arg(aText, bText));
+}
+
+void NowPlayingView::applyLyricsFontSize(int pt)
+{
+    QFont f = m_lyricsText->font();
+    f.setPointSize(pt);
+    m_lyricsText->setFont(f);
+}
+
+void NowPlayingView::fetchLyrics()
+{
+    if (!m_ytdlp || !m_currentTrack.isValid()) {
+        return;
+    }
+    if (m_lyricsJob != 0) {
+        m_ytdlp->cancel(m_lyricsJob);
+    }
+    m_lyricsFetch->setEnabled(false);
+    m_lyricsText->setPlainText(i18n("Loading lyrics and captions..."));
+    m_lyricsJob = m_ytdlp->fetchLyricsOrDescription(m_currentTrack, [this](const QString& text, const QString& err) {
+        m_lyricsJob = 0;
+        m_lyricsFetch->setEnabled(true);
+        if (!err.isEmpty() && text.isEmpty()) {
+            m_lyricsText->setPlainText(err);
+        } else {
+            m_lyricsText->setPlainText(text);
+        }
+    });
 }
 
 } // namespace audcalc

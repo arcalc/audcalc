@@ -28,7 +28,7 @@ public:
     ~SpotifyProvider() override;
 
     Source source() const override { return Source::Spotify; }
-    bool isAvailable() const override { return false; }   // not part of keyword search
+    bool isAvailable() const override { return true; }
     quint64 search(const QString& query, int limit, SearchCallback callback) override;
     quint64 resolvePlayable(const Track& track, bool wantVideo, ResolveCallback callback) override;
     void cancel(quint64 requestId) override;
@@ -48,6 +48,11 @@ private:
     void lookupList(const QString& type, const QString& id, ListLookupCallback callback);
     void runBridgeStep(const std::shared_ptr<BridgeJob>& job);
     void finishBridge(const std::shared_ptr<BridgeJob>& job);
+    void searchWithToken(const QString& token, const QString& query, int limit, SearchCallback callback);
+    void searchPublicFallback(const QString& query, int limit, SearchCallback callback);
+
+    QString m_oauthToken;
+    qint64  m_oauthExpiresAt = 0;
 
     QPointer<YtDlpEngine>  m_engine;
     QNetworkAccessManager* m_nam = nullptr;

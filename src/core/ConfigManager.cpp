@@ -5,6 +5,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -33,6 +34,10 @@ const QString kNotice       = QStringLiteral("noticeAccepted");
 const QString kLanguage     = QStringLiteral("language");
 const QString kSmartFilter  = QStringLiteral("smartFilter");
 const QString kDepCheck     = QStringLiteral("dependencyCheck");
+const QString kMinToTray    = QStringLiteral("minimizeToTray");
+const QString kEqPreset     = QStringLiteral("eqPreset");
+const QString kEqGains      = QStringLiteral("eqGains");
+const QString kLyricsFont   = QStringLiteral("lyricsFontSize");
 
 QJsonObject defaultValues()
 {
@@ -59,6 +64,10 @@ QJsonObject defaultValues()
     o.insert(kLanguage, QStringLiteral("en"));
     o.insert(kSmartFilter, true);
     o.insert(kDepCheck, true);
+    o.insert(kMinToTray, false);
+    o.insert(kEqPreset, QStringLiteral("Flat"));
+    o.insert(kEqGains, QJsonArray{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
+    o.insert(kLyricsFont, 13);
     return o;
 }
 
@@ -302,6 +311,53 @@ void ConfigManager::setVolume(int volume)
         return;
     }
     m_data.insert(kVolume, clamped);
+    emit settingsChanged();
+}
+
+
+bool ConfigManager::minimizeToTray() const { return getBool(kMinToTray); }
+void ConfigManager::setMinimizeToTray(bool on) { setBool(kMinToTray, on); }
+
+QString ConfigManager::eqPreset() const
+{
+    const QString p = getString(kEqPreset);
+    return p.isEmpty() ? QStringLiteral("Flat") : p;
+}
+void ConfigManager::setEqPreset(const QString& preset) { setString(kEqPreset, preset); }
+
+QList<double> ConfigManager::eqGains() const
+{
+    QList<double> out(10, 0.0);
+    const QJsonArray arr = m_data.value(kEqGains).toArray();
+    for (int i = 0; i < 10 && i < arr.size(); ++i) {
+        out[i] = std::clamp(arr.at(i).toDouble(0.0), -12.0, 12.0);
+    }
+    return out;
+}
+
+void ConfigManager::setEqGains(const QList<double>& gains)
+{
+    QJsonArray arr;
+    for (int i = 0; i < 10; ++i) {
+        const double g = i < gains.size() ? std::clamp(gains.at(i), -12.0, 12.0) : 0.0;
+        arr.append(g);
+    }
+    m_data.insert(kEqGains, arr);
+    emit settingsChanged();
+}
+
+int ConfigManager::lyricsFontSize() const
+{
+    return std::clamp(m_data.value(kLyricsFont).toInt(13), 9, 28);
+}
+
+void ConfigManager::setLyricsFontSize(int pt)
+{
+    const int clamped = std::clamp(pt, 9, 28);
+    if (m_data.value(kLyricsFont).toInt(13) == clamped) {
+        return;
+    }
+    m_data.insert(kLyricsFont, clamped);
     emit settingsChanged();
 }
 

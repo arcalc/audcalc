@@ -7,6 +7,9 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -687,6 +690,129 @@ quint64 YtDlpEngine::downloadTrack(const Track& track, const QString& formatKey,
     proc->setArguments(args);
     proc->start();
     return id;
+}
+
+
+namespace {
+
+QString cleanVttText(const QString& raw)
+{
+    const QStringList lines = raw.split(QLatin1Char('\n'));
+    QStringList out;
+    QString prev;
+    static const QRegularExpression tagRe(QStringLiteral("<[^>]+>"));
+    static const QRegularExpression tsRe(QStringLiteral("^\d{2}:\d{2}[:.]\d{2}"));
+    for (QString line : lines) {
+        line = line.trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1String("WEBVTT"))
+            || line.startsWith(QLatin1String("Kind:")) || line.startsWith(QLatin1String("Language:"))
+            || line.contains(QLatin1String("-->")) || tsRe.match(line).hasMatch()) {
+            continue;
+        }
+        bool isNum = false;
+        line.toInt(&isNum);
+        if (isNum) {
+            continue;
+        }
+        line.remove(tagRe);
+        line = line.trimmed();
+        if (!line.isEmpty() && line != prev) {
+            out.append(line);
+            prev = line;
+        }
+    }
+    return out.join(QLatin1Char('\n'));
+}
+
+QString pickSubtitleUrl(const QJsonObject& root)
+{
+    for (const char* field : {"subtitles", "automatic_captions"}) {
+        const QJsonObject langs = root.value(QLatin1String(field)).toObject();
+        for (const char* lang : {"ar", "en", "en-US", "en-GB"}) {
+            const QJsonArray arr = langs.value(QLatin1String(lang)).toArray();
+            for (const QJsonValue& v : arr) {
+                const QJsonObject item = v.toObject();
+                const QString ext = item.value(QStringLiteral("ext")).toString();
+                if (ext == QLatin1String("vtt") || ext == QLatin1String("srt")) {
+                    const QString u = item.value(QStringLiteral("url")).toString();
+                    if (!u.isEmpty()) {
+                        return u;
+                    }
+                }
+            }
+        }
+    }
+    return QString();
+}
+
+} // namespace
+
+quint64 YtDlpEngine::fetchLyricsOrDescription(const Track& track, LyricsCallback callback)
+{
+    if (!track.webUrl.isValid() || track.webUrl.isLocalFile()) {
+        QTimer::singleShot(0, this, [callback]() {
+            callback(QString(), QStringLiteral("No online lyrics or captions available for local files."));
+        });
+        return 0;
+    }
+
+    const QStringList args = {
+        QStringLiteral("--dump-single-json"),
+        QStringLiteral("--skip-download"),
+        QStringLiteral("--write-auto-sub"),
+        QStringLiteral("--sub-lang"), QStringLiteral("ar,en"),
+        QStringLiteral("--no-warnings"),
+        QStringLiteral("--no-playlist"),
+        QStringLiteral("--socket-timeout"), QStringLiteral("15"),
+        track.webUrl.toString(QUrl::FullyEncoded),
+    };
+
+    return run(args, [this, callback](const RunResult& r) {
+        const QJsonObject root = parseObject(r.out);
+        if (root.isEmpty()) {
+            callback(QString(), YtDlpEngine::errorText(r));
+            return;
+        }
+        const QString desc = root.value(QStringLiteral("description")).toString().trimmed();
+        const QString subUrl = pickSubtitleUrl(root);
+        if (subUrl.isEmpty()) {
+            if (!desc.isEmpty()) {
+                callback(desc, QString());
+            } else {
+                callback(QString(), QStringLiteral("No lyrics, captions, or description found."));
+            }
+            return;
+        }
+
+        auto* nam = new QNetworkAccessManager(this);
+        QNetworkRequest req{QUrl(subUrl)};
+        QNetworkReply* reply = nam->get(req);
+        QTimer::singleShot(12000, reply, [reply]() {
+            if (reply->isRunning()) {
+                reply->abort();
+            }
+        });
+        connect(reply, &QNetworkReply::finished, this, [reply, nam, desc, callback]() {
+            reply->deleteLater();
+            nam->deleteLater();
+            if (reply->error() == QNetworkReply::NoError) {
+                const QString cleaned = cleanVttText(QString::fromUtf8(reply->readAll()));
+                if (!cleaned.isEmpty()) {
+                    QString combined = cleaned;
+                    if (!desc.isEmpty()) {
+                        combined += QStringLiteral("\n\n---\n\n") + desc;
+                    }
+                    callback(combined, QString());
+                    return;
+                }
+            }
+            if (!desc.isEmpty()) {
+                callback(desc, QString());
+            } else {
+                callback(QString(), QStringLiteral("Could not load captions."));
+            }
+        });
+    });
 }
 
 } // namespace audcalc

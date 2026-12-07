@@ -5,12 +5,17 @@
 #include <QAbstractItemModel>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QApplication>
+#include <QClipboard>
 #include <QListWidget>
+#include <QMenu>
 #include <QPushButton>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include "core/ConfigManager.hpp"
+#include "core/DatabaseManager.hpp"
 #include "core/Translator.hpp"
 #include "ui/UiUtils.hpp"
 
@@ -50,6 +55,8 @@ QueuePanel::QueuePanel(QueueManager* queue, QWidget* parent)
     m_list->setDragDropMode(QAbstractItemView::InternalMove);
     m_list->setDefaultDropAction(Qt::MoveAction);
     m_list->setUniformItemSizes(true);
+    m_list->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_list, &QListWidget::customContextMenuRequested, this, [this](const QPoint& pos) { showContextMenu(pos); });
     root->addWidget(m_list, 1);
 
     auto* buttons = new QHBoxLayout;
@@ -199,6 +206,59 @@ void QueuePanel::updateRepeatText()
     case RepeatMode::Off: m_repeat->setText(i18n("Repeat: off")); break;
     case RepeatMode::All: m_repeat->setText(i18n("Repeat: all")); break;
     case RepeatMode::One: m_repeat->setText(i18n("Repeat: one")); break;
+    }
+}
+
+
+void QueuePanel::showContextMenu(const QPoint& pos)
+{
+    QListWidgetItem* item = m_list->itemAt(pos);
+    if (!item) {
+        return;
+    }
+    const int row = m_list->row(item);
+    if (row < 0 || row >= m_queue->count()) {
+        return;
+    }
+    const Track t = m_queue->tracks().at(row);
+    const bool isFav = DatabaseManager::instance().isFavorite(t.uid());
+
+    QMenu menu(this);
+    QAction* play = menu.addAction(i18n("Play now"));
+    QAction* playNext = menu.addAction(i18n("Play next"));
+    QAction* queue = menu.addAction(i18n("Add to queue"));
+    menu.addSeparator();
+    QAction* fav = menu.addAction(isFav ? i18n("Remove from Favorites") : i18n("Add to Favorites"));
+    QAction* save = menu.addAction(i18n("Save to playlist..."));
+    QAction* download = menu.addAction(i18n("Download Audio / Video"));
+    menu.addSeparator();
+    QAction* searchArtist = menu.addAction(i18n("Search Same Artist"));
+    searchArtist->setEnabled(!t.artist.isEmpty());
+    QAction* copyUrl = menu.addAction(i18n("Copy Track URL"));
+    copyUrl->setEnabled(t.webUrl.isValid());
+
+    QAction* chosen = menu.exec(m_list->viewport()->mapToGlobal(pos));
+    if (!chosen) {
+        return;
+    }
+    if (chosen == play) {
+        emit playIndexRequested(row);
+    } else if (chosen == playNext) {
+        emit playNextRequested(t);
+    } else if (chosen == queue) {
+        emit addToQueueRequested(QList<Track>{t});
+    } else if (chosen == fav) {
+        DatabaseManager::instance().setFavorite(t, !isFav);
+    } else if (chosen == save) {
+        emit saveToPlaylistRequested(QList<Track>{t});
+    } else if (chosen == download) {
+        emit downloadRequested(t, ConfigManager::instance().downloadFormat());
+    } else if (chosen == searchArtist) {
+        emit searchArtistRequested(t.artist);
+    } else if (chosen == copyUrl) {
+        if (QClipboard* cb = QApplication::clipboard()) {
+            cb->setText(t.webUrl.toString());
+        }
     }
 }
 

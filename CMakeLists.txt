@@ -80,6 +80,7 @@ set(AUDCALC_SOURCES
     src/ui/PlayerBar.hpp       src/ui/PlayerBar.cpp
     src/ui/NowPlayingView.hpp  src/ui/NowPlayingView.cpp
     src/ui/SettingsDialog.hpp  src/ui/SettingsDialog.cpp
+    src/ui/EqualizerDialog.hpp src/ui/EqualizerDialog.cpp
     src/ui/MprisService.hpp    src/ui/MprisService.cpp
     resources/resources.qrc
 )

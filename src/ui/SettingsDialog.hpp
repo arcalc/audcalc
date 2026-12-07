@@ -26,6 +26,7 @@ public:
 
 signals:
     void checkDependenciesRequested();
+    void equalizerRequested();
 
 private:
     QWidget* buildGeneralTab();
@@ -48,6 +49,10 @@ private:
     QComboBox*   m_videoQuality = nullptr;
     QComboBox*   m_downloadFormat = nullptr;
     QCheckBox*   m_smartFilter = nullptr;
+    QCheckBox*   m_normalizeAudio = nullptr;
+    QCheckBox*   m_minimizeToTray = nullptr;
+    QLineEdit*   m_spotifyId = nullptr;
+    QLineEdit*   m_spotifySecret = nullptr;
     QLineEdit*   m_ytDlp = nullptr;
     QLineEdit*   m_downloadDir = nullptr;
 

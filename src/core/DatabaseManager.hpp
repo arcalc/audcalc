@@ -1,9 +1,13 @@
 #pragma once
 
+#include <QHash>
 #include <QList>
 #include <QObject>
+#include <QPair>
+#include <QSet>
 #include <QSqlDatabase>
 #include <QString>
+#include <QStringList>
 
 #include <optional>
 
@@ -18,7 +22,15 @@ struct PlaylistRow {
     int     trackCount = 0;
 };
 
-// SQLite persistence (stream URL cache, history, playlists, saved queue).
+struct ListeningStats {
+    int                         totalPlays = 0;
+    qint64                      totalDurationMs = 0;
+    QList<QPair<Track, int>>    topTracks;
+    QHash<int, int>             bySource;   // static_cast<int>(Source) -> play count
+};
+
+// SQLite persistence (stream URL cache, history, playlists, favorites,
+// search history, downloaded files, listening stats, saved queue).
 // All calls must be made from the GUI thread.
 class DatabaseManager : public QObject {
     Q_OBJECT
@@ -49,9 +61,32 @@ public:
     bool addTracksToPlaylist(qint64 playlistId, const QList<Track>& tracks);
     bool removeTrackFromPlaylist(qint64 playlistId, int index);
 
+    // favorites
+    void setFavorite(const Track& track, bool favorite);
+    bool isFavorite(const QString& uid) const;
+    QList<Track> favorites() const;
+    QSet<QString> favoriteUids() const;
+
+    // search_history
+    void addSearchQuery(const QString& query);
+    QStringList recentSearches(int limit = 20) const;
+    void clearSearchHistory();
+
+    // downloaded_files (for smart local offline playback fallback)
+    void recordDownload(const QString& uid, const QString& filePath);
+    QString downloadedFileFor(const QString& uid) const;
+
+    // listening statistics
+    void recordPlayStats(const Track& track, qint64 listenedMs);
+    ListeningStats listeningStats(int topLimit = 10) const;
+
     // saved_queue
     void saveQueue(const QList<Track>& tracks, int currentIndex);
     QList<Track> loadQueue(int* currentIndex) const;
+
+signals:
+    void favoritesChanged();
+    void searchHistoryChanged();
 
 private:
     explicit DatabaseManager(QObject* parent = nullptr);

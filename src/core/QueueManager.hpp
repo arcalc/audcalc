@@ -30,6 +30,7 @@ public:
     void add(const Track& track);
     void addMany(const QList<Track>& tracks);
     void insert(int index, const Track& track);
+    void playNext(const Track& track);
     void remove(int index);
     void move(int from, int to);
     void clear();

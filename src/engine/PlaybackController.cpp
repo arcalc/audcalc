@@ -1,5 +1,8 @@
 #include "engine/PlaybackController.hpp"
 
+#include <QFileInfo>
+#include <QRandomGenerator>
+
 #include <algorithm>
 
 #include "core/ConfigManager.hpp"
@@ -11,6 +14,7 @@ namespace audcalc {
 namespace {
 constexpr int kMaxFallbacks = 2;
 constexpr int kMaxConsecutiveFailures = 3;
+constexpr qint64 kPrebufferLeadMs = 18000;
 }
 
 PlaybackController::PlaybackController(QueueManager* queue, SearchAggregator* aggregator, QObject* parent)
@@ -19,8 +23,13 @@ PlaybackController::PlaybackController(QueueManager* queue, SearchAggregator* ag
     , m_aggregator(aggregator)
     , m_engine(new MpvEngine(this))
 {
-    connect(m_engine, &MpvEngine::positionChanged, this, &PlaybackController::positionChanged);
+    connect(m_engine, &MpvEngine::positionChanged, this, [this](qint64 ms) {
+        emit positionChanged(ms);
+        maybePrebufferNext(ms);
+    });
     connect(m_engine, &MpvEngine::pausedChanged, this, &PlaybackController::pausedChanged);
+    connect(m_engine, &MpvEngine::mutedChanged, this, &PlaybackController::mutedChanged);
+    connect(m_engine, &MpvEngine::speedChanged, this, &PlaybackController::speedChanged);
     connect(m_engine, &MpvEngine::durationChanged, this, [this](qint64 ms) {
         emit durationChanged(ms > 0 ? ms : m_current.durationMs);
     });
@@ -28,7 +37,7 @@ PlaybackController::PlaybackController(QueueManager* queue, SearchAggregator* ag
     connect(m_engine, &MpvEngine::finished, this, [this]() { onEngineFinished(); });
     connect(m_engine, &MpvEngine::logMessage, this, [this](const QString& level, const QString& text) {
         if (level == QLatin1String("error") || level == QLatin1String("fatal")) {
-            emit errorMessage(text);   // surfaced in the status bar
+            emit errorMessage(text);
         }
     });
     connect(m_engine, &MpvEngine::errorOccurred, this, [this](const QString& message) { onEngineError(message); });
@@ -36,23 +45,25 @@ PlaybackController::PlaybackController(QueueManager* queue, SearchAggregator* ag
     const ConfigManager& cfg = ConfigManager::instance();
     m_engine->setVolume(cfg.volume());
     m_engine->setMuted(false);
-    // Audio-only is the default (ConfigManager::defaultMode() is "audio" until the user
-    // switches to Video); the last choice is persisted across sessions.
     m_videoMode = cfg.defaultMode() == QLatin1String("video");
     m_engine->setVideoEnabled(m_videoMode);
 
-    // Changing the playback mode in Settings applies immediately.
     connect(&ConfigManager::instance(), &ConfigManager::settingsChanged, this, [this]() {
-        const bool video = ConfigManager::instance().defaultMode() == QLatin1String("video");
+        const ConfigManager& c = ConfigManager::instance();
+        const bool video = c.defaultMode() == QLatin1String("video");
         if (video != m_videoMode) {
             setVideoMode(video);
         }
+        m_engine->setLoudnessNormalization(c.normalizeAudio());
+        m_engine->setEqualizer(c.eqGains());
     });
 }
 
 bool PlaybackController::isPaused() const { return m_engine->isPaused(); }
+bool PlaybackController::isMuted() const { return m_engine->isMuted(); }
 qint64 PlaybackController::positionMs() const { return m_engine->positionMs(); }
 int PlaybackController::volume() const { return m_engine->volume(); }
+double PlaybackController::speed() const { return m_engine->speed(); }
 
 qint64 PlaybackController::durationMs() const
 {
@@ -82,10 +93,24 @@ QString PlaybackController::describeSource(const Track& via) const
         .arg(sourceDisplayName(via.source), sourceDisplayName(m_current.source));
 }
 
+void PlaybackController::recordCurrentStats()
+{
+    if (!m_hasCurrent || m_statsLogged) {
+        return;
+    }
+    const qint64 pos = m_engine->positionMs();
+    if (pos >= 3000 || m_current.durationMs > 0) {
+        m_statsLogged = true;
+        DatabaseManager::instance().recordPlayStats(m_current, pos > 0 ? pos : m_current.durationMs);
+    }
+}
+
 // ---- starting playback ----------------------------------------------------
 
 void PlaybackController::playIndex(int index)
 {
+    recordCurrentStats();
+    m_playingFromQueue = true;
     playIndexInternal(index, true);
 }
 
@@ -101,12 +126,64 @@ void PlaybackController::playIndexInternal(int index, bool recordHistory)
     m_failedUids.clear();
     m_fallbackDepth = 0;
     m_historyLogged = false;
+    m_statsLogged = false;
 
     if (m_videoAvailable != m_current.hasVideo) {
         m_videoAvailable = m_current.hasVideo;
         emit videoAvailabilityChanged(m_videoAvailable);
     }
     emit trackStarted(m_current);
+    emit contextTrackChanged(m_current, -1);
+    startCurrent(0);
+}
+
+void PlaybackController::playFromContext(const Track& track, const QList<Track>& contextList, int contextIndex)
+{
+    if (!track.isValid()) {
+        return;
+    }
+    recordCurrentStats();
+    m_contextList = contextList.isEmpty() ? QList<Track>{track} : contextList;
+    m_contextBack.clear();
+    if (contextIndex >= 0 && contextIndex < m_contextList.size()) {
+        m_contextIndex = contextIndex;
+    } else {
+        m_contextIndex = m_contextList.indexOf(track);
+        if (m_contextIndex < 0) {
+            m_contextList.prepend(track);
+            m_contextIndex = 0;
+        }
+    }
+    m_playingFromQueue = false;
+    playContextIndexInternal(m_contextIndex, false);
+}
+
+void PlaybackController::playContextIndexInternal(int index, bool recordBack)
+{
+    if (index < 0 || index >= m_contextList.size()) {
+        return;
+    }
+    if (recordBack && m_contextIndex >= 0 && m_contextIndex != index) {
+        m_contextBack.append(m_contextIndex);
+        if (m_contextBack.size() > 200) {
+            m_contextBack.removeFirst();
+        }
+    }
+    m_contextIndex = index;
+    m_current = m_contextList.at(index);
+    m_resolvedVia = Track();
+    m_hasCurrent = true;
+    m_failedUids.clear();
+    m_fallbackDepth = 0;
+    m_historyLogged = false;
+    m_statsLogged = false;
+
+    if (m_videoAvailable != m_current.hasVideo) {
+        m_videoAvailable = m_current.hasVideo;
+        emit videoAvailabilityChanged(m_videoAvailable);
+    }
+    emit trackStarted(m_current);
+    emit contextTrackChanged(m_current, m_contextIndex);
     startCurrent(0);
 }
 
@@ -115,24 +192,26 @@ void PlaybackController::playTrackNow(const Track& track)
     if (!track.isValid()) {
         return;
     }
-    const int at = m_queue->currentIndex() >= 0 ? m_queue->currentIndex() + 1 : m_queue->count();
-    m_queue->insert(at, track);
-    playIndexInternal(at, true);
+    playFromContext(track, QList<Track>{track}, 0);
 }
 
 void PlaybackController::playTracksNow(const QList<Track>& tracks)
 {
-    int at = m_queue->currentIndex() >= 0 ? m_queue->currentIndex() + 1 : m_queue->count();
-    const int first = at;
+    QList<Track> valid;
     for (const Track& t : tracks) {
         if (t.isValid()) {
-            m_queue->insert(at, t);
-            ++at;
+            valid.append(t);
         }
     }
-    if (at > first) {
-        playIndexInternal(first, true);
+    if (valid.isEmpty()) {
+        return;
     }
+    playFromContext(valid.first(), valid, 0);
+}
+
+void PlaybackController::playNextInQueue(const Track& track)
+{
+    m_queue->playNext(track);
 }
 
 void PlaybackController::startCurrent(qint64 startMs)
@@ -143,10 +222,58 @@ void PlaybackController::startCurrent(qint64 startMs)
         return;
     }
 
-    // Always resolve through SearchAggregator / YtDlpEngine so PlaybackController
-    // retains full control over stream URLs, separate audio/video tracks, and HTTP headers.
-    const quint64 generation = ++m_generation;
+    // 1. Smart Local Offline Playback Fallback
+    if (m_current.source != Source::Local) {
+        const QString localFile = DatabaseManager::instance().downloadedFileFor(m_current.uid());
+        if (!localFile.isEmpty() && QFileInfo::exists(localFile)) {
+            const QString ext = QFileInfo(localFile).suffix().toLower();
+            static const QStringList kVideoExts = {
+                QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("webm"),
+                QStringLiteral("avi"), QStringLiteral("mov"), QStringLiteral("m4v")
+            };
+            const bool hasVid = kVideoExts.contains(ext);
+            StreamInfo localInfo;
+            localInfo.audioUrl = localFile;
+            if (hasVid) {
+                localInfo.videoUrl = localFile;
+            }
+            localInfo.durationMs = m_current.durationMs;
+            if (m_localOffline != true) {
+                m_localOffline = true;
+                emit localOfflineChanged(true);
+            }
+            if (m_videoAvailable != hasVid) {
+                m_videoAvailable = hasVid;
+                emit videoAvailabilityChanged(hasVid);
+            }
+            if (m_engine->load(localInfo, wantsVideo() && hasVid, startMs)) {
+                m_resolvedVia = m_current;
+                emit sourceInfoChanged(i18n("Playing local offline file"));
+                return;
+            }
+        }
+    }
+    if (m_localOffline) {
+        m_localOffline = false;
+        emit localOfflineChanged(false);
+    }
+
     const bool wantVideo = wantsVideo();
+
+    // 2. Use pre-buffered stream if ready for this track!
+    if (m_prebufferedReady && m_prebufferedUid == m_current.uid()
+        && m_prebufferedWantVideo == wantVideo && m_prebufferedStream.isValid()) {
+        const StreamInfo cached = m_prebufferedStream;
+        const Track via = m_prebufferedVia;
+        m_prebufferedUid.clear();
+        m_prebufferedReady = false;
+        const quint64 gen = ++m_generation;
+        onResolved(gen, wantVideo, startMs, cached, via, QString());
+        return;
+    }
+
+    // 3. Resolve through SearchAggregator / YtDlpEngine
+    const quint64 generation = ++m_generation;
     setLoading(true);
     emit sourceInfoChanged(i18n("Finding a stream..."));
 
@@ -160,7 +287,7 @@ void PlaybackController::onResolved(quint64 generation, bool wantVideo, qint64 s
                                     const Track& via, const QString& error)
 {
     if (generation != m_generation) {
-        return;   // superseded by a newer request
+        return;
     }
     if (!error.isEmpty() || !info.isValid()) {
         if (via.isValid()) {
@@ -181,6 +308,56 @@ void PlaybackController::onResolved(quint64 generation, bool wantVideo, qint64 s
         return;
     }
     emit sourceInfoChanged(describeSource(via));
+}
+
+// ---- pre-buffering --------------------------------------------------------
+
+Track PlaybackController::peekNextTrack() const
+{
+    if (m_playingFromQueue) {
+        const int n = m_queue->nextIndex(false);
+        return (n >= 0 && n < m_queue->count()) ? m_queue->tracks().at(n) : Track();
+    }
+    if (!m_queue->isEmpty() && m_queue->currentIndex() < 0) {
+        return m_queue->tracks().first();
+    }
+    const int n = nextContextIndex(false);
+    return (n >= 0 && n < m_contextList.size()) ? m_contextList.at(n) : Track();
+}
+
+void PlaybackController::maybePrebufferNext(qint64 posMs)
+{
+    const qint64 dur = durationMs();
+    if (dur <= 0 || (dur - posMs) > kPrebufferLeadMs) {
+        return;
+    }
+    const Track nextT = peekNextTrack();
+    if (!nextT.isValid() || nextT.uid() == m_current.uid() || nextT.uid() == m_prebufferedUid
+        || nextT.source == Source::Local) {
+        return;
+    }
+    if (!DatabaseManager::instance().downloadedFileFor(nextT.uid()).isEmpty()) {
+        return;
+    }
+
+    const QString uid = nextT.uid();
+    const bool wantVid = m_videoMode && nextT.hasVideo;
+    m_prebufferedUid = uid;
+    m_prebufferedWantVideo = wantVid;
+    m_prebufferedReady = false;
+
+    m_aggregator->resolve(nextT, wantVid,
+        [this, uid, wantVid](const StreamInfo& info, const Track& via, const QString& error) {
+            if (m_prebufferedUid != uid) {
+                return;
+            }
+            if (error.isEmpty() && info.isValid()) {
+                m_prebufferedStream = info;
+                m_prebufferedVia = via;
+                m_prebufferedWantVideo = wantVid;
+                m_prebufferedReady = true;
+            }
+        });
 }
 
 // ---- failures and fallback ------------------------------------------------
@@ -212,10 +389,18 @@ void PlaybackController::handleFailure(const QString& reason, qint64 startMs)
 
     ++m_consecutiveFailures;
     if (m_consecutiveFailures < kMaxConsecutiveFailures) {
-        const int n = m_queue->nextIndex(true);
-        if (n >= 0 && n != m_queue->currentIndex()) {
-            playIndexInternal(n, true);
-            return;
+        if (m_playingFromQueue) {
+            const int n = m_queue->nextIndex(true);
+            if (n >= 0 && n != m_queue->currentIndex()) {
+                playIndexInternal(n, true);
+                return;
+            }
+        } else {
+            const int n = nextContextIndex(true);
+            if (n >= 0 && n != m_contextIndex) {
+                playContextIndexInternal(n, true);
+                return;
+            }
         }
     }
     m_consecutiveFailures = 0;
@@ -234,14 +419,66 @@ void PlaybackController::onEngineFileLoaded()
     emit durationChanged(durationMs());
 }
 
+int PlaybackController::nextContextIndex(bool userInitiated) const
+{
+    const int count = static_cast<int>(m_contextList.size());
+    if (count == 0) {
+        return -1;
+    }
+    if (!userInitiated && m_queue->repeatMode() == RepeatMode::One && m_contextIndex >= 0) {
+        return m_contextIndex;
+    }
+    if (m_queue->shuffleEnabled()) {
+        if (count == 1) {
+            return m_queue->repeatMode() == RepeatMode::All || userInitiated ? 0 : -1;
+        }
+        int candidate = QRandomGenerator::global()->bounded(count);
+        if (candidate == m_contextIndex) {
+            candidate = (candidate + 1) % count;
+        }
+        return candidate;
+    }
+    if (m_contextIndex + 1 < count) {
+        return m_contextIndex + 1;
+    }
+    if (m_queue->repeatMode() == RepeatMode::All) {
+        return 0;
+    }
+    return -1;
+}
+
 void PlaybackController::onEngineFinished()
 {
     if (!m_hasCurrent) {
         return;
     }
-    const int n = m_queue->nextIndex(false);
-    if (n >= 0) {
-        playIndexInternal(n, true);
+    recordCurrentStats();
+
+    // Explicit Queue Priority: if playing from QueuePanel or if QueuePanel has waiting tracks
+    if (m_playingFromQueue) {
+        const int n = m_queue->nextIndex(false);
+        if (n >= 0) {
+            playIndexInternal(n, true);
+            return;
+        }
+        emit stopped();
+        return;
+    }
+
+    // If user explicitly queued tracks while listening to a context list, play from queue first.
+    if (!m_queue->isEmpty()) {
+        const int nextQ = m_queue->currentIndex() < 0 ? 0 : m_queue->nextIndex(false);
+        if (nextQ >= 0 && nextQ < m_queue->count()) {
+            m_playingFromQueue = true;
+            playIndexInternal(nextQ, true);
+            return;
+        }
+    }
+
+    // Otherwise auto-advance through the active context list without touching QueuePanel.
+    const int nextCtx = nextContextIndex(false);
+    if (nextCtx >= 0) {
+        playContextIndexInternal(nextCtx, true);
         return;
     }
     emit stopped();
@@ -261,7 +498,7 @@ void PlaybackController::togglePlayPause()
 {
     if (!m_hasCurrent) {
         if (!m_queue->isEmpty()) {
-            playIndexInternal(m_queue->currentIndex() >= 0 ? m_queue->currentIndex() : 0, true);
+            playIndex(m_queue->currentIndex() >= 0 ? m_queue->currentIndex() : 0);
         }
         return;
     }
@@ -270,15 +507,28 @@ void PlaybackController::togglePlayPause()
         return;
     }
     if (!m_loading) {
-        startCurrent(0);   // stopped or finished: start over
+        startCurrent(0);
     }
 }
 
 void PlaybackController::next()
 {
-    const int n = m_queue->nextIndex(true);
+    recordCurrentStats();
+    if (m_playingFromQueue) {
+        const int n = m_queue->nextIndex(true);
+        if (n >= 0) {
+            playIndexInternal(n, true);
+        }
+        return;
+    }
+    if (!m_queue->isEmpty() && m_queue->currentIndex() < 0) {
+        m_playingFromQueue = true;
+        playIndexInternal(0, true);
+        return;
+    }
+    const int n = nextContextIndex(true);
     if (n >= 0) {
-        playIndexInternal(n, true);
+        playContextIndexInternal(n, true);
     }
 }
 
@@ -288,9 +538,21 @@ void PlaybackController::previous()
         seekTo(0);
         return;
     }
-    const int p = m_queue->takePrevious();
-    if (p >= 0) {
-        playIndexInternal(p, false);
+    recordCurrentStats();
+    if (m_playingFromQueue) {
+        const int p = m_queue->takePrevious();
+        if (p >= 0) {
+            playIndexInternal(p, false);
+        } else {
+            seekTo(0);
+        }
+        return;
+    }
+    if (!m_contextBack.isEmpty()) {
+        const int p = m_contextBack.takeLast();
+        playContextIndexInternal(p, false);
+    } else if (m_contextIndex > 0) {
+        playContextIndexInternal(m_contextIndex - 1, false);
     } else {
         seekTo(0);
     }
@@ -298,9 +560,14 @@ void PlaybackController::previous()
 
 void PlaybackController::stop()
 {
+    recordCurrentStats();
     ++m_generation;
     m_engine->stop();
     setLoading(false);
+    if (m_localOffline) {
+        m_localOffline = false;
+        emit localOfflineChanged(false);
+    }
     emit sourceInfoChanged(QString());
     emit positionChanged(0);
     emit stopped();
@@ -311,12 +578,32 @@ void PlaybackController::seekTo(qint64 ms)
     m_engine->seekAbsolute(ms);
 }
 
+void PlaybackController::seekRelative(qint64 ms)
+{
+    m_engine->seekRelative(ms);
+}
+
 void PlaybackController::setVolume(int percent)
 {
     const int clamped = std::clamp(percent, 0, 100);
     m_engine->setVolume(clamped);
     ConfigManager::instance().setVolume(clamped);
     emit volumeChanged(clamped);
+}
+
+void PlaybackController::setMuted(bool muted)
+{
+    m_engine->setMuted(muted);
+}
+
+void PlaybackController::toggleMute()
+{
+    m_engine->setMuted(!m_engine->isMuted());
+}
+
+void PlaybackController::setSpeed(double speed)
+{
+    m_engine->setSpeed(speed);
 }
 
 void PlaybackController::setVideoMode(bool video)
@@ -326,7 +613,6 @@ void PlaybackController::setVideoMode(bool video)
     }
     m_videoMode = video;
 
-    // Persist the choice (the settingsChanged handler above sees an equal state and does nothing).
     ConfigManager& cfg = ConfigManager::instance();
     cfg.setDefaultMode(video ? QStringLiteral("video") : QStringLiteral("audio"));
     cfg.save();
@@ -337,8 +623,6 @@ void PlaybackController::setVideoMode(bool video)
         m_engine->setVideoEnabled(wantsVideo());
         return;
     }
-    // In place when the loaded stream already carries video; otherwise reload
-    // the video stream at the current position.
     if (!m_engine->setVideoEnabled(wantsVideo())) {
         startCurrent(m_engine->positionMs());
     }

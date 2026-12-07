@@ -202,6 +202,18 @@ QWidget* SettingsDialog::buildGeneralTab()
     m_smartFilter->setToolTip(QStringLiteral("Titles that say \"without music\" (for example: بدون موسيقى) are always shown."));
     form->addRow(m_smartFilter);
 
+    m_normalizeAudio = new QCheckBox(i18n("Normalize volume across sources (loudnorm)"), page);
+    m_normalizeAudio->setChecked(cfg.normalizeAudio());
+    form->addRow(m_normalizeAudio);
+
+    m_minimizeToTray = new QCheckBox(i18n("Minimize to system tray on close"), page);
+    m_minimizeToTray->setChecked(cfg.minimizeToTray());
+    form->addRow(m_minimizeToTray);
+
+    auto* eqBtn = new QPushButton(i18n("Open Graphic Equalizer..."), page);
+    connect(eqBtn, &QPushButton::clicked, this, &SettingsDialog::equalizerRequested);
+    form->addRow(i18n("Equalizer:"), eqBtn);
+
     form->addRow(sectionLabel(QStringLiteral("Tools and storage"), page));
 
     auto* ytRow = new QHBoxLayout;
@@ -219,6 +231,18 @@ QWidget* SettingsDialog::buildGeneralTab()
     dirRow->addWidget(m_downloadDir, 1);
     dirRow->addWidget(dirBrowse);
     form->addRow(QStringLiteral("Download folder:"), dirRow);
+
+    form->addRow(sectionLabel(i18n("Spotify (optional API keys)"), page));
+    m_spotifyId = new QLineEdit(cfg.spotifyClientId(), page);
+    m_spotifyId->setLayoutDirection(Qt::LeftToRight);
+    m_spotifyId->setPlaceholderText(QStringLiteral("Client ID from developer.spotify.com"));
+    form->addRow(QStringLiteral("Client ID:"), m_spotifyId);
+
+    m_spotifySecret = new QLineEdit(cfg.spotifyClientSecret(), page);
+    m_spotifySecret->setEchoMode(QLineEdit::PasswordEchoOnEdit);
+    m_spotifySecret->setLayoutDirection(Qt::LeftToRight);
+    m_spotifySecret->setPlaceholderText(QStringLiteral("Client secret"));
+    form->addRow(QStringLiteral("Client secret:"), m_spotifySecret);
 
     auto* hint = new QLabel(QStringLiteral("No accounts or API keys are needed. Spotify links are read from public pages and matched to YouTube Music, YouTube or SoundCloud."), page);
     hint->setObjectName(QStringLiteral("statusLabel"));
@@ -443,6 +467,10 @@ void SettingsDialog::applyAndAccept()
     cfg.setDefaultMode(m_defaultMode->currentData().toString());
     cfg.setDownloadFormat(m_downloadFormat->currentData().toString());
     cfg.setSmartFilter(m_smartFilter->isChecked());
+    cfg.setNormalizeAudio(m_normalizeAudio->isChecked());
+    cfg.setMinimizeToTray(m_minimizeToTray->isChecked());
+    cfg.setSpotifyClientId(m_spotifyId->text());
+    cfg.setSpotifyClientSecret(m_spotifySecret->text());
     if (QListWidgetItem* item = m_themeList->currentItem()) {
         const QString id = item->data(Qt::UserRole).toString();
         ThemeManager::instance().applyTheme(id, true);

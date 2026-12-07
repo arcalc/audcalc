@@ -21,6 +21,11 @@ public:
 
 signals:
     void playIndexRequested(int index);
+    void playNextRequested(const audcalc::Track& track);
+    void addToQueueRequested(const QList<audcalc::Track>& tracks);
+    void saveToPlaylistRequested(const QList<audcalc::Track>& tracks);
+    void downloadRequested(const audcalc::Track& track, const QString& formatKey);
+    void searchArtistRequested(const QString& artist);
 
 private:
     void refresh();
@@ -28,6 +33,7 @@ private:
     void removeCurrentRow();
     void cycleRepeat();
     void updateRepeatText();
+    void showContextMenu(const QPoint& pos);
     QString itemText(int index, bool current) const;
 
     QueueManager* m_queue = nullptr;

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "core/ConfigManager.hpp"
+#include "core/DatabaseManager.hpp"
 
 namespace audcalc {
 
@@ -219,6 +220,7 @@ void DownloadManager::complete(int id, const QString& path, const QString& error
         it->etaSec = -1;
         it->status.clear();
         it->partialFiles.clear();   // the finished file is kept
+        DatabaseManager::instance().recordDownload(it->track.uid(), path);
     } else {
         it->state = State::Failed;
         QString message = error;

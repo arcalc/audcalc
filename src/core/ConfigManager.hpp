@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QJsonObject>
+#include <QList>
 #include <QObject>
 #include <QString>
 
@@ -71,6 +72,17 @@ public:
     void setDependencyCheck(bool on);
     bool noticeAccepted() const;             // first-launch responsibility notice dismissed
     void setNoticeAccepted(bool accepted);
+
+    bool minimizeToTray() const;
+    void setMinimizeToTray(bool on);
+
+    QString eqPreset() const;
+    void setEqPreset(const QString& preset);
+    QList<double> eqGains() const;
+    void setEqGains(const QList<double>& gains);
+
+    int lyricsFontSize() const;
+    void setLyricsFontSize(int pt);
 
 signals:
     void themeChanged(const QString& theme);

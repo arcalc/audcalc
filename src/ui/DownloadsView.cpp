@@ -1,6 +1,9 @@
 #include "ui/DownloadsView.hpp"
 
+#include <QApplication>
+#include <QClipboard>
 #include <QDesktopServices>
+#include <QMenu>
 #include <QDir>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -16,6 +19,8 @@
 
 #include <algorithm>
 
+#include "core/ConfigManager.hpp"
+#include "core/DatabaseManager.hpp"
 #include "core/DownloadFormats.hpp"
 #include "core/DownloadManager.hpp"
 #include "core/Translator.hpp"
@@ -69,7 +74,8 @@ DownloadsView::DownloadsView(DownloadManager* manager, QWidget* parent)
                              QStringLiteral("Actions")});
     m_tree->setRootIsDecorated(true);
     m_tree->setAlternatingRowColors(true);
-    m_tree->setSelectionMode(QAbstractItemView::NoSelection);
+    m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
     m_tree->setUniformRowHeights(false);
     m_tree->header()->setSectionResizeMode(ColTitle, QHeaderView::Stretch);
     m_tree->header()->setSectionResizeMode(ColFormat, QHeaderView::ResizeToContents);
@@ -78,6 +84,17 @@ DownloadsView::DownloadsView(DownloadManager* manager, QWidget* parent)
     m_tree->header()->setSectionResizeMode(ColSpeed, QHeaderView::ResizeToContents);
     m_tree->header()->setSectionResizeMode(ColEta, QHeaderView::ResizeToContents);
     m_tree->header()->setSectionResizeMode(ColActions, QHeaderView::ResizeToContents);
+    connect(m_tree, &QTreeWidget::customContextMenuRequested, this, [this](const QPoint& pos) { showContextMenu(pos); });
+    connect(m_tree, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* item, int) {
+        const int id = item->data(ColTitle, Qt::UserRole).toInt();
+        const DownloadManager::Item* it = m_manager->item(id);
+        if (it && it->state == DownloadManager::State::Done && QFileInfo::exists(it->filePath)) {
+            Track local = it->track;
+            local.source = Source::Local;
+            local.webUrl = QUrl::fromLocalFile(it->filePath);
+            emit playFromContextRequested(local, QList<Track>{local}, 0);
+        }
+    });
     root->addWidget(m_tree, 1);
 
     connect(m_openRoot, &QPushButton::clicked, this, [this]() { openFolder(m_manager->downloadRoot()); });
@@ -291,6 +308,60 @@ void DownloadsView::refreshAll()
     }
     for (const DownloadManager::Item& it : m_manager->items()) {
         updateItem(it.id);
+    }
+}
+
+
+void DownloadsView::showContextMenu(const QPoint& pos)
+{
+    QTreeWidgetItem* item = m_tree->itemAt(pos);
+    if (!item) {
+        return;
+    }
+    const int id = item->data(ColTitle, Qt::UserRole).toInt();
+    const DownloadManager::Item* it = m_manager->item(id);
+    if (!it || !it->track.isValid()) {
+        return;
+    }
+    const Track& t = it->track;
+    const bool isFav = DatabaseManager::instance().isFavorite(t.uid());
+
+    QMenu menu(this);
+    QAction* play = menu.addAction(i18n("Play now"));
+    QAction* playNext = menu.addAction(i18n("Play next"));
+    QAction* queue = menu.addAction(i18n("Add to queue"));
+    menu.addSeparator();
+    QAction* fav = menu.addAction(isFav ? i18n("Remove from Favorites") : i18n("Add to Favorites"));
+    QAction* save = menu.addAction(i18n("Save to playlist..."));
+    QAction* download = menu.addAction(i18n("Download Audio / Video"));
+    menu.addSeparator();
+    QAction* searchArtist = menu.addAction(i18n("Search Same Artist"));
+    searchArtist->setEnabled(!t.artist.isEmpty());
+    QAction* copyUrl = menu.addAction(i18n("Copy Track URL"));
+    copyUrl->setEnabled(t.webUrl.isValid());
+
+    QAction* chosen = menu.exec(m_tree->viewport()->mapToGlobal(pos));
+    if (!chosen) {
+        return;
+    }
+    if (chosen == play) {
+        emit playFromContextRequested(t, QList<Track>{t}, 0);
+    } else if (chosen == playNext) {
+        emit playNextRequested(t);
+    } else if (chosen == queue) {
+        emit addToQueueRequested(QList<Track>{t});
+    } else if (chosen == fav) {
+        DatabaseManager::instance().setFavorite(t, !isFav);
+    } else if (chosen == save) {
+        emit saveToPlaylistRequested(QList<Track>{t});
+    } else if (chosen == download) {
+        emit downloadRequested(t, ConfigManager::instance().downloadFormat());
+    } else if (chosen == searchArtist) {
+        emit searchArtistRequested(t.artist);
+    } else if (chosen == copyUrl) {
+        if (QClipboard* cb = QApplication::clipboard()) {
+            cb->setText(t.webUrl.toString());
+        }
     }
 }
 

@@ -1,6 +1,12 @@
 #include "ui/SearchView.hpp"
 
+#include <QApplication>
 #include <QButtonGroup>
+#include <QClipboard>
+#include <QCompleter>
+#include <QStringListModel>
+#include <QToolButton>
+#include <algorithm>
 #include <QComboBox>
 #include <QDialog>
 #include <QHBoxLayout>
@@ -16,6 +22,7 @@
 #include <memory>
 
 #include "core/ConfigManager.hpp"
+#include "core/DatabaseManager.hpp"
 #include "core/Translator.hpp"
 #include "providers/SpotifyProvider.hpp"
 #include "ui/DownloadButton.hpp"
@@ -41,7 +48,19 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
     m_searchButton->setMinimumHeight(36);
     m_pasteButton = new QPushButton(QStringLiteral("Paste link..."), this);
     m_pasteButton->setMinimumHeight(36);
+    m_historyModel = new QStringListModel(this);
+    m_completer = new QCompleter(m_historyModel, this);
+    m_completer->setCaseSensitivity(Qt::CaseInsensitive);
+    m_completer->setFilterMode(Qt::MatchContains);
+    m_input->setCompleter(m_completer);
+
+    m_clearHistoryBtn = new QToolButton(this);
+    m_clearHistoryBtn->setText(i18n("Clear history"));
+    m_clearHistoryBtn->setToolTip(i18n("Clear search history"));
+    m_clearHistoryBtn->setMinimumHeight(36);
+
     searchRow->addWidget(m_input, 1);
+    searchRow->addWidget(m_clearHistoryBtn);
     searchRow->addWidget(m_searchButton);
     searchRow->addWidget(m_pasteButton);
     root->addLayout(searchRow);
@@ -49,8 +68,10 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
     auto* chipRow = new QHBoxLayout;
     m_chips = new QButtonGroup(this);
     m_chips->setExclusive(true);
-    const QStringList chipNames = {QStringLiteral("All Sources"), QStringLiteral("YouTube Music"),
-                                   QStringLiteral("YouTube"), QStringLiteral("SoundCloud")};
+    const QStringList chipNames = {
+        QStringLiteral("All Sources"), QStringLiteral("YouTube Music"),
+        QStringLiteral("YouTube"), QStringLiteral("SoundCloud"), QStringLiteral("Spotify")
+    };
     for (int i = 0; i < chipNames.size(); ++i) {
         auto* chip = new QPushButton(chipNames.at(i), this);
         chip->setCheckable(true);
@@ -61,6 +82,20 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
         chipRow->addWidget(chip);
     }
     chipRow->addStretch(1);
+
+    m_durationFilter = new QComboBox(this);
+    m_durationFilter->addItem(i18n("All durations"), QStringLiteral("all"));
+    m_durationFilter->addItem(i18n("Short (< 4 min)"), QStringLiteral("short"));
+    m_durationFilter->addItem(i18n("Medium (4-20 min)"), QStringLiteral("medium"));
+    m_durationFilter->addItem(i18n("Long (> 20 min)"), QStringLiteral("long"));
+
+    m_sortCombo = new QComboBox(this);
+    m_sortCombo->addItem(i18n("Sort: Relevance"), QStringLiteral("relevance"));
+    m_sortCombo->addItem(i18n("Sort: Duration"), QStringLiteral("duration"));
+    m_sortCombo->addItem(i18n("Sort: Source"), QStringLiteral("source"));
+
+    chipRow->addWidget(m_durationFilter);
+    chipRow->addWidget(m_sortCombo);
     root->addLayout(chipRow);
 
     m_status = new QLabel(QStringLiteral("Type a song, artist or paste a link to get started."), this);
@@ -103,17 +138,27 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
     });
     connect(m_searchButton, &QPushButton::clicked, this, [this]() { startSearch(); });
     connect(m_pasteButton, &QPushButton::clicked, this, [this]() { showPasteLinkDialog(); });
+    connect(m_clearHistoryBtn, &QToolButton::clicked, this, [this]() {
+        DatabaseManager::instance().clearSearchHistory();
+        refreshCompleter();
+    });
+    connect(&DatabaseManager::instance(), &DatabaseManager::searchHistoryChanged, this, [this]() {
+        refreshCompleter();
+    });
     connect(m_chips, &QButtonGroup::idClicked, this, [this](int) {
         if (!m_input->text().trimmed().isEmpty()) {
             startSearch();
         }
     });
+    connect(m_durationFilter, &QComboBox::currentIndexChanged, this, [this]() { applyFiltersAndSort(); });
+    connect(m_sortCombo, &QComboBox::currentIndexChanged, this, [this]() { applyFiltersAndSort(); });
 
     connect(m_aggregator, &SearchAggregator::partialResults, this,
             [this](quint64 id, const QList<Track>& merged) {
                 if (id == m_activeSearch) {
-                    populate(merged);
-                    m_status->setText(i18n("Searching... %1 result(s) so far").arg(merged.size()));
+                    m_allResults = merged;
+                    applyFiltersAndSort();
+                    m_status->setText(i18n("Searching... %1 result(s) so far").arg(m_visibleTracks.size()));
                 }
             });
     connect(m_aggregator, &SearchAggregator::searchFinished, this,
@@ -123,8 +168,9 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
                 }
                 m_activeSearch = 0;
                 m_searchButton->setEnabled(true);
-                populate(merged);
-                QString text = merged.isEmpty() ? i18n("No results.") : i18n("%1 result(s).").arg(merged.size());
+                m_allResults = merged;
+                applyFiltersAndSort();
+                QString text = m_visibleTracks.isEmpty() ? i18n("No results.") : i18n("%1 result(s).").arg(m_visibleTracks.size());
                 if (!errors.isEmpty()) {
                     text += QStringLiteral(" ") + errors.join(QStringLiteral(" "));
                 }
@@ -133,10 +179,12 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
 
     connect(m_tree, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* item, int) {
         const Track t = ui::trackOf(item);
+        const int idx = m_tree->indexOfTopLevelItem(item);
         if (t.isValid()) {
-            emit playNowRequested(t);
+            emit playFromContextRequested(t, m_visibleTracks, idx);
         }
     });
+    refreshCompleter();
     connect(m_tree, &QTreeWidget::itemSelectionChanged, this, [this]() { updateButtons(); });
     connect(m_tree, &QTreeWidget::customContextMenuRequested, this,
             [this](const QPoint& pos) { showContextMenu(pos); });
@@ -165,15 +213,30 @@ void SearchView::focusSearch()
     m_input->selectAll();
 }
 
+void SearchView::searchQuery(const QString& query)
+{
+    m_input->setText(query);
+    m_debounce.stop();
+    startSearch();
+}
+
+void SearchView::refreshCompleter()
+{
+    if (m_historyModel) {
+        m_historyModel->setStringList(DatabaseManager::instance().recentSearches(20));
+    }
+}
+
 QList<Source> SearchView::selectedSources() const
 {
     switch (m_chips->checkedId()) {
     case 1:  return {Source::YouTubeMusic};
     case 2:  return {Source::YouTube};
     case 3:  return {Source::SoundCloud};
+    case 4:  return {Source::Spotify};
     default: break;
     }
-    return {Source::YouTubeMusic, Source::YouTube, Source::SoundCloud};   // all sources, searched in parallel
+    return {Source::YouTubeMusic, Source::YouTube, Source::SoundCloud, Source::Spotify};
 }
 
 void SearchView::startSearch()
@@ -182,21 +245,79 @@ void SearchView::startSearch()
     if (query.isEmpty()) {
         return;
     }
+    DatabaseManager::instance().addSearchQuery(query);
     if (m_activeSearch != 0) {
         m_aggregator->cancelSearch(m_activeSearch);
     }
+    m_allResults.clear();
+    m_visibleTracks.clear();
     m_tree->clear();
     m_status->setText(i18n("Searching..."));
     m_activeSearch = m_aggregator->search(query, selectedSources(), 12);
     m_searchButton->setEnabled(true);
 }
 
+void SearchView::applyFiltersAndSort()
+{
+    const QString dur = m_durationFilter ? m_durationFilter->currentData().toString() : QStringLiteral("all");
+    const QString sort = m_sortCombo ? m_sortCombo->currentData().toString() : QStringLiteral("relevance");
+
+    QList<Track> filtered;
+    filtered.reserve(m_allResults.size());
+    for (const Track& t : std::as_const(m_allResults)) {
+        if (dur == QLatin1String("short") && (t.durationMs <= 0 || t.durationMs >= 240000)) {
+            continue;
+        }
+        if (dur == QLatin1String("medium") && (t.durationMs < 240000 || t.durationMs > 1200000)) {
+            continue;
+        }
+        if (dur == QLatin1String("long") && t.durationMs <= 1200000) {
+            continue;
+        }
+        filtered.append(t);
+    }
+
+    if (sort == QLatin1String("duration")) {
+        std::stable_sort(filtered.begin(), filtered.end(), [](const Track& a, const Track& b) {
+            return a.durationMs < b.durationMs;
+        });
+    } else if (sort == QLatin1String("source")) {
+        std::stable_sort(filtered.begin(), filtered.end(), [](const Track& a, const Track& b) {
+            return static_cast<int>(a.source) < static_cast<int>(b.source);
+        });
+    }
+
+    populate(filtered);
+}
+
+void SearchView::highlightPlayingUid(const QString& uid)
+{
+    m_playingUid = uid;
+    for (int i = 0; i < m_tree->topLevelItemCount(); ++i) {
+        QTreeWidgetItem* item = m_tree->topLevelItem(i);
+        const Track t = ui::trackOf(item);
+        QFont f = item->font(0);
+        f.setBold(!uid.isEmpty() && t.uid() == uid);
+        for (int c = 0; c < m_tree->columnCount(); ++c) {
+            item->setFont(c, f);
+        }
+    }
+}
+
 void SearchView::populate(const QList<Track>& tracks)
 {
+    m_visibleTracks = tracks;
     m_tree->setUpdatesEnabled(false);
     m_tree->clear();
     for (const Track& t : tracks) {
         QTreeWidgetItem* item = ui::addTrackItem(m_tree, t);
+        if (!m_playingUid.isEmpty() && t.uid() == m_playingUid) {
+            QFont f = item->font(0);
+            f.setBold(true);
+            for (int c = 0; c < m_tree->columnCount(); ++c) {
+                item->setFont(c, f);
+            }
+        }
         auto* button = new DownloadButton("Download", m_tree);
         connect(button, &DownloadButton::formatChosen, this, [this, t, button](const QString& key) {
             emit downloadRequested(t, key);
@@ -224,14 +345,14 @@ QString SearchView::defaultDownloadQuality() const
 
 void SearchView::playSelected()
 {
-    const QList<Track> t = ui::selectedTracks(m_tree);
-    if (t.isEmpty()) {
+    const QList<QTreeWidgetItem*> items = m_tree->selectedItems();
+    if (items.isEmpty()) {
         return;
     }
-    if (t.size() == 1) {
-        emit playNowRequested(t.first());
-    } else {
-        emit playAllRequested(t);
+    const Track first = ui::trackOf(items.first());
+    const int idx = m_tree->indexOfTopLevelItem(items.first());
+    if (first.isValid()) {
+        emit playFromContextRequested(first, m_visibleTracks, idx);
     }
 }
 
@@ -246,26 +367,53 @@ void SearchView::downloadSelected()
 
 void SearchView::showContextMenu(const QPoint& pos)
 {
-    if (ui::selectedTracks(m_tree).isEmpty()) {
+    const QList<Track> sel = ui::selectedTracks(m_tree);
+    if (sel.isEmpty()) {
         return;
     }
+    const Track& primary = sel.first();
+    const bool isFav = DatabaseManager::instance().isFavorite(primary.uid());
+
     QMenu menu(this);
     QAction* play = menu.addAction(i18n("Play now"));
+    QAction* playNext = menu.addAction(i18n("Play next"));
     QAction* queue = menu.addAction(i18n("Add to queue"));
+    menu.addSeparator();
+    QAction* fav = menu.addAction(isFav ? i18n("Remove from Favorites") : i18n("Add to Favorites"));
     QAction* save = menu.addAction(i18n("Save to playlist..."));
-    QAction* download = menu.addAction(i18n("Download offline"));
+    QAction* download = menu.addAction(i18n("Download Audio / Video"));
+    menu.addSeparator();
+    QAction* searchArtist = menu.addAction(i18n("Search Same Artist"));
+    searchArtist->setEnabled(!primary.artist.isEmpty());
+    QAction* copyUrl = menu.addAction(i18n("Copy Track URL"));
+    copyUrl->setEnabled(primary.webUrl.isValid());
+
     QAction* chosen = menu.exec(m_tree->viewport()->mapToGlobal(pos));
     if (!chosen) {
         return;
     }
     if (chosen == play) {
         playSelected();
+    } else if (chosen == playNext) {
+        for (qsizetype i = sel.size() - 1; i >= 0; --i) {
+            emit playNextRequested(sel.at(i));
+        }
     } else if (chosen == queue) {
-        emit addToQueueRequested(ui::selectedTracks(m_tree));
+        emit addToQueueRequested(sel);
+    } else if (chosen == fav) {
+        for (const Track& t : sel) {
+            DatabaseManager::instance().setFavorite(t, !isFav);
+        }
     } else if (chosen == save) {
-        emit saveToPlaylistRequested(ui::selectedTracks(m_tree));
+        emit saveToPlaylistRequested(sel);
     } else if (chosen == download) {
         downloadSelected();
+    } else if (chosen == searchArtist) {
+        searchQuery(primary.artist);
+    } else if (chosen == copyUrl) {
+        if (QClipboard* cb = QApplication::clipboard()) {
+            cb->setText(primary.webUrl.toString());
+        }
     }
 }
 
@@ -410,7 +558,7 @@ void SearchView::showPasteLinkDialog()
         if (t.isEmpty()) {
             return;
         }
-        emit playAllRequested(t);
+        emit playFromContextRequested(t.first(), t, 0);
         dlg.accept();
     });
     connect(queueButton, &QPushButton::clicked, &dlg, [&]() {

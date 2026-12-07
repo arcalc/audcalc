@@ -1,6 +1,7 @@
 #include "engine/MpvEngine.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include <QMetaObject>
 #include <QUrl>
@@ -87,6 +88,7 @@ MpvEngine::MpvEngine(QObject* parent)
     opt("audio-fallback-to-null", "no");   // never "play" silently into a null device
     opt("mute", "no");
     opt("gapless-audio", "yes");
+    opt("audio-pitch-correction", "yes");
 
     // Prefer PipeWire, PulseAudio, ALSA, WASAPI and CoreAudio, with automatic fallback.
     QStringList drivers;
@@ -104,7 +106,10 @@ MpvEngine::MpvEngine(QObject* parent)
     }
 
     // Restore the saved volume (default 100) and ensure unmuted.
-    m_volume = std::clamp(ConfigManager::instance().volume(), 0, 100);
+    const ConfigManager& cfg = ConfigManager::instance();
+    m_volume = std::clamp(cfg.volume(), 0, 100);
+    m_eqGains = cfg.eqGains();
+    m_loudnorm = cfg.normalizeAudio();
     m_muted = false;
     mpv_set_option_string(m_mpv, "volume", QByteArray::number(m_volume).constData());
 
@@ -128,6 +133,7 @@ MpvEngine::MpvEngine(QObject* parent)
     mpv_set_wakeup_callback(m_mpv, [](void* ctx) {
         static_cast<MpvEngine*>(ctx)->scheduleDrain();
     }, this);
+    applyAudioFilters();
 }
 
 MpvEngine::~MpvEngine()
@@ -177,6 +183,7 @@ void MpvEngine::handleEvent(const mpv_event* event)
                 m_fileHasVideo = true;
             }
         }
+        clearLoopAB();
         applyVideoState();
         emit fileLoaded();
         break;
@@ -481,6 +488,101 @@ void MpvEngine::applyVideoState()
     // otherwise libmpv would wait for frames to be consumed.
     const bool show = m_videoWanted && m_fileHasVideo && m_renderReady && m_surfaceVisible;
     mpv_set_property_string(m_mpv, "vid", show ? "auto" : "no");
+}
+
+
+void MpvEngine::setSpeed(double speed)
+{
+    const double clamped = std::clamp(speed, 0.25, 4.0);
+    if (m_mpv) {
+        double v = clamped;
+        mpv_set_property(m_mpv, "speed", MPV_FORMAT_DOUBLE, &v);
+    }
+    if (std::abs(clamped - m_speed) > 0.001) {
+        m_speed = clamped;
+        emit speedChanged(m_speed);
+    }
+}
+
+void MpvEngine::setEqualizer(const QList<double>& gainsDb)
+{
+    m_eqGains.clear();
+    for (int i = 0; i < 10; ++i) {
+        const double g = i < gainsDb.size() ? std::clamp(gainsDb.at(i), -12.0, 12.0) : 0.0;
+        m_eqGains.append(g);
+    }
+    applyAudioFilters();
+}
+
+void MpvEngine::setLoudnessNormalization(bool enabled)
+{
+    if (m_loudnorm == enabled) {
+        return;
+    }
+    m_loudnorm = enabled;
+    applyAudioFilters();
+}
+
+void MpvEngine::applyAudioFilters()
+{
+    if (!m_mpv) {
+        return;
+    }
+    static constexpr int kBands[10] = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    QStringList lavfiParts;
+    for (int i = 0; i < 10 && i < m_eqGains.size(); ++i) {
+        const double g = m_eqGains.at(i);
+        if (std::abs(g) >= 0.05) {
+            lavfiParts.append(QStringLiteral("equalizer=f=%1:t=o:w=1:g=%2")
+                                  .arg(kBands[i])
+                                  .arg(g, 0, 'f', 1));
+        }
+    }
+    if (m_loudnorm) {
+        lavfiParts.append(QStringLiteral("loudnorm=I=-16:TP=-1.5:LRA=11"));
+    }
+
+    const QByteArray afValue = lavfiParts.isEmpty()
+        ? QByteArray()
+        : (QStringLiteral("lavfi=[") + lavfiParts.join(QLatin1Char(',')) + QLatin1Char(']')).toUtf8();
+    const int rc = mpv_set_property_string(m_mpv, "af", afValue.constData());
+    if (rc < 0) {
+        qWarning("audcalc: failed to set af='%s': %s", afValue.constData(), mpv_error_string(rc));
+    }
+}
+
+void MpvEngine::setLoopA(qint64 ms)
+{
+    m_loopAMs = std::max<qint64>(0, ms);
+    if (m_mpv) {
+        const QByteArray val = QByteArray::number(static_cast<double>(m_loopAMs) / 1000.0, 'f', 3);
+        mpv_set_property_string(m_mpv, "ab-loop-a", val.constData());
+    }
+    emit loopABChanged(m_loopAMs, m_loopBMs);
+}
+
+void MpvEngine::setLoopB(qint64 ms)
+{
+    m_loopBMs = std::max<qint64>(0, ms);
+    if (m_mpv) {
+        const QByteArray val = QByteArray::number(static_cast<double>(m_loopBMs) / 1000.0, 'f', 3);
+        mpv_set_property_string(m_mpv, "ab-loop-b", val.constData());
+    }
+    emit loopABChanged(m_loopAMs, m_loopBMs);
+}
+
+void MpvEngine::clearLoopAB()
+{
+    if (m_loopAMs < 0 && m_loopBMs < 0) {
+        return;
+    }
+    m_loopAMs = -1;
+    m_loopBMs = -1;
+    if (m_mpv) {
+        mpv_set_property_string(m_mpv, "ab-loop-a", "no");
+        mpv_set_property_string(m_mpv, "ab-loop-b", "no");
+    }
+    emit loopABChanged(m_loopAMs, m_loopBMs);
 }
 
 } // namespace audcalc

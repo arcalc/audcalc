@@ -41,6 +41,7 @@ public:
     };
     using DownloadProgressCallback = std::function<void(const DownloadProgress& progress)>;
     using DownloadCallback = std::function<void(const QString& filePath, const QString& error)>;
+    using LyricsCallback   = std::function<void(const QString& text, const QString& error)>;
 
     explicit YtDlpEngine(QObject* parent = nullptr);
     ~YtDlpEngine() override;
@@ -53,6 +54,9 @@ public:
 
     // Inspects a pasted link: a single track or a playlist.
     quint64 inspectUrl(const QUrl& url, InspectCallback callback);
+
+    // Fetches subtitles/captions (ar/en) or track description.
+    quint64 fetchLyricsOrDescription(const Track& track, LyricsCallback callback);
 
     // formatKey: "audio:<mp3|m4a|opus|flac>" or "video:<1080|720|480|best>" (see DownloadFormats.hpp).
     // Embeds thumbnail and metadata, and uses aria2c for multi-connection downloads when installed.

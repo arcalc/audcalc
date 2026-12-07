@@ -264,4 +264,13 @@ void QueueManager::restore()
     emit currentIndexChanged(m_current);
 }
 
+void QueueManager::playNext(const Track& track)
+{
+    if (!track.isValid()) {
+        return;
+    }
+    const int at = m_current >= 0 ? m_current + 1 : 0;
+    insert(at, track);
+}
+
 } // namespace audcalc

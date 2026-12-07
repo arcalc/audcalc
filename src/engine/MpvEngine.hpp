@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QList>
 #include <QObject>
 #include <QString>
 
@@ -44,6 +45,23 @@ public:
     void setMuted(bool muted);
     bool isMuted() const { return m_muted; }
 
+    // Playback speed (0.25 .. 4.0) with pitch correction enabled.
+    void setSpeed(double speed);
+    double speed() const { return m_speed; }
+
+    // 10-band graphic equalizer (-12..+12 dB) & loudness normalization (loudnorm).
+    void setEqualizer(const QList<double>& gainsDb);
+    QList<double> eqGains() const { return m_eqGains; }
+    void setLoudnessNormalization(bool enabled);
+    bool loudnessNormalization() const { return m_loudnorm; }
+
+    // A-B loop repeat (-1 means unset).
+    void setLoopA(qint64 ms);
+    void setLoopB(qint64 ms);
+    void clearLoopAB();
+    qint64 loopAMs() const { return m_loopAMs; }
+    qint64 loopBMs() const { return m_loopBMs; }
+
     // Switches between audio-only (vid=no) and video without restarting
     // playback. Returns false when the loaded file has no video track, in
     // which case the caller has to reload a video stream at positionMs().
@@ -70,6 +88,8 @@ signals:
     void logMessage(const QString& level, const QString& text);   // mpv "warn"/"error"/"fatal" log lines
     void volumeChanged(int percent);
     void mutedChanged(bool muted);
+    void speedChanged(double speed);
+    void loopABChanged(qint64 aMs, qint64 bMs);
     void aboutToDestroy();
 
 private:
@@ -77,6 +97,7 @@ private:
     void drainEvents();
     void handleEvent(const mpv_event* event);
     void applyVideoState();
+    void applyAudioFilters();
     int runCommandAsync(const std::vector<QByteArray>& args, quint64 userdata = 0);
 
     mpv_handle*       m_mpv = nullptr;
@@ -92,6 +113,11 @@ private:
     bool   m_paused = false;
     bool   m_muted = false;
     int    m_volume = 100;
+    double m_speed = 1.0;
+    bool   m_loudnorm = false;
+    QList<double> m_eqGains;
+    qint64 m_loopAMs = -1;
+    qint64 m_loopBMs = -1;
     qint64 m_positionMs = 0;
     qint64 m_durationMs = 0;
     qint64 m_lastEmittedPositionMs = -1000;

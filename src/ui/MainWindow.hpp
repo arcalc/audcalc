@@ -1,8 +1,11 @@
 #pragma once
 
+#include <QByteArray>
 #include <QList>
 #include <QMainWindow>
+#include <QRect>
 #include <QString>
+#include <QTimer>
 
 #include "core/Track.hpp"
 
@@ -13,6 +16,7 @@ class QLabel;
 class QListWidget;
 class QPushButton;
 class QStackedWidget;
+class QSystemTrayIcon;
 
 namespace audcalc {
 
@@ -33,7 +37,8 @@ class MprisService;
 #endif
 
 // Main window: navigation sidebar, stacked central views (search, now playing,
-// playlists, history), the queue panel on the right and the player bar below.
+// playlists, favorites, history, downloads), the queue panel on the right and
+// the player bar below.
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
@@ -42,9 +47,12 @@ public:
 
 protected:
     void closeEvent(QCloseEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     void buildUi();
+    void buildTrayIcon();
+    void setupShortcuts();
     void connectSignals();
     void onNavRow(int row);
     void showPage(QWidget* page, int navRow);
@@ -52,6 +60,12 @@ private:
     void populateThemeSwitcher();
     void updateThemeButton();
     void openSettings();
+    void openEqualizer();
+    void setMiniPlayerMode(bool mini);
+    void startSleepTimer(int minutes);
+    void startSleepEndOfTrack();
+    void cancelSleepTimer();
+    void onSleepTick();
     void saveToPlaylist(const QList<Track>& tracks);
     void queueDownload(const Track& track, const QString& formatKey);
     void downloadCurrent(const QString& formatKey);
@@ -69,11 +83,14 @@ private:
     UpdateChecker*      m_updates = nullptr;
     PlaybackController* m_playback = nullptr;
 
+    QWidget*        m_topBar = nullptr;
+    QWidget*        m_sidebar = nullptr;
     QListWidget*    m_nav = nullptr;
     QStackedWidget* m_pages = nullptr;
     SearchView*     m_search = nullptr;
     NowPlayingView* m_nowPlaying = nullptr;
     LibraryView*    m_playlistsView = nullptr;
+    LibraryView*    m_favoritesView = nullptr;
     LibraryView*    m_historyView = nullptr;
     DownloadsView*  m_downloadsView = nullptr;
     QueuePanel*     m_queuePanel = nullptr;
@@ -83,8 +100,18 @@ private:
     QPushButton*    m_settingsButton = nullptr;
     QPushButton*    m_langButton = nullptr;
     QFrame*         m_noticeBanner = nullptr;
+    QSystemTrayIcon* m_tray = nullptr;
 
-    int m_lastPageRow = 0;
+    QTimer m_sleepTimer;
+    int    m_sleepSecondsRemaining = 0;
+    bool   m_sleepEndOfTrack = false;
+    int    m_sleepSavedVolume = -1;
+
+    bool   m_miniMode = false;
+    bool   m_quitting = false;
+    bool   m_queueWasVisible = true;
+    QRect  m_normalGeometry;
+    int    m_lastPageRow = 0;
 
 #ifdef AUDCALC_HAS_DBUS
     MprisService* m_mpris = nullptr;

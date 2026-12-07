@@ -6,11 +6,15 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QTimer>
+#include <QDateTime>
+#include <QRegularExpression>
 #include <QUrl>
+#include <QUrlQuery>
 
 #include <algorithm>
 #include <utility>
 
+#include "core/ConfigManager.hpp"
 #include "providers/TrackMatcher.hpp"
 
 namespace audcalc {
@@ -120,12 +124,173 @@ SpotifyProvider::~SpotifyProvider() = default;
 
 quint64 SpotifyProvider::search(const QString& query, int limit, SearchCallback callback)
 {
-    Q_UNUSED(query)
-    Q_UNUSED(limit)
-    QTimer::singleShot(0, this, [callback]() {
-        callback(QList<Track>(), QStringLiteral("Spotify has no keyless search. Paste a Spotify link instead."));
+    const QString trimmed = query.trimmed();
+    if (trimmed.isEmpty()) {
+        QTimer::singleShot(0, this, [callback]() { callback(QList<Track>(), QString()); });
+        return 0;
+    }
+
+    const quint64 reqId = m_nextRequestId++;
+
+    // Direct Spotify URL or URI support
+    static const QRegularExpression spRe(QStringLiteral("(?:open\.spotify\.com/|spotify:)(track|album|playlist)[/:]([A-Za-z0-9]+)"));
+    const QRegularExpressionMatch m = spRe.match(trimmed);
+    if (m.hasMatch()) {
+        const QString type = m.captured(1);
+        const QString id = m.captured(2);
+        if (type == QLatin1String("track")) {
+            lookupTrack(id, [callback](const Track& t, const QString& err) {
+                callback(t.isValid() ? QList<Track>{t} : QList<Track>(), err);
+            });
+        } else if (type == QLatin1String("album")) {
+            lookupAlbum(id, [callback](const QString&, const QList<Track>& tracks, const QString& err) {
+                callback(tracks, err);
+            });
+        } else {
+            lookupPlaylist(id, [callback](const QString&, const QList<Track>& tracks, const QString& err) {
+                callback(tracks, err);
+            });
+        }
+        return reqId;
+    }
+
+    const ConfigManager& cfg = ConfigManager::instance();
+    const QString clientId = cfg.spotifyClientId();
+    const QString clientSecret = cfg.spotifyClientSecret();
+
+    if (!clientId.isEmpty() && !clientSecret.isEmpty()) {
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+        if (!m_oauthToken.isEmpty() && now < m_oauthExpiresAt - 60) {
+            searchWithToken(m_oauthToken, trimmed, limit, std::move(callback));
+            return reqId;
+        }
+
+        QNetworkRequest tokenReq(QUrl(QStringLiteral("https://accounts.spotify.com/api/token")));
+        tokenReq.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded"));
+        const QByteArray creds = (clientId + QLatin1Char(':') + clientSecret).toUtf8().toBase64();
+        tokenReq.setRawHeader("Authorization", QByteArrayLiteral("Basic ") + creds);
+        QNetworkReply* reply = m_nam->post(tokenReq, QByteArrayLiteral("grant_type=client_credentials"));
+        connect(reply, &QNetworkReply::finished, this, [this, reply, trimmed, limit, callback]() {
+            reply->deleteLater();
+            if (reply->error() == QNetworkReply::NoError) {
+                const QJsonObject obj = QJsonDocument::fromJson(reply->readAll()).object();
+                const QString token = obj.value(QStringLiteral("access_token")).toString();
+                const int expiresIn = obj.value(QStringLiteral("expires_in")).toInt(3600);
+                if (!token.isEmpty()) {
+                    m_oauthToken = token;
+                    m_oauthExpiresAt = QDateTime::currentSecsSinceEpoch() + expiresIn;
+                    searchWithToken(token, trimmed, limit, callback);
+                    return;
+                }
+            }
+            searchPublicFallback(trimmed, limit, callback);
+        });
+        return reqId;
+    }
+
+    searchPublicFallback(trimmed, limit, std::move(callback));
+    return reqId;
+}
+
+void SpotifyProvider::searchWithToken(const QString& token, const QString& query, int limit, SearchCallback callback)
+{
+    QUrl url(QStringLiteral("https://api.spotify.com/v1/search"));
+    QUrlQuery q;
+    q.addQueryItem(QStringLiteral("q"), query);
+    q.addQueryItem(QStringLiteral("type"), QStringLiteral("track"));
+    q.addQueryItem(QStringLiteral("limit"), QString::number(std::clamp(limit, 1, 50)));
+    url.setQuery(q);
+
+    QNetworkRequest req(url);
+    req.setRawHeader("Authorization", QByteArrayLiteral("Bearer ") + token.toUtf8());
+    QNetworkReply* reply = m_nam->get(req);
+    QTimer::singleShot(15000, reply, [reply]() {
+        if (reply->isRunning()) {
+            reply->abort();
+        }
     });
-    return 0;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, query, limit, callback]() {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            searchPublicFallback(query, limit, callback);
+            return;
+        }
+        const QJsonObject root = QJsonDocument::fromJson(reply->readAll()).object();
+        const QJsonArray items = jarr(jobj(root, "tracks"), "items");
+        QList<Track> tracks;
+        for (const QJsonValue& v : items) {
+            const QJsonObject item = v.toObject();
+            const QString id = jstr(item, "id");
+            const QString title = jstr(item, "name");
+            if (id.isEmpty() || title.isEmpty()) {
+                continue;
+            }
+            const QJsonObject albumObj = jobj(item, "album");
+            QString cover;
+            const QJsonArray imgs = jarr(albumObj, "images");
+            if (!imgs.isEmpty()) {
+                cover = jstr(imgs.first().toObject(), "url");
+            }
+            const Track t = trackFromEntity(item, id, jstr(albumObj, "name"), cover);
+            if (t.isValid()) {
+                tracks.append(t);
+            }
+        }
+        callback(tracks, QString());
+    });
+}
+
+void SpotifyProvider::searchPublicFallback(const QString& query, int limit, SearchCallback callback)
+{
+    QUrl url(QStringLiteral("https://itunes.apple.com/search"));
+    QUrlQuery q;
+    q.addQueryItem(QStringLiteral("term"), query);
+    q.addQueryItem(QStringLiteral("entity"), QStringLiteral("song"));
+    q.addQueryItem(QStringLiteral("limit"), QString::number(std::clamp(limit, 1, 50)));
+    url.setQuery(q);
+
+    QNetworkRequest req(url);
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("audcalc/1.9.0"));
+    QNetworkReply* reply = m_nam->get(req);
+    QTimer::singleShot(15000, reply, [reply]() {
+        if (reply->isRunning()) {
+            reply->abort();
+        }
+    });
+    connect(reply, &QNetworkReply::finished, this, [reply, callback]() {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            callback(QList<Track>(), QStringLiteral("Spotify search failed: ") + reply->errorString());
+            return;
+        }
+        const QJsonObject root = QJsonDocument::fromJson(reply->readAll()).object();
+        const QJsonArray results = root.value(QStringLiteral("results")).toArray();
+        QList<Track> tracks;
+        for (const QJsonValue& v : results) {
+            const QJsonObject o = v.toObject();
+            const QString title = o.value(QStringLiteral("trackName")).toString().trimmed();
+            const QString artist = o.value(QStringLiteral("artistName")).toString().trimmed();
+            const qint64 trackId = static_cast<qint64>(o.value(QStringLiteral("trackId")).toDouble());
+            if (title.isEmpty() || trackId <= 0) {
+                continue;
+            }
+            Track t;
+            t.source = Source::Spotify;
+            t.id = QStringLiteral("sp_") + QString::number(trackId);
+            t.title = title;
+            t.artist = artist;
+            t.album = o.value(QStringLiteral("collectionName")).toString().trimmed();
+            t.durationMs = static_cast<qint64>(o.value(QStringLiteral("trackTimeMillis")).toDouble());
+            QString art = o.value(QStringLiteral("artworkUrl100")).toString();
+            art.replace(QStringLiteral("100x100bb"), QStringLiteral("600x600bb"));
+            t.coverUrl = QUrl(art);
+            const QString searchEnc = QString::fromLatin1(QUrl::toPercentEncoding(artist + QLatin1Char(' ') + title));
+            t.webUrl = QUrl(QStringLiteral("https://open.spotify.com/search/") + searchEnc);
+            t.hasVideo = true;
+            tracks.append(t);
+        }
+        callback(tracks, QString());
+    });
 }
 
 // ---- link lookups (public embed pages) --------------------------------------

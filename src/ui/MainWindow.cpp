@@ -1,5 +1,6 @@
 #include "ui/MainWindow.hpp"
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCloseEvent>
@@ -9,7 +10,9 @@
 #include <QIcon>
 #include <QInputDialog>
 #include <QKeySequence>
+#include <QKeyEvent>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
 #include <QLabel>
 #include <QListWidget>
@@ -17,6 +20,7 @@
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QStackedWidget>
+#include <QSystemTrayIcon>
 #include <QStatusBar>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -32,6 +36,7 @@
 #include "engine/PlaybackController.hpp"
 #include "providers/SearchAggregator.hpp"
 #include "ui/DownloadsView.hpp"
+#include "ui/EqualizerDialog.hpp"
 #include "ui/LibraryView.hpp"
 #include "ui/NowPlayingView.hpp"
 #include "ui/MergePlaylistsDialog.hpp"
@@ -54,10 +59,11 @@ constexpr int kRowSearch = 0;
 constexpr int kRowNowPlaying = 1;
 constexpr int kRowQueue = 2;
 constexpr int kRowPlaylists = 3;
-constexpr int kRowHistory = 4;
-constexpr int kRowDownloads = 5;
-constexpr int kRowPaste = 6;
-constexpr int kRowMerge = 7;
+constexpr int kRowFavorites = 4;
+constexpr int kRowHistory = 5;
+constexpr int kRowDownloads = 6;
+constexpr int kRowPaste = 7;
+constexpr int kRowMerge = 8;
 }
 
 MainWindow::MainWindow(QWidget* parent)
@@ -79,7 +85,13 @@ MainWindow::MainWindow(QWidget* parent)
     m_updates = new UpdateChecker(this);
 
     buildUi();
+    buildTrayIcon();
+    setupShortcuts();
     connectSignals();
+    qApp->installEventFilter(this);
+
+    m_sleepTimer.setInterval(1000);
+    connect(&m_sleepTimer, &QTimer::timeout, this, [this]() { onSleepTick(); });
 
     m_queue->restore();
     Translator::instance().retranslate(this);   // stored language (English by default)
@@ -117,7 +129,8 @@ void MainWindow::buildUi()
     outer->setSpacing(0);
 
     // Top bar with quick theme switcher and language switcher.
-    auto* topBar = new QWidget(central);
+    m_topBar = new QWidget(central);
+    auto* topBar = m_topBar;
     topBar->setObjectName(QStringLiteral("topBar"));
     auto* topLayout = new QHBoxLayout(topBar);
     topLayout->setContentsMargins(12, 6, 12, 6);
@@ -166,7 +179,8 @@ void MainWindow::buildUi()
     body->setSpacing(0);
 
     // Sidebar.
-    auto* sidebar = new QWidget(central);
+    m_sidebar = new QWidget(central);
+    auto* sidebar = m_sidebar;
     sidebar->setObjectName(QStringLiteral("sidebarWrap"));
     sidebar->setFixedWidth(214);
     auto* sideLayout = new QVBoxLayout(sidebar);
@@ -185,6 +199,7 @@ void MainWindow::buildUi()
     m_nav->addItem(QStringLiteral("Now Playing"));
     m_nav->addItem(QStringLiteral("Queue"));
     m_nav->addItem(QStringLiteral("Playlists"));
+    m_nav->addItem(QStringLiteral("Favorites"));
     m_nav->addItem(QStringLiteral("History"));
     m_nav->addItem(QStringLiteral("Downloads"));
     m_nav->addItem(QStringLiteral("Paste URL"));
@@ -201,13 +216,15 @@ void MainWindow::buildUi()
     // Central pages.
     m_pages = new QStackedWidget(central);
     m_search = new SearchView(m_aggregator, m_pages);
-    m_nowPlaying = new NowPlayingView(m_playback->engine(), m_pages);
-    m_playlistsView = new LibraryView(LibraryView::Mode::Playlists, m_pages);
-    m_historyView = new LibraryView(LibraryView::Mode::History, m_pages);
+    m_nowPlaying = new NowPlayingView(m_playback->engine(), m_aggregator->ytDlp(), m_pages);
+    m_playlistsView = new LibraryView(LibraryView::Mode::Playlists, m_aggregator, m_pages);
+    m_favoritesView = new LibraryView(LibraryView::Mode::Favorites, m_aggregator, m_pages);
+    m_historyView = new LibraryView(LibraryView::Mode::History, m_aggregator, m_pages);
+    m_downloadsView = new DownloadsView(m_downloads, m_pages);
     m_pages->addWidget(m_search);
     m_pages->addWidget(m_nowPlaying);
     m_pages->addWidget(m_playlistsView);
-    m_downloadsView = new DownloadsView(m_downloads, m_pages);
+    m_pages->addWidget(m_favoritesView);
     m_pages->addWidget(m_historyView);
     m_pages->addWidget(m_downloadsView);
     body->addWidget(m_pages, 1);
@@ -262,14 +279,45 @@ void MainWindow::connectSignals()
     connect(&ThemeManager::instance(), &ThemeManager::themesReloaded, this,
             [this]() { populateThemeSwitcher(); });
 
-    // Search, playlists and history -> playback and queue.
-    connect(m_search, &SearchView::playNowRequested, m_playback, &PlaybackController::playTrackNow);
-    connect(m_search, &SearchView::playAllRequested, m_playback, &PlaybackController::playTracksNow);
+    // Search, playlists, favorites, history, downloads -> context playback & explicit queue.
+    connect(m_search, &SearchView::playFromContextRequested, m_playback, &PlaybackController::playFromContext);
+    connect(m_search, &SearchView::playNextRequested, m_playback, &PlaybackController::playNextInQueue);
     connect(m_search, &SearchView::addToQueueRequested, m_queue, &QueueManager::addMany);
     connect(m_search, &SearchView::saveToPlaylistRequested, this, &MainWindow::saveToPlaylist);
     connect(m_search, &SearchView::downloadRequested, this, &MainWindow::queueDownload);
     connect(m_search, &SearchView::downloadPlaylistRequested, this, &MainWindow::downloadPlaylist);
     connect(m_playlistsView, &LibraryView::downloadPlaylistRequested, this, &MainWindow::downloadPlaylist);
+
+    for (LibraryView* view : {m_playlistsView, m_favoritesView, m_historyView}) {
+        connect(view, &LibraryView::playFromContextRequested, m_playback, &PlaybackController::playFromContext);
+        connect(view, &LibraryView::playNextRequested, m_playback, &PlaybackController::playNextInQueue);
+        connect(view, &LibraryView::addToQueueRequested, m_queue, &QueueManager::addMany);
+        connect(view, &LibraryView::saveToPlaylistRequested, this, &MainWindow::saveToPlaylist);
+        connect(view, &LibraryView::downloadRequested, this, &MainWindow::queueDownload);
+        connect(view, &LibraryView::searchArtistRequested, this, [this](const QString& artist) {
+            m_nav->setCurrentRow(kRowSearch);
+            m_search->searchQuery(artist);
+        });
+    }
+
+    connect(m_downloadsView, &DownloadsView::playFromContextRequested, m_playback, &PlaybackController::playFromContext);
+    connect(m_downloadsView, &DownloadsView::playNextRequested, m_playback, &PlaybackController::playNextInQueue);
+    connect(m_downloadsView, &DownloadsView::addToQueueRequested, m_queue, &QueueManager::addMany);
+    connect(m_downloadsView, &DownloadsView::saveToPlaylistRequested, this, &MainWindow::saveToPlaylist);
+    connect(m_downloadsView, &DownloadsView::downloadRequested, this, &MainWindow::queueDownload);
+    connect(m_downloadsView, &DownloadsView::searchArtistRequested, this, [this](const QString& artist) {
+        m_nav->setCurrentRow(kRowSearch);
+        m_search->searchQuery(artist);
+    });
+
+    connect(m_queuePanel, &QueuePanel::playNextRequested, m_playback, &PlaybackController::playNextInQueue);
+    connect(m_queuePanel, &QueuePanel::addToQueueRequested, m_queue, &QueueManager::addMany);
+    connect(m_queuePanel, &QueuePanel::saveToPlaylistRequested, this, &MainWindow::saveToPlaylist);
+    connect(m_queuePanel, &QueuePanel::downloadRequested, this, &MainWindow::queueDownload);
+    connect(m_queuePanel, &QueuePanel::searchArtistRequested, this, [this](const QString& artist) {
+        m_nav->setCurrentRow(kRowSearch);
+        m_search->searchQuery(artist);
+    });
     connect(m_playerBar, &PlayerBar::downloadRequested, this, &MainWindow::downloadCurrent);
     connect(m_nowPlaying, &NowPlayingView::downloadRequested, this, &MainWindow::downloadCurrent);
     connect(m_langButton, &QPushButton::clicked, this, [this]() { toggleLanguage(); });
@@ -298,11 +346,7 @@ void MainWindow::connectSignals()
                                  ok ? 8000 : 15000);
     });
 
-    for (LibraryView* view : {m_playlistsView, m_historyView}) {
-        connect(view, &LibraryView::playNowRequested, m_playback, &PlaybackController::playTrackNow);
-        connect(view, &LibraryView::playAllRequested, m_playback, &PlaybackController::playTracksNow);
-        connect(view, &LibraryView::addToQueueRequested, m_queue, &QueueManager::addMany);
-    }
+
 
     connect(m_queuePanel, &QueuePanel::playIndexRequested, m_playback, &PlaybackController::playIndex);
 
@@ -319,10 +363,45 @@ void MainWindow::connectSignals()
     connect(m_playerBar, &PlayerBar::volumeChanged, m_playback, &PlaybackController::setVolume);
     connect(m_playerBar, &PlayerBar::videoModeToggled, m_playback, &PlaybackController::setVideoMode);
     connect(m_playerBar, &PlayerBar::nowPlayingRequested, this, [this]() { m_nav->setCurrentRow(kRowNowPlaying); });
+    connect(m_playerBar, &PlayerBar::muteToggled, m_playback, &PlaybackController::toggleMute);
+    connect(m_playerBar, &PlayerBar::speedChanged, m_playback, &PlaybackController::setSpeed);
+    connect(m_playerBar, &PlayerBar::equalizerRequested, this, [this]() { openEqualizer(); });
+    connect(m_playerBar, &PlayerBar::miniPlayerToggled, this, &MainWindow::setMiniPlayerMode);
+    connect(m_playerBar, &PlayerBar::sleepTimerRequested, this, &MainWindow::startSleepTimer);
+    connect(m_playerBar, &PlayerBar::sleepEndOfTrackRequested, this, &MainWindow::startSleepEndOfTrack);
+    connect(m_playerBar, &PlayerBar::sleepCancelRequested, this, &MainWindow::cancelSleepTimer);
+    connect(m_playerBar, &PlayerBar::favoriteToggled, this, [this](bool fav) {
+        if (m_playback->hasCurrent()) {
+            DatabaseManager::instance().setFavorite(m_playback->currentTrack(), fav);
+        }
+    });
+    connect(&DatabaseManager::instance(), &DatabaseManager::favoritesChanged, this, [this]() {
+        if (m_playback->hasCurrent()) {
+            m_playerBar->setFavorite(DatabaseManager::instance().isFavorite(m_playback->currentTrack().uid()));
+        }
+    });
+    connect(m_playback, &PlaybackController::mutedChanged, m_playerBar, &PlayerBar::setMuted);
+    connect(m_playback, &PlaybackController::speedChanged, m_playerBar, &PlayerBar::setSpeed);
+    connect(m_playback, &PlaybackController::localOfflineChanged, m_playerBar, &PlayerBar::setLocalOffline);
+    connect(m_playback, &PlaybackController::contextTrackChanged, this, [this](const Track& track, int) {
+        const QString uid = track.uid();
+        m_search->highlightPlayingUid(uid);
+        m_playlistsView->highlightPlayingUid(uid);
+        m_favoritesView->highlightPlayingUid(uid);
+        m_historyView->highlightPlayingUid(uid);
+    });
+    connect(m_playback->engine(), &MpvEngine::finished, this, [this]() {
+        if (m_sleepEndOfTrack) {
+            m_sleepEndOfTrack = false;
+            m_playerBar->setSleepStatus(QString());
+            QTimer::singleShot(50, this, [this]() { m_playback->stop(); });
+        }
+    });
 
     // Playback -> views.
     connect(m_playback, &PlaybackController::trackStarted, this, [this](const Track& track) {
         m_playerBar->setTrack(track);
+        m_playerBar->setFavorite(DatabaseManager::instance().isFavorite(track.uid()));
         m_playerBar->setPaused(false);
         m_nowPlaying->setTrack(track);
         m_nowPlaying->setPlaying(true);
@@ -378,6 +457,10 @@ void MainWindow::onNavRow(int row)
     case kRowPlaylists:
         m_playlistsView->refresh();
         showPage(m_playlistsView, row);
+        break;
+    case kRowFavorites:
+        m_favoritesView->refresh();
+        showPage(m_favoritesView, row);
         break;
     case kRowHistory:
         m_historyView->refresh();
@@ -436,6 +519,7 @@ void MainWindow::openSettings()
 {
     SettingsDialog dialog(m_tools, m_updates, this);
     connect(&dialog, &SettingsDialog::checkDependenciesRequested, this, [this]() { checkDependencies(true); });
+    connect(&dialog, &SettingsDialog::equalizerRequested, this, [this]() { openEqualizer(); });
     dialog.exec();
 }
 
@@ -609,11 +693,241 @@ void MainWindow::checkDependencies(bool userInitiated)
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
+    if (!m_quitting && ConfigManager::instance().minimizeToTray() && m_tray && m_tray->isVisible()) {
+        hide();
+        event->ignore();
+        return;
+    }
     ConfigManager& cfg = ConfigManager::instance();
     cfg.setVolume(m_playback->volume());
     cfg.save();
     m_queue->save();
     QMainWindow::closeEvent(event);
+}
+
+
+void MainWindow::buildTrayIcon()
+{
+    if (!QSystemTrayIcon::isSystemTrayAvailable()) {
+        return;
+    }
+    m_tray = new QSystemTrayIcon(QIcon(QStringLiteral(":/icons/audcalc.svg")), this);
+    m_tray->setToolTip(QStringLiteral("audcalc"));
+    auto* menu = new QMenu(this);
+    QAction* showHide = menu->addAction(i18n("Show / Hide"));
+    menu->addSeparator();
+    QAction* playPause = menu->addAction(i18n("Play / Pause"));
+    QAction* nextAct = menu->addAction(i18n("Next"));
+    QAction* prevAct = menu->addAction(i18n("Previous"));
+    menu->addSeparator();
+    QAction* quitAct = menu->addAction(i18n("Quit"));
+
+    connect(showHide, &QAction::triggered, this, [this]() {
+        if (isVisible()) {
+            hide();
+        } else {
+            show();
+            raise();
+            activateWindow();
+        }
+    });
+    connect(playPause, &QAction::triggered, m_playback, &PlaybackController::togglePlayPause);
+    connect(nextAct, &QAction::triggered, m_playback, &PlaybackController::next);
+    connect(prevAct, &QAction::triggered, m_playback, &PlaybackController::previous);
+    connect(quitAct, &QAction::triggered, this, [this]() {
+        m_quitting = true;
+        close();
+    });
+    connect(m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
+        if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick) {
+            if (isVisible()) {
+                hide();
+            } else {
+                show();
+                raise();
+                activateWindow();
+            }
+        }
+    });
+    m_tray->setContextMenu(menu);
+    m_tray->show();
+}
+
+void MainWindow::setupShortcuts()
+{
+    auto* findSc = new QShortcut(QKeySequence(QStringLiteral("Ctrl+F")), this);
+    connect(findSc, &QShortcut::activated, this, [this]() {
+        if (m_miniMode) {
+            setMiniPlayerMode(false);
+        }
+        m_nav->setCurrentRow(kRowSearch);
+        m_search->focusSearch();
+    });
+
+    auto* miniSc = new QShortcut(QKeySequence(QStringLiteral("Ctrl+M")), this);
+    connect(miniSc, &QShortcut::activated, this, [this]() { setMiniPlayerMode(!m_miniMode); });
+
+    auto* eqSc = new QShortcut(QKeySequence(QStringLiteral("Ctrl+E")), this);
+    connect(eqSc, &QShortcut::activated, this, [this]() { openEqualizer(); });
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    if (event->type() == QEvent::KeyPress && isActiveWindow()) {
+        QWidget* fw = QApplication::focusWidget();
+        const bool typing = fw && (qobject_cast<QLineEdit*>(fw) || fw->inherits("QPlainTextEdit") || fw->inherits("QTextEdit"));
+        if (!typing) {
+            auto* ke = static_cast<QKeyEvent*>(event);
+            const Qt::KeyboardModifiers mods = ke->modifiers();
+            if (mods == Qt::NoModifier) {
+                switch (ke->key()) {
+                case Qt::Key_Space:
+                    m_playback->togglePlayPause();
+                    return true;
+                case Qt::Key_Left:
+                    m_playback->seekRelative(-5000);
+                    return true;
+                case Qt::Key_Right:
+                    m_playback->seekRelative(5000);
+                    return true;
+                case Qt::Key_Up:
+                    if (!fw || (!fw->inherits("QAbstractItemView") && !fw->inherits("QComboBox"))) {
+                        m_playback->setVolume(m_playback->volume() + 5);
+                        return true;
+                    }
+                    break;
+                case Qt::Key_Down:
+                    if (!fw || (!fw->inherits("QAbstractItemView") && !fw->inherits("QComboBox"))) {
+                        m_playback->setVolume(m_playback->volume() - 5);
+                        return true;
+                    }
+                    break;
+                case Qt::Key_M:
+                    m_playback->toggleMute();
+                    return true;
+                case Qt::Key_N:
+                    m_playback->next();
+                    return true;
+                case Qt::Key_P:
+                    m_playback->previous();
+                    return true;
+                default:
+                    break;
+                }
+            } else if (mods == Qt::ShiftModifier) {
+                if (ke->key() == Qt::Key_Left) {
+                    m_playback->seekRelative(-30000);
+                    return true;
+                }
+                if (ke->key() == Qt::Key_Right) {
+                    m_playback->seekRelative(30000);
+                    return true;
+                }
+            }
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
+void MainWindow::openEqualizer()
+{
+    EqualizerDialog dlg(m_playback->engine(), this);
+    dlg.exec();
+}
+
+void MainWindow::setMiniPlayerMode(bool mini)
+{
+    if (m_miniMode == mini) {
+        return;
+    }
+    m_miniMode = mini;
+    if (mini) {
+        m_normalGeometry = geometry();
+        m_queueWasVisible = m_queuePanel->isVisible();
+        m_topBar->setVisible(false);
+        m_noticeBanner->setVisible(false);
+        m_sidebar->setVisible(false);
+        m_pages->setVisible(false);
+        m_queuePanel->setVisible(false);
+        statusBar()->setVisible(false);
+        m_playerBar->setMiniPlayerMode(true);
+        setMinimumSize(460, 100);
+        resize(580, 112);
+    } else {
+        setMinimumSize(0, 0);
+        m_topBar->setVisible(true);
+        m_noticeBanner->setVisible(!ConfigManager::instance().noticeAccepted());
+        m_sidebar->setVisible(true);
+        m_pages->setVisible(true);
+        m_queuePanel->setVisible(m_queueWasVisible);
+        statusBar()->setVisible(true);
+        m_playerBar->setMiniPlayerMode(false);
+        if (m_normalGeometry.isValid()) {
+            setGeometry(m_normalGeometry);
+        } else {
+            resize(1320, 820);
+        }
+    }
+}
+
+void MainWindow::startSleepTimer(int minutes)
+{
+    if (minutes <= 0) {
+        return;
+    }
+    m_sleepEndOfTrack = false;
+    m_sleepSecondsRemaining = minutes * 60;
+    m_sleepSavedVolume = m_playback->volume();
+    m_sleepTimer.start();
+    onSleepTick();
+}
+
+void MainWindow::startSleepEndOfTrack()
+{
+    m_sleepTimer.stop();
+    m_sleepSecondsRemaining = 0;
+    m_sleepEndOfTrack = true;
+    m_playerBar->setSleepStatus(i18n("Sleep: Track end"));
+}
+
+void MainWindow::cancelSleepTimer()
+{
+    m_sleepTimer.stop();
+    m_sleepSecondsRemaining = 0;
+    m_sleepEndOfTrack = false;
+    if (m_sleepSavedVolume >= 0) {
+        m_playback->setVolume(m_sleepSavedVolume);
+        m_sleepSavedVolume = -1;
+    }
+    m_playerBar->setSleepStatus(QString());
+}
+
+void MainWindow::onSleepTick()
+{
+    if (m_sleepSecondsRemaining <= 0) {
+        m_sleepTimer.stop();
+        m_playback->engine()->pause();
+        if (m_sleepSavedVolume >= 0) {
+            m_playback->setVolume(m_sleepSavedVolume);
+            m_sleepSavedVolume = -1;
+        }
+        m_playerBar->setSleepStatus(QString());
+        statusBar()->showMessage(i18n("Sleep timer finished; playback paused."), 8000);
+        return;
+    }
+
+    // Smooth 3-second volume fade-out before pausing
+    if (m_sleepSecondsRemaining <= 3 && m_sleepSavedVolume > 0) {
+        const int faded = qRound(static_cast<double>(m_sleepSavedVolume) * (static_cast<double>(m_sleepSecondsRemaining) / 4.0));
+        m_playback->engine()->setVolume(faded);
+    }
+
+    const int mins = m_sleepSecondsRemaining / 60;
+    const int secs = m_sleepSecondsRemaining % 60;
+    m_playerBar->setSleepStatus(QStringLiteral("%1:%2")
+                                    .arg(mins)
+                                    .arg(secs, 2, 10, QLatin1Char('0')));
+    --m_sleepSecondsRemaining;
 }
 
 } // namespace audcalc
