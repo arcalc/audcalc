@@ -16,6 +16,7 @@ DO_UPDATE=0
 DO_UNINSTALL=0
 DO_PURGE=0
 NO_DEPS=0
+AUTO_YES=0
 TMP=""
 SUDO=""
 PKG_SUDO=""
@@ -50,7 +51,9 @@ Usage: install.sh [options]
   --purge         With --uninstall: also delete ~/.config/audcalc and
                   ~/.cache/audcalc.
   --no-deps       Do not install packages with the system package manager.
-  --help          Show this help.
+  -y, --yes       Automatically confirm prompts (such as removing a stale
+                  /var/lib/pacman/db.lck file).
+  -h, --help      Show this help.
 
 Examples:
   curl -fsSL https://raw.githubusercontent.com/arcalc/audcalc/main/install.sh | bash
@@ -69,6 +72,7 @@ parse_args() {
             --uninstall) DO_UNINSTALL=1; shift ;;
             --purge)     DO_PURGE=1; shift ;;
             --no-deps)   NO_DEPS=1; shift ;;
+            -y|--yes)    AUTO_YES=1; shift ;;
             -h|--help)   usage; exit 0 ;;
             *) die "Unknown option: $1 (see --help)" ;;
         esac
@@ -133,6 +137,44 @@ detect_pm() {
     return 1
 }
 
+check_pacman_lock() {
+    local lock="/var/lib/pacman/db.lck"
+    local active="" reply="n"
+
+    [ -e "$lock" ] || return 0
+
+    info "Detected existing pacman lock file: $lock"
+    if command -v pgrep >/dev/null 2>&1; then
+        active=$(pgrep -xa 'pacman|yay|paru|pikaur|pamac|packagekitd' || true)
+    fi
+
+    if [ -n "$active" ]; then
+        warn "An active package manager process is currently running:"
+        printf '%s\n' "$active" >&2
+        die "Cannot install dependencies while another package manager is active. Wait for it to finish and re-run install.sh."
+    fi
+
+    warn "$lock appears to be a stale lock file (no active pacman/AUR helper process found)."
+    if [ "$AUTO_YES" -eq 1 ]; then
+        reply="y"
+    elif [ -r /dev/tty ]; then
+        read -r -p "Remove stale $lock and continue? [Y/n] " reply </dev/tty || reply="n"
+    else
+        die "Stale $lock found in non-interactive mode. Remove it manually or re-run with --yes."
+    fi
+
+    case "${reply:-y}" in
+        ""|[Yy]|[Yy][Ee][Ss])
+            info "Removing stale lock file $lock"
+            $PKG_SUDO rm -f "$lock"
+            ok "Removed stale $lock"
+            ;;
+        *)
+            die "Aborted: $lock was not removed."
+            ;;
+    esac
+}
+
 pm_install() {
     case "$PM" in
         pacman)       $PKG_SUDO pacman -S --needed --noconfirm "$@" ;;
@@ -160,6 +202,7 @@ install_deps() {
     info "Installing build and runtime dependencies"
     case "$PM" in
         pacman)
+            check_pacman_lock
             pm_install base-devel cmake ninja pkgconf git curl qt6-base mpv sqlite mesa
             ;;
         apt-get)
