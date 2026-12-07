@@ -123,6 +123,7 @@ bool DatabaseManager::open()
         return false;
     }
 
+    execSql(QStringLiteral("PRAGMA busy_timeout=5000"));
     execSql(QStringLiteral("PRAGMA journal_mode=WAL"));
     execSql(QStringLiteral("PRAGMA synchronous=NORMAL"));
 
@@ -626,6 +627,21 @@ QStringList DatabaseManager::recentSearches(int limit) const
     return out;
 }
 
+void DatabaseManager::removeSearchQuery(const QString& query)
+{
+    if (!m_open || query.trimmed().isEmpty()) {
+        return;
+    }
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral("DELETE FROM search_history WHERE query = ?"));
+    q.addBindValue(query.trimmed());
+    if (!q.exec()) {
+        logError(q);
+        return;
+    }
+    emit searchHistoryChanged();
+}
+
 void DatabaseManager::clearSearchHistory()
 {
     if (!m_open) {
@@ -668,7 +684,24 @@ QString DatabaseManager::downloadedFileFor(const QString& uid) const
         return QString();
     }
     const QString path = q.value(0).toString();
-    return QFileInfo::exists(path) ? path : QString();
+    if (!QFileInfo::exists(path)) {
+        const_cast<DatabaseManager*>(this)->removeDownloadedFile(uid);
+        return QString();
+    }
+    return path;
+}
+
+void DatabaseManager::removeDownloadedFile(const QString& uid)
+{
+    if (!m_open || uid.isEmpty()) {
+        return;
+    }
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral("DELETE FROM downloaded_files WHERE uid = ?"));
+    q.addBindValue(uid);
+    if (!q.exec()) {
+        logError(q);
+    }
 }
 
 // ---- listening stats ------------------------------------------------------

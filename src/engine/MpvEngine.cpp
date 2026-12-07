@@ -493,7 +493,7 @@ void MpvEngine::applyVideoState()
 
 void MpvEngine::setSpeed(double speed)
 {
-    const double clamped = std::clamp(speed, 0.25, 4.0);
+    const double clamped = std::clamp(speed, 0.25, 3.0);
     if (m_mpv) {
         double v = clamped;
         mpv_set_property(m_mpv, "speed", MPV_FORMAT_DOUBLE, &v);
@@ -553,7 +553,17 @@ void MpvEngine::applyAudioFilters()
 
 void MpvEngine::setLoopA(qint64 ms)
 {
-    m_loopAMs = std::max<qint64>(0, ms);
+    qint64 clamped = std::max<qint64>(0, ms);
+    if (m_durationMs > 0) {
+        clamped = std::min(clamped, m_durationMs);
+    }
+    if (m_loopBMs >= 0 && clamped >= m_loopBMs) {
+        m_loopBMs = -1;
+        if (m_mpv) {
+            mpv_set_property_string(m_mpv, "ab-loop-b", "no");
+        }
+    }
+    m_loopAMs = clamped;
     if (m_mpv) {
         const QByteArray val = QByteArray::number(static_cast<double>(m_loopAMs) / 1000.0, 'f', 3);
         mpv_set_property_string(m_mpv, "ab-loop-a", val.constData());
@@ -563,7 +573,14 @@ void MpvEngine::setLoopA(qint64 ms)
 
 void MpvEngine::setLoopB(qint64 ms)
 {
-    m_loopBMs = std::max<qint64>(0, ms);
+    qint64 clamped = std::max<qint64>(0, ms);
+    if (m_durationMs > 0) {
+        clamped = std::min(clamped, m_durationMs);
+    }
+    if (m_loopAMs >= 0 && clamped <= m_loopAMs) {
+        return; // B must be strictly greater than A
+    }
+    m_loopBMs = clamped;
     if (m_mpv) {
         const QByteArray val = QByteArray::number(static_cast<double>(m_loopBMs) / 1000.0, 'f', 3);
         mpv_set_property_string(m_mpv, "ab-loop-b", val.constData());

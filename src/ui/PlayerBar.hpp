@@ -31,6 +31,7 @@ public:
     void setFavorite(bool favorite);
     void setPosition(qint64 ms);
     void setDuration(qint64 ms);
+    void setLive(bool live);
     void setPaused(bool paused);
     void setLoading(bool loading);
     void setVideoMode(bool video);
@@ -97,6 +98,7 @@ private:
     bool m_videoMode = false;
     bool m_videoAvailable = true;
     bool m_loading = false;
+    bool m_live = false;
     bool m_seeking = false;
     bool m_updatingVolume = false;
     bool m_updatingSpeed = false;

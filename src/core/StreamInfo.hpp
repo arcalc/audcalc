@@ -13,6 +13,7 @@ struct StreamInfo {
     QStringList httpHeaders;   // "Name: value" lines, including cookies
     qint64      durationMs = 0;
     qint64      expiresAt = 0; // seconds since epoch
+    bool        isLive = false;
 
     bool hasVideo() const { return !videoUrl.isEmpty(); }
     bool hasAudio() const { return !audioUrl.isEmpty(); }

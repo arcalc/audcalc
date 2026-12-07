@@ -385,6 +385,7 @@ void MainWindow::connectSignals()
     connect(m_playback, &PlaybackController::mutedChanged, m_playerBar, &PlayerBar::setMuted);
     connect(m_playback, &PlaybackController::speedChanged, m_playerBar, &PlayerBar::setSpeed);
     connect(m_playback, &PlaybackController::localOfflineChanged, m_playerBar, &PlayerBar::setLocalOffline);
+    connect(m_playback, &PlaybackController::liveChanged, m_playerBar, &PlayerBar::setLive);
     connect(m_playback, &PlaybackController::contextTrackChanged, this, [this](const Track& track, int) {
         const QString uid = track.uid();
         m_search->highlightPlayingUid(uid);

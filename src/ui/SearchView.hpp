@@ -9,11 +9,11 @@
 
 class QButtonGroup;
 class QComboBox;
-class QCompleter;
+class QFrame;
 class QLabel;
 class QLineEdit;
 class QPushButton;
-class QStringListModel;
+class QListWidget;
 class QToolButton;
 class QTreeWidget;
 
@@ -32,6 +32,9 @@ public:
     void showPasteLinkDialog();
     void highlightPlayingUid(const QString& uid);
 
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 signals:
     void playFromContextRequested(const audcalc::Track& track, const QList<audcalc::Track>& contextList, int index);
     void playNextRequested(const audcalc::Track& track);
@@ -44,7 +47,8 @@ private:
     void startSearch();
     void applyFiltersAndSort();
     void populate(const QList<Track>& tracks);
-    void refreshCompleter();
+    void showHistoryPopup();
+    void refreshHistoryPopup(const QString& filter = QString());
     QList<Source> selectedSources() const;
     QString defaultDownloadQuality() const;
     void showContextMenu(const QPoint& pos);
@@ -54,8 +58,8 @@ private:
 
     SearchAggregator* m_aggregator = nullptr;
     QLineEdit*        m_input = nullptr;
-    QCompleter*       m_completer = nullptr;
-    QStringListModel* m_historyModel = nullptr;
+    QFrame*           m_historyPopup = nullptr;
+    QListWidget*      m_historyList = nullptr;
     QToolButton*      m_clearHistoryBtn = nullptr;
     QPushButton*      m_searchButton = nullptr;
     QPushButton*      m_pasteButton = nullptr;

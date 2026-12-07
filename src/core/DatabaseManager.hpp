@@ -69,12 +69,14 @@ public:
 
     // search_history
     void addSearchQuery(const QString& query);
-    QStringList recentSearches(int limit = 20) const;
+    QStringList recentSearches(int limit = 50) const;
+    void removeSearchQuery(const QString& query);
     void clearSearchHistory();
 
     // downloaded_files (for smart local offline playback fallback)
     void recordDownload(const QString& uid, const QString& filePath);
     QString downloadedFileFor(const QString& uid) const;
+    void removeDownloadedFile(const QString& uid);
 
     // listening statistics
     void recordPlayStats(const Track& track, qint64 listenedMs);

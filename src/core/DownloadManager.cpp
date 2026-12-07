@@ -1,6 +1,9 @@
 #include "core/DownloadManager.hpp"
 
 #include <QDir>
+#include <QFileInfo>
+#include <QStandardPaths>
+#include <QStorageInfo>
 #include <QFile>
 #include <QRegularExpression>
 
@@ -173,7 +176,21 @@ void DownloadManager::launch(int id, const Track& source)
         return;
     }
     const QString format = it->format;
-    const QString dir = outputDirFor(*it);
+    QString dir = outputDirFor(*it);
+    if (!QDir().mkpath(dir) || !QFileInfo(dir).isWritable()) {
+        const QString fallback = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+        if (!fallback.isEmpty() && QDir().mkpath(fallback) && QFileInfo(fallback).isWritable()) {
+            dir = fallback;
+        } else {
+            complete(id, QString(), QStringLiteral("Download folder is not writable."));
+            return;
+        }
+    }
+    const QStorageInfo storage(dir);
+    if (storage.isValid() && storage.bytesAvailable() >= 0 && storage.bytesAvailable() < 50LL * 1024 * 1024) {
+        complete(id, QString(), QStringLiteral("Critically low disk space (< 50 MB) in download folder."));
+        return;
+    }
 
     const quint64 requestId = m_aggregator->ytDlp()->downloadTrack(source, format, dir,
         [this, id](const YtDlpEngine::DownloadProgress& p) {

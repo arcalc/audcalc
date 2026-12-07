@@ -1,12 +1,16 @@
 #pragma once
 
+#include <QHash>
 #include <QPointer>
 
 #include "providers/IProvider.hpp"
 
+class QNetworkAccessManager;
+class QNetworkReply;
+
 namespace audcalc {
 
-// YouTube Music search (music.youtube.com) and playback through yt-dlp, no API key.
+// YouTube Music search (Innertube WEB_REMIX + yt-dlp fallback) and playback.
 class YouTubeMusicProvider : public IProvider {
     Q_OBJECT
 
@@ -19,7 +23,11 @@ public:
     void cancel(quint64 requestId) override;
 
 private:
-    QPointer<YtDlpEngine> m_engine;
+    QPointer<YtDlpEngine>                   m_engine;
+    QNetworkAccessManager*                  m_nam = nullptr;
+    QHash<quint64, QPointer<QNetworkReply>> m_replies;
+    QHash<quint64, quint64>                 m_ytdlpJobs;
+    quint64                                 m_nextId = 1;
 };
 
 } // namespace audcalc

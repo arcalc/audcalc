@@ -2,6 +2,7 @@
 
 #include <QFileInfo>
 #include <QRandomGenerator>
+#include <QTimer>
 
 #include <algorithm>
 
@@ -25,6 +26,7 @@ PlaybackController::PlaybackController(QueueManager* queue, SearchAggregator* ag
     , m_engine(new MpvEngine(this))
 {
     connect(m_engine, &MpvEngine::positionChanged, this, [this](qint64 ms) {
+        m_lastKnownPosMs = ms;
         emit positionChanged(ms);
         maybePrebufferNext(ms);
     });
@@ -126,6 +128,10 @@ void PlaybackController::playIndexInternal(int index, bool recordHistory)
     m_hasCurrent = true;
     m_failedUids.clear();
     m_fallbackDepth = 0;
+    m_reconnectAttempts = 0;
+    m_lastKnownPosMs = 0;
+    m_currentIsLive = false;
+    emit liveChanged(false);
     m_historyLogged = false;
     m_statsLogged = false;
 
@@ -176,6 +182,10 @@ void PlaybackController::playContextIndexInternal(int index, bool recordBack)
     m_hasCurrent = true;
     m_failedUids.clear();
     m_fallbackDepth = 0;
+    m_reconnectAttempts = 0;
+    m_lastKnownPosMs = 0;
+    m_currentIsLive = false;
+    emit liveChanged(false);
     m_historyLogged = false;
     m_statsLogged = false;
 
@@ -324,6 +334,8 @@ void PlaybackController::onResolved(quint64 generation, bool wantVideo, qint64 s
     }
 
     m_resolvedVia = via;
+    m_currentIsLive = info.isLive;
+    emit liveChanged(m_currentIsLive);
     const bool hasVideo = via.hasVideo && info.hasVideo();
     if (m_videoAvailable != hasVideo) {
         m_videoAvailable = hasVideo;
@@ -438,6 +450,7 @@ void PlaybackController::onEngineFileLoaded()
 {
     setLoading(false);
     m_consecutiveFailures = 0;
+    m_reconnectAttempts = 0;
     if (m_hasCurrent && !m_historyLogged) {
         m_historyLogged = true;
         DatabaseManager::instance().addHistory(m_current);
@@ -515,7 +528,41 @@ void PlaybackController::onEngineError(const QString& message)
     if (!m_hasCurrent) {
         return;
     }
-    handleFailure(message, m_engine->positionMs());
+    const QString low = message.toLower();
+    const bool permanent = low.contains(QLatin1String("private"))
+        || low.contains(QLatin1String("unavailable"))
+        || low.contains(QLatin1String("geo"))
+        || low.contains(QLatin1String("age"))
+        || low.contains(QLatin1String("copyright"))
+        || low.contains(QLatin1String("removed"))
+        || low.contains(QLatin1String("drm"));
+
+    if (permanent) {
+        handleFailure(i18n("Media is unavailable, private, or geo-blocked."), 0);
+        return;
+    }
+
+    if (!m_currentIsLive && m_current.source != Source::Local && m_reconnectAttempts < 3) {
+        ++m_reconnectAttempts;
+        const int delayMs = 1000 << (m_reconnectAttempts - 1);   // 1s, 2s, 4s exponential backoff
+        const qint64 resumePos = m_lastKnownPosMs;
+        const quint64 gen = ++m_generation;
+        setLoading(true);
+        emit sourceInfoChanged(i18n("Reconnecting..."));
+        QTimer::singleShot(delayMs, this, [this, gen, resumePos]() {
+            if (gen != m_generation || !m_hasCurrent) {
+                return;
+            }
+            // Re-resolve fresh stream URL (handles expired 403/410 CDN URLs or dropped Wi-Fi)
+            m_aggregator->resolve(m_current, wantsVideo(),
+                [this, gen, resumePos](const StreamInfo& info, const Track& via, const QString& err) {
+                    onResolved(gen, wantsVideo(), resumePos, info, via, err);
+                });
+        });
+        return;
+    }
+
+    handleFailure(message, m_lastKnownPosMs);
 }
 
 // ---- transport ------------------------------------------------------------

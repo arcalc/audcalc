@@ -92,7 +92,7 @@ void ToolsManager::applyLocalBinToPath()
     const QString path = qEnvironmentVariable("PATH");
     const QStringList parts = path.split(QDir::listSeparator(), Qt::SkipEmptyParts);
     if (!parts.contains(bin)) {
-        qputenv("PATH", (bin + QDir::listSeparator() + path).toLocal8Bit());
+        qputenv("PATH", (path.isEmpty() ? bin : (path + QDir::listSeparator() + bin)).toLocal8Bit());
     }
 }
 
@@ -107,8 +107,8 @@ bool ToolsManager::isArch()
 
 QString ToolsManager::locate(const QString& binary)
 {
-    const QString local = QStandardPaths::findExecutable(binary, {binDir()});
-    return local.isEmpty() ? QStandardPaths::findExecutable(binary) : local;
+    const QString sys = QStandardPaths::findExecutable(binary);
+    return sys.isEmpty() ? QStandardPaths::findExecutable(binary, {binDir()}) : sys;
 }
 
 QList<ToolsManager::Tool> ToolsManager::baseTools() const
@@ -417,6 +417,17 @@ void ToolsManager::finalize(const QString& id, const QString& file, const Plan& 
         return;
     }
     makeExecutable(target);
+    if (id == QLatin1String("yt-dlp")) {
+        QProcess check;
+        check.start(target, {QStringLiteral("--version")});
+        if (!check.waitForFinished(5000) || check.exitStatus() != QProcess::NormalExit || check.exitCode() != 0) {
+            const QString errOut = QString::fromUtf8(check.readAllStandardError());
+            QFile::remove(target);
+            Q_UNUSED(errOut)
+            fail(id, QStringLiteral("Downloaded yt-dlp binary failed integrity check (--version)."));
+            return;
+        }
+    }
     emit installProgress(id, 100, QStringLiteral("Installed"));
     emit installFinished(id, true, target);
     m_busy = false;

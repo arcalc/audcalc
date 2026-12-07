@@ -65,6 +65,7 @@ signals:
     void videoAvailabilityChanged(bool available);
     void sourceInfoChanged(const QString& info);
     void localOfflineChanged(bool offline);
+    void liveChanged(bool live);
     void volumeChanged(int percent);
     void mutedChanged(bool muted);
     void speedChanged(double speed);
@@ -118,6 +119,9 @@ private:
     quint64 m_generation = 0;
     int     m_fallbackDepth = 0;
     int     m_consecutiveFailures = 0;
+    int     m_reconnectAttempts = 0;
+    qint64  m_lastKnownPosMs = 0;
+    bool    m_currentIsLive = false;
     QSet<QString> m_failedUids;
 };
 

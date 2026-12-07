@@ -148,13 +148,26 @@ void ConfigManager::load()
 {
     QJsonObject merged = defaultValues();
 
+    bool recoveredCorrupt = false;
     QFile file(configFilePath());
     if (file.open(QIODevice::ReadOnly)) {
-        const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-        if (doc.isObject()) {
-            const QJsonObject stored = doc.object();
-            for (auto it = stored.constBegin(); it != stored.constEnd(); ++it) {
-                merged.insert(it.key(), it.value());
+        const QByteArray raw = file.readAll();
+        file.close();
+        if (!raw.trimmed().isEmpty()) {
+            QJsonParseError err{};
+            const QJsonDocument doc = QJsonDocument::fromJson(raw, &err);
+            if (err.error == QJsonParseError::NoError && doc.isObject()) {
+                const QJsonObject stored = doc.object();
+                for (auto it = stored.constBegin(); it != stored.constEnd(); ++it) {
+                    merged.insert(it.key(), it.value());
+                }
+            } else {
+                qWarning("audcalc: config.json is corrupt (%s); backing up and resetting defaults",
+                         qPrintable(err.errorString()));
+                const QString backup = configFilePath() + QStringLiteral(".corrupt");
+                QFile::remove(backup);
+                QFile::rename(configFilePath(), backup);
+                recoveredCorrupt = true;
             }
         }
     }
@@ -173,6 +186,9 @@ void ConfigManager::load()
     m_data = merged;
     if (themeDiffers) {
         emit themeChanged(theme);
+    }
+    if (recoveredCorrupt) {
+        save();
     }
     emit settingsChanged();
 }

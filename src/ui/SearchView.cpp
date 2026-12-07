@@ -3,8 +3,9 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QClipboard>
-#include <QCompleter>
-#include <QStringListModel>
+#include <QFrame>
+#include <QKeyEvent>
+#include <QListWidget>
 #include <QToolButton>
 #include <algorithm>
 #include <QComboBox>
@@ -49,11 +50,15 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
     m_searchButton->setMinimumHeight(36);
     m_pasteButton = new QPushButton(QStringLiteral("Paste link..."), this);
     m_pasteButton->setMinimumHeight(36);
-    m_historyModel = new QStringListModel(this);
-    m_completer = new QCompleter(m_historyModel, this);
-    m_completer->setCaseSensitivity(Qt::CaseInsensitive);
-    m_completer->setFilterMode(Qt::MatchContains);
-    m_input->setCompleter(m_completer);
+    m_historyPopup = new QFrame(this, Qt::Popup | Qt::FramelessWindowHint);
+    m_historyPopup->setObjectName(QStringLiteral("historyPopup"));
+    auto* popLayout = new QVBoxLayout(m_historyPopup);
+    popLayout->setContentsMargins(2, 2, 2, 2);
+    m_historyList = new QListWidget(m_historyPopup);
+    m_historyList->setFocusPolicy(Qt::NoFocus);
+    m_historyList->setMaximumHeight(240);
+    popLayout->addWidget(m_historyList);
+    m_input->installEventFilter(this);
 
     m_clearHistoryBtn = new QToolButton(this);
     m_clearHistoryBtn->setText(i18n("Clear history"));
@@ -126,6 +131,11 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(300);
     connect(&m_debounce, &QTimer::timeout, this, [this]() { startSearch(); });
+    connect(m_input, &QLineEdit::textEdited, this, [this](const QString& text) {
+        if (m_input->hasFocus()) {
+            refreshHistoryPopup(text);
+        }
+    });
     connect(m_input, &QLineEdit::textChanged, this, [this](const QString& text) {
         if (text.trimmed().size() >= 3) {
             m_debounce.start();   // 300 ms after the last keystroke
@@ -141,10 +151,18 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
     connect(m_pasteButton, &QPushButton::clicked, this, [this]() { showPasteLinkDialog(); });
     connect(m_clearHistoryBtn, &QToolButton::clicked, this, [this]() {
         DatabaseManager::instance().clearSearchHistory();
-        refreshCompleter();
+        connect(m_historyList, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
+        const QString q = item->data(Qt::UserRole).toString();
+        if (!q.isEmpty()) {
+            m_historyPopup->hide();
+            searchQuery(q);
+        }
+    });
     });
     connect(&DatabaseManager::instance(), &DatabaseManager::searchHistoryChanged, this, [this]() {
-        refreshCompleter();
+        if (m_historyPopup->isVisible()) {
+            refreshHistoryPopup(m_input->text());
+        }
     });
     connect(m_chips, &QButtonGroup::idClicked, this, [this](int) {
         if (!m_input->text().trimmed().isEmpty()) {
@@ -221,10 +239,95 @@ void SearchView::searchQuery(const QString& query)
     startSearch();
 }
 
-void SearchView::refreshCompleter()
+bool SearchView::eventFilter(QObject* watched, QEvent* event)
 {
-    if (m_historyModel) {
-        m_historyModel->setStringList(DatabaseManager::instance().recentSearches(20));
+    if (watched == m_input) {
+        if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::FocusIn) {
+            showHistoryPopup();
+        } else if (event->type() == QEvent::KeyPress && m_historyPopup->isVisible()) {
+            auto* ke = static_cast<QKeyEvent*>(event);
+            const int count = m_historyList->count();
+            if (ke->key() == Qt::Key_Escape) {
+                m_historyPopup->hide();
+                return true;
+            }
+            if (ke->key() == Qt::Key_Down && count > 0) {
+                const int next = std::min(count - 1, m_historyList->currentRow() + 1);
+                m_historyList->setCurrentRow(next);
+                return true;
+            }
+            if (ke->key() == Qt::Key_Up && count > 0) {
+                const int prev = std::max(0, m_historyList->currentRow() - 1);
+                m_historyList->setCurrentRow(prev);
+                return true;
+            }
+            if ((ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter) && m_historyList->currentRow() >= 0) {
+                if (QListWidgetItem* it = m_historyList->currentItem()) {
+                    const QString q = it->data(Qt::UserRole).toString();
+                    m_historyPopup->hide();
+                    searchQuery(q);
+                    return true;
+                }
+            }
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+void SearchView::showHistoryPopup()
+{
+    refreshHistoryPopup(m_input->text());
+}
+
+void SearchView::refreshHistoryPopup(const QString& filter)
+{
+    const QStringList recent = DatabaseManager::instance().recentSearches(50);
+    const QString needle = filter.trimmed();
+    m_historyList->clear();
+
+    for (const QString& q : recent) {
+        if (!needle.isEmpty() && !q.contains(needle, Qt::CaseInsensitive)) {
+            continue;
+        }
+        auto* item = new QListWidgetItem(m_historyList);
+        item->setData(Qt::UserRole, q);
+        item->setSizeHint(QSize(m_input->width() - 8, 30));
+
+        auto* row = new QWidget(m_historyList);
+        auto* lay = new QHBoxLayout(row);
+        lay->setContentsMargins(8, 2, 4, 2);
+        auto* lbl = new QLabel(q, row);
+        auto* del = new QToolButton(row);
+        del->setText(QString::fromUtf8("\xC3\x97"));
+        del->setAutoRaise(true);
+        del->setCursor(Qt::PointingHandCursor);
+        del->setToolTip(i18n("Remove from search history"));
+        lay->addWidget(lbl, 1);
+        lay->addWidget(del);
+
+        connect(del, &QToolButton::clicked, this, [this, q]() {
+            DatabaseManager::instance().removeSearchQuery(q);
+            refreshHistoryPopup(m_input->text());
+        });
+
+        m_historyList->addItem(item);
+        m_historyList->setItemWidget(item, row);
+    }
+
+    if (m_historyList->count() == 0) {
+        m_historyPopup->hide();
+        return;
+    }
+
+    const int visibleRows = std::min(m_historyList->count(), 7);
+    const int popH = visibleRows * 32 + 8;
+    m_historyPopup->setFixedWidth(m_input->width());
+    m_historyPopup->setFixedHeight(popH);
+    const QPoint pos = m_input->mapToGlobal(QPoint(0, m_input->height() + 2));
+    m_historyPopup->move(pos);
+    if (!m_historyPopup->isVisible()) {
+        m_historyPopup->show();
+        m_input->setFocus();
     }
 }
 
@@ -242,6 +345,9 @@ QList<Source> SearchView::selectedSources() const
 
 void SearchView::startSearch()
 {
+    if (m_historyPopup) {
+        m_historyPopup->hide();
+    }
     const QString query = m_input->text().trimmed();
     if (query.isEmpty()) {
         return;

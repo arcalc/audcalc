@@ -314,6 +314,7 @@ void PlayerBar::setTrack(const Track& track)
     }
     updateCover();
     setPosition(0);
+    setLive(false);
     setDuration(track.durationMs);
 }
 
@@ -360,6 +361,9 @@ void PlayerBar::setPosition(qint64 ms)
 
 void PlayerBar::setDuration(qint64 ms)
 {
+    if (m_live) {
+        return;
+    }
     const QSignalBlocker blocker(m_seek);
     m_seek->setRange(0, ms > 0 ? clampToInt(ms) : 0);
     m_seek->setEnabled(ms > 0);
@@ -476,6 +480,16 @@ void PlayerBar::setMiniPlayerMode(bool mini)
     m_eqButton->setVisible(!mini);
     m_sleepButton->setVisible(!mini);
     m_modeButton->setVisible(!mini);
+}
+
+void PlayerBar::setLive(bool live)
+{
+    m_live = live;
+    if (live) {
+        m_seek->setEnabled(false);
+        m_seek->setRange(0, 0);
+        m_total->setText(QStringLiteral("LIVE"));
+    }
 }
 
 } // namespace audcalc

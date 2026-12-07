@@ -134,6 +134,7 @@ StreamInfo parseStream(const QJsonObject& root)
     addHeaders(info.httpHeaders, root);
     info.durationMs = qRound64(root.value(QStringLiteral("duration")).toDouble() * 1000.0);
     info.expiresAt = expiry;
+    info.isLive = root.value(QStringLiteral("is_live")).toBool();
     return info;
 }
 
@@ -171,9 +172,15 @@ QString YtDlpEngine::resolveExecutable()
         path = QStringLiteral("yt-dlp");
     }
     if (path == QLatin1String("yt-dlp")) {
-        const QString local = QStandardPaths::findExecutable(QStringLiteral("yt-dlp"), {ConfigManager::binDir()});
-        if (!local.isEmpty()) {
-            return local;
+        // 1. Prioritize native system yt-dlp (e.g. /usr/bin/yt-dlp) to avoid PyInstaller bundle issues.
+        QStringList sysPaths = qEnvironmentVariable("PATH").split(QDir::listSeparator(), Qt::SkipEmptyParts);
+        const QString managedBin = QDir::cleanPath(ConfigManager::binDir());
+        sysPaths.erase(std::remove_if(sysPaths.begin(), sysPaths.end(), [&managedBin](const QString& p) {
+            return QDir::cleanPath(p) == managedBin;
+        }), sysPaths.end());
+        const QString onSysPath = QStandardPaths::findExecutable(QStringLiteral("yt-dlp"), sysPaths);
+        if (!onSysPath.isEmpty()) {
+            return onSysPath;
         }
 #ifdef Q_OS_WIN
         const QString bundled = QCoreApplication::applicationDirPath() + QStringLiteral("/yt-dlp.exe");
@@ -183,9 +190,9 @@ QString YtDlpEngine::resolveExecutable()
         if (QFileInfo::exists(bundled)) {
             return bundled;
         }
-        const QString onPath = QStandardPaths::findExecutable(QStringLiteral("yt-dlp"));
-        if (!onPath.isEmpty()) {
-            return onPath;
+        const QString local = QStandardPaths::findExecutable(QStringLiteral("yt-dlp"), {ConfigManager::binDir()});
+        if (!local.isEmpty()) {
+            return local;
         }
     }
     return path;
@@ -201,15 +208,26 @@ QString YtDlpEngine::errorText(const RunResult& r)
     if (!r.started) {
         return QStringLiteral("Could not start yt-dlp. Check its path in Settings.");
     }
-    const QStringList lines = QString::fromUtf8(r.err).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    const QString errStr = QString::fromUtf8(r.err);
+    if (errStr.contains(QLatin1String("[PYI-")) || errStr.contains(QLatin1String("Failed to extract entry"))) {
+        const QString exe = resolveExecutable();
+        if (QDir::cleanPath(exe).startsWith(QDir::cleanPath(ConfigManager::binDir()))) {
+            QFile::remove(exe);
+        }
+        return QStringLiteral("Managed yt-dlp binary was corrupted and removed. Install system yt-dlp or reinstall in Settings.");
+    }
+    const QStringList lines = errStr.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
     for (qsizetype i = lines.size() - 1; i >= 0; --i) {
         const QString line = lines.at(i).trimmed();
         if (line.startsWith(QLatin1String("ERROR"))) {
             return line;
         }
     }
-    if (!lines.isEmpty()) {
-        return lines.last().trimmed();
+    for (qsizetype i = lines.size() - 1; i >= 0; --i) {
+        const QString line = lines.at(i).trimmed();
+        if (!line.startsWith(QLatin1String("File ")) && !line.startsWith(QLatin1String("Traceback"))) {
+            return line;
+        }
     }
     return QStringLiteral("yt-dlp exited with code %1.").arg(r.exitCode);
 }
@@ -544,8 +562,12 @@ quint64 YtDlpEngine::downloadTrack(const Track& track, const QString& formatKey,
 
     if (kind == QLatin1String("audio")) {
         const QString codec = arg.isEmpty() ? QStringLiteral("m4a") : arg;
-        args << QStringLiteral("-f") << audioFormatFor(ConfigManager::instance().preferredAudioQuality())
-             << QStringLiteral("-x") << QStringLiteral("--audio-format") << codec;
+        if (!QStandardPaths::findExecutable(QStringLiteral("ffmpeg")).isEmpty()) {
+            args << QStringLiteral("-f") << audioFormatFor(ConfigManager::instance().preferredAudioQuality())
+                 << QStringLiteral("-x") << QStringLiteral("--audio-format") << codec;
+        } else {
+            args << QStringLiteral("-f") << audioFormatFor(ConfigManager::instance().preferredAudioQuality());
+        }
         if (codec == QLatin1String("mp3")) {
             args << QStringLiteral("--audio-quality") << QStringLiteral("320K");
         }
