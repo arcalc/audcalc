@@ -17,9 +17,11 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalBlocker>
+#include <QSize>
 #include <QTabWidget>
 #include <QTextBrowser>
 #include <QTreeWidget>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include "core/ConfigManager.hpp"
@@ -67,9 +69,11 @@ SettingsDialog::SettingsDialog(ToolsManager* tools, UpdateChecker* updates, QWid
     root->addWidget(buttons);
     m_initialThemeId = ThemeManager::instance().currentThemeId();
     connect(buttons, &QDialogButtonBox::accepted, this, [this]() { applyAndAccept(); });
-    connect(buttons, &QDialogButtonBox::rejected, this, [this]() {
-        ThemeManager::instance().applyTheme(m_initialThemeId, true);
-        reject();
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    connect(this, &QDialog::finished, this, [this](int result) {
+        if (result != QDialog::Accepted) {
+            ThemeManager::instance().applyTheme(m_initialThemeId, true);
+        }
     });
 
     const auto updateLanguageButton = [this]() {
