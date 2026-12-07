@@ -1,270 +1,405 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr" data-theme="parchment">
+<html lang="en" dir="ltr" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>audcalc v1.9.5 — Unified Cross-Platform Media Player & Downloader</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>audcalc v2.0.0</title>
+<script>
+  (function () {
+    var theme = 'light';
+    try {
+      var saved = localStorage.getItem('site-theme');
+      if (saved === 'dark' || saved === 'light' || saved === 'tokyo') theme = saved;
+    } catch (e) {}
+    document.documentElement.setAttribute('data-theme', theme);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root[data-theme="parchment"] {
-  --bg: #FBF6DC; --surface: #F3ECC8; --elevated: #EAE0B4; --input: #FFFDF0;
-  --text: #2B2416; --muted: #5C4A22; --accent: #7A5C14; --accent-hover: #916E1A; --accent-text: #FBF6DC;
-  --border: #D4C89A; --shadow: rgba(43, 36, 22, 0.12);
+:root{
+  --bg:#FBF6DC;--surface:#F3EBC8;--surface-2:#F5EED0;--text:#7A5C14;--text-2:#86590E;
+  --accent:#7A5C14;--accent-hover:#86590E;--border:rgba(122,92,20,.28);--border-strong:rgba(122,92,20,.62);
+  --nav-bg:rgba(251,246,220,.90);--badge-bg:rgba(122,92,20,.10);--term:#F3EBC8;--term-bar:rgba(122,92,20,.12);
+  --navy:#243C4C;--cerulean:#5289AD;--teal:#698696;--silver:#ACBCBF;--ice:#F4FCFB;--taupe:#AB978C;--steel:#6B7C98;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)
 }
-:root[data-theme="navy"] {
-  --bg: #243C4C; --surface: #1B2E3B; --elevated: #2B4658; --input: #172733;
-  --text: #E6EEF4; --muted: #ACBCBF; --accent: #5289AD; --accent-hover: #669EC2; --accent-text: #F4FCFB;
-  --border: #3C5A6E; --shadow: rgba(0, 0, 0, 0.28);
+[data-theme="dark"]{
+  --bg:#243C4C;--surface:color-mix(in srgb,#243C4C 88%,#F4FCFB);--surface-2:color-mix(in srgb,#243C4C 80%,#000);
+  --text:#F4FCFB;--text-2:#ACBCBF;--accent:#5289AD;--accent-hover:#698696;
+  --border:color-mix(in srgb,#243C4C 68%,#ACBCBF);--border-strong:#6B7C98;--nav-bg:rgba(36,60,76,.90);
+  --badge-bg:color-mix(in srgb,#AB978C 22%,#243C4C);--term:color-mix(in srgb,#243C4C 55%,#000);
+  --term-bar:color-mix(in srgb,#243C4C 78%,#000);color-scheme:dark
 }
-:root[data-theme="tokyo"] {
-  --bg: #1A1B26; --surface: #24283B; --elevated: #2F354D; --input: #16161E;
-  --text: #C0CAF5; --muted: #A9B1D6; --accent: #7AA2F7; --accent-hover: #BB9AF7; --accent-text: #16161E;
-  --border: #3B4261; --shadow: rgba(0, 0, 0, 0.35);
+[data-theme="tokyo"]{
+  --bg:#1A1B26;--surface:#24283B;--surface-2:#16161E;
+  --text:#C0CAF5;--text-2:#A9B1D6;--accent:#7AA2F7;--accent-hover:#BB9AF7;
+  --border:#3B4261;--border-strong:#565F89;--nav-bg:rgba(26,27,38,.90);
+  --badge-bg:rgba(122,162,247,.14);--term:#16161E;--term-bar:#24283B;color-scheme:dark
 }
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", sans-serif;
-  background: var(--bg); color: var(--text); line-height: 1.65;
-  transition: background 0.25s, color 0.25s;
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-behavior:smooth;scroll-padding-top:calc(76px + env(safe-area-inset-top,0px));overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--text);font:400 clamp(.95rem,1.1vw,1.04rem)/1.7 'IBM Plex Sans Arabic',system-ui,-apple-system,sans-serif;transition:background .25s,color .25s;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--nav-bg);backdrop-filter:blur(12px);z-index:60}
+.wrap{width:min(94%,1480px);margin-inline:auto;position:relative;z-index:1}
+h1,h2,h3,.brand{font-family:'Amiri',Georgia,serif;line-height:1.15;margin:0}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+a{color:inherit}
+button,select{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sym{position:fixed;inset:0;z-index:0;opacity:.055;pointer-events:none;user-select:none;overflow:hidden;color:var(--accent)}
+.sym span{position:absolute;font-family:'IBM Plex Mono',monospace;font-size:1.5rem;white-space:nowrap}
+.sym svg{position:absolute;fill:none;stroke:currentColor;stroke-width:2}
+nav{position:sticky;top:env(safe-area-inset-top,0px);min-height:68px;z-index:50;background:var(--nav-bg);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+nav .wrap{min-height:68px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding-block:8px}
+.brand{font-size:clamp(1.5rem,2.4vw,1.9rem);font-weight:700;text-decoration:none}
+.links{display:flex;gap:20px;margin-inline-end:auto;margin-inline-start:12px}
+.links a{text-decoration:none;color:var(--text-2);font-size:.95rem;white-space:nowrap}
+.links a:hover{color:var(--accent)}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn,select.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--border-strong);background:transparent;border-radius:8px;padding:8px 14px;text-decoration:none;transition:background .2s,color .2s;font-size:.9rem}
+select.btn option{background:var(--surface);color:var(--text)}
+.btn:hover{background:var(--badge-bg)}
+.btn.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.btn.primary:hover{background:var(--accent-hover)}
+.menu-toggle{display:none;min-width:44px;min-height:44px;border:1px solid var(--border-strong);background:transparent;border-radius:8px;padding:6px 12px;font-size:1.2rem}
+.mobile-drawer{display:none;flex-direction:column;gap:8px;padding:12px 0 16px;border-top:1px solid var(--border);width:100%}
+.mobile-drawer.open{display:flex}
+.mobile-drawer a{padding:10px 8px;border-radius:6px;text-decoration:none;color:var(--text-2);min-height:44px;display:flex;align-items:center}
+.mobile-drawer a:hover{background:var(--badge-bg);color:var(--accent)}
+.hero{position:relative;min-height:calc(100vh - 68px);display:flex;align-items:center;padding:clamp(28px,5vw,56px) 0}
+.hero::before,.alt::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(color-mix(in srgb,var(--accent) 6%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--accent) 6%,transparent) 1px,transparent 1px);background-size:36px 36px;-webkit-mask-image:radial-gradient(ellipse at center,#000 35%,transparent 78%);mask-image:radial-gradient(ellipse at center,#000 35%,transparent 78%)}
+.hero .wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(24px,4vw,56px);align-items:center}
+.badge{display:inline-block;background:var(--badge-bg);border:1px solid var(--border);border-radius:99px;padding:4px 14px;font-size:.82rem;color:var(--text-2);max-width:100%;word-break:break-word}
+h1{font-size:clamp(2.1rem,4.6vw,4.1rem);margin:16px 0}
+.lead{color:var(--text-2);font-size:clamp(1rem,1.4vw,1.12rem);max-width:62ch;margin:0 0 22px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+.pill{border:1px solid var(--border);background:var(--badge-bg);border-radius:99px;padding:4px 13px;font-size:.8rem}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.demo{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:clamp(16px,2.5vw,28px);box-shadow:0 18px 48px rgba(0,0,0,.08);min-width:0;max-width:100%}
+.demo input{width:100%;min-height:44px;background:var(--bg);color:var(--text);border:1px solid var(--border-strong);border-radius:8px;padding:11px 14px;font:inherit}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chip{min-height:36px;border:1px solid var(--border);background:transparent;border-radius:99px;padding:4px 13px;font-size:.82rem}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+#res{list-style:none;margin:0;padding:0;max-height:236px;overflow:auto;border:1px solid var(--border);border-radius:8px;background:var(--bg)}
+#res li{display:flex;gap:10px;align-items:center;padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border);min-height:44px}
+#res li:last-child{border-bottom:0}
+#res li:hover,#res li[aria-selected=true]{background:var(--badge-bg)}
+#res .t{flex:1;min-width:0}
+#res .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#res .t small,#res .d{color:var(--text-2);font-size:.8rem}
+.src{font-size:.7rem;border:1px solid var(--border-strong);border-radius:4px;padding:1px 6px;min-width:74px;text-align:center;flex-shrink:0}
+.np{margin-top:16px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.screen{height:120px;display:flex;align-items:center;justify-content:center;background:var(--term);color:var(--accent);position:relative}
+.screen svg{width:100%;height:100%}
+.np-row{display:flex;gap:12px;align-items:center;padding:10px 12px;background:var(--surface-2);flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:8px;overflow:hidden}
+.seg button{min-height:36px;border:0;background:transparent;padding:4px 12px;font-size:.85rem}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
+.bar{flex:1;min-width:80px;height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+#info{padding:8px 12px;font-size:.82rem;color:var(--text-2);min-height:2.4em}
+.hl{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+section{padding:clamp(48px,7vw,88px) 0;position:relative}
+.alt{background:var(--surface-2)}
+section h2{font-size:clamp(1.75rem,3.4vw,2.8rem);margin-bottom:14px}
+.sub{color:var(--text-2);max-width:70ch;margin:0 0 32px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:clamp(18px,2.5vw,28px);transition:transform .2s,border-color .2s;min-width:0}
+.card:hover{transform:translateY(-3px);border-color:var(--accent)}
+.card h3{font-size:clamp(1.2rem,1.8vw,1.4rem);margin-bottom:8px}
+.card p{margin:0;color:var(--text-2)}
+.term{background:var(--term);border:1px solid var(--border);border-radius:10px;overflow:hidden;min-width:0;max-width:100%}
+.term .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;background:var(--term-bar);border-bottom:1px solid var(--border)}
+.term .top .btn{min-height:36px;padding:4px 12px;font-size:.8rem}
+.term pre{margin:0;padding:16px;overflow-x:auto;font:400 .85rem/1.6 'IBM Plex Mono',monospace;white-space:pre-wrap;word-break:break-word}
+.stack{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:20px}
+.stack .card h3{font-family:'IBM Plex Mono',monospace;font-size:1rem}
+.notice{border:2px solid var(--accent);background:var(--badge-bg);border-radius:10px;padding:14px 18px;margin:22px 0 0;font-size:clamp(1rem,1.5vw,1.2rem);font-weight:600;text-align:center;line-height:1.8}
+.card a{text-decoration:underline;text-underline-offset:3px;word-break:break-word}
+.card a:hover{color:var(--accent-hover)}
+footer .notice{margin:0 0 22px}
+footer{border-top:1px solid var(--border);padding:36px 0;color:var(--text-2);font-size:.9rem;position:relative;z-index:1}
+[dir=rtl] .links{margin-inline-start:12px}
+@media(max-width:960px){
+  .hero .wrap{grid-template-columns:1fr}
+  .links{display:none}
+  .menu-toggle{display:inline-flex;align-items:center;justify-content:center}
+  .brand{margin-inline-end:auto}
 }
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
-.container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-header {
-  position: sticky; top: 0; z-index: 20;
-  background: var(--surface); border-bottom: 1px solid var(--border);
-  backdrop-filter: blur(8px);
+@media(max-width:480px){
+  .tools .btn,select.btn{padding:6px 10px;font-size:.82rem}
+  .cta .btn{width:100%}
 }
-.nav {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 16px; padding: 14px 0; flex-wrap: wrap;
-}
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.35rem; }
-.badge {
-  font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;
-  background: var(--accent); color: var(--accent-text);
-}
-.controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-select, button.ctrl {
-  background: var(--elevated); color: var(--text); border: 1px solid var(--border);
-  border-radius: 8px; padding: 6px 12px; font-size: 0.9rem; cursor: pointer; font-weight: 600;
-}
-button.ctrl:hover, select:hover { border-color: var(--accent); }
-.hero { padding: 56px 0 36px; text-align: center; }
-.hero h1 { font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 800; margin-bottom: 14px; letter-spacing: -0.02em; }
-.hero p { max-width: 720px; margin: 0 auto 26px; color: var(--muted); font-size: 1.1rem; }
-.cta-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-.btn {
-  display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px;
-  border-radius: 10px; font-weight: 700; border: 1px solid var(--border);
-  background: var(--elevated); color: var(--text); cursor: pointer;
-}
-.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-.btn.primary:hover { background: var(--accent-hover); text-decoration: none; }
-.mockup {
-  margin: 34px auto 0; max-width: 960px; border-radius: 14px; overflow: hidden;
-  border: 1px solid var(--border); background: var(--surface);
-  box-shadow: 0 20px 50px var(--shadow); text-align: start;
-}
-.mockup-bar {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 16px; background: var(--elevated); border-bottom: 1px solid var(--border); font-size: 0.85rem;
-}
-.dots { display: flex; gap: 6px; }
-.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
-.mockup-body { display: grid; grid-template-columns: 190px 1fr; min-height: 260px; }
-.mockup-side {
-  background: var(--surface); border-inline-end: 1px solid var(--border);
-  padding: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem;
-}
-.side-item { padding: 7px 10px; border-radius: 7px; color: var(--muted); }
-.side-item.active { background: var(--accent); color: var(--accent-text); font-weight: 700; }
-.mockup-main { padding: 16px; background: var(--bg); display: flex; flex-direction: column; gap: 10px; }
-.mock-search {
-  background: var(--input); border: 1px solid var(--border); border-radius: 8px;
-  padding: 8px 12px; color: var(--muted); font-size: 0.9rem;
-}
-.mock-row {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 8px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); font-size: 0.88rem;
-}
-.src-tag {
-  font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 5px;
-  background: var(--elevated); border: 1px solid var(--border); margin-inline-end: 8px;
-}
-.section { padding: 48px 0; }
-.section h2 { font-size: 1.75rem; margin-bottom: 20px; text-align: center; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
-}
-.card h3 { font-size: 1.08rem; margin-bottom: 8px; color: var(--accent); }
-.card p { color: var(--muted); font-size: 0.94rem; }
-.install-box {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-  padding: 18px; margin-bottom: 14px;
-}
-.install-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 700; }
-pre {
-  background: var(--input); border: 1px solid var(--border); border-radius: 8px;
-  padding: 12px; overflow-x: auto; font-size: 0.88rem; direction: ltr; text-align: left;
-}
-footer {
-  border-top: 1px solid var(--border); padding: 28px 0; text-align: center;
-  color: var(--muted); font-size: 0.9rem; margin-top: 32px;
-}
-@media (max-width: 700px) { .mockup-body { grid-template-columns: 1fr; } .mockup-side { display: none; } }
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<header>
-  <div class="container nav">
-    <div class="brand">
-      <span>audcalc</span>
-      <span class="badge" id="verBadge">v1.9.5</span>
+<div class="sym" aria-hidden="true">
+  <svg style="left:4%;top:14%" width="220" height="70" viewBox="0 0 220 70"><path d="M0 35h20l8-30 10 60 10-50 10 40 8-20h14l8-24 10 48 8-24h96"/></svg>
+  <svg style="right:5%;top:48%" width="130" height="90" viewBox="0 0 130 90"><path d="M10 90V40M30 90V10M50 90V55M70 90V25M90 90V60M110 90V35"/></svg>
+  <svg style="left:8%;bottom:8%" width="240" height="70" viewBox="0 0 240 70"><path d="M0 35Q30 0 60 35T120 35T180 35T240 35"/></svg>
+  <svg style="right:12%;top:10%" width="110" height="60" viewBox="0 0 110 60"><circle cx="12" cy="30" r="9"/><circle cx="98" cy="12" r="9"/><circle cx="98" cy="48" r="9"/><path d="M21 28L89 14M21 32L89 46"/></svg>
+  <span style="left:42%;top:6%">C++20</span><span style="left:70%;top:30%">::</span><span style="left:20%;top:55%">0x7F</span><span style="left:60%;bottom:12%">libmpv</span><span style="left:3%;top:36%">std::unique_ptr</span>
+</div>
+
+<nav><div class="wrap">
+  <a class="brand" href="#top">audcalc</a>
+  <div class="links">
+    <a href="#features" data-en="Features" data-ar="الميزات">Features</a>
+    <a href="#architecture" data-en="Architecture" data-ar="البنية">Architecture</a>
+    <a href="#build" data-en="Platforms &amp; Build" data-ar="المنصات والبناء">Platforms &amp; Build</a>
+    <a href="#downloads" data-en="Downloads" data-ar="التنزيلات">Downloads</a>
+    <a href="#developer" data-en="Developer" data-ar="المطوّر">Developer</a>
+  </div>
+  <div class="tools">
+    <select class="btn" id="themeSelect" aria-label="Theme">
+      <option value="light" data-en="Warm Parchment" data-ar="ورق دافئ">Warm Parchment</option>
+      <option value="dark" data-en="Deep Arctic Navy" data-ar="أزرق داكن">Deep Arctic Navy</option>
+      <option value="tokyo" data-en="Tokyo Night" data-ar="طوكيو الليلي">Tokyo Night</option>
+    </select>
+    <button class="btn" id="langBtn" type="button" data-en="العربية" data-ar="English">العربية</button>
+    <button class="menu-toggle" id="menuBtn" type="button" aria-expanded="false" aria-controls="mobileDrawer" aria-label="Menu">☰</button>
+  </div>
+  <div class="mobile-drawer" id="mobileDrawer">
+    <a href="#features" data-en="Features" data-ar="الميزات">Features</a>
+    <a href="#architecture" data-en="Architecture" data-ar="البنية">Architecture</a>
+    <a href="#build" data-en="Platforms &amp; Build" data-ar="المنصات والبناء">Platforms &amp; Build</a>
+    <a href="#downloads" data-en="Downloads" data-ar="التنزيلات">Downloads</a>
+    <a href="#developer" data-en="Developer" data-ar="المطوّر">Developer</a>
+  </div>
+</div></nav>
+
+<header class="hero" id="top"><div class="wrap">
+  <div>
+    <span class="badge mono" id="heroBadge" data-en="Native C++20 · Qt6 · libmpv · v2.0.0" data-ar="تطبيق أصلي بـ C++20 · Qt6 · libmpv · v2.0.0">Native C++20 · Qt6 · libmpv · v2.0.0</span>
+    <h1 data-en="One search bar for every stream." data-ar="شريط بحث واحد لكل البث.">One search bar for every stream.</h1>
+    <p class="lead" data-en="audcalc brings YouTube, YouTube Music, Spotify (Free and Premium) and SoundCloud into one native desktop app for Linux (Wayland &amp; X11) and Windows. Search once, play directly from any list or build a mixed-source queue, switch between Audio and Video without losing your place, and keep music strictly filtered out." data-ar="يجمع audcalc يوتيوب ويوتيوب ميوزك وسبوتيفاي (المجاني والمدفوع) وساوندكلاود في تطبيق مكتبي أصلي لنظامي لينكس (Wayland وX11) وويندوز. ابحث مرة واحدة، وشغّل مباشرة من أي قائمة أو أضف إلى قائمة الانتظار، وبدّل بين الصوت والفيديو دون أن تفقد موضعك، مع حظر إجباري للموسيقى.">audcalc brings YouTube, YouTube Music, Spotify (Free and Premium) and SoundCloud into one native desktop app for Linux (Wayland &amp; X11) and Windows. Search once, play directly from any list or build a mixed-source queue, switch between Audio and Video without losing your place, and keep music strictly filtered out.</p>
+    <div class="pills mono">
+      <span class="pill" data-en="Context-list auto-play" data-ar="تشغيل تلقائي من القائمة">Context-list auto-play</span>
+      <span class="pill" data-en="ISRC bridging" data-ar="مطابقة ISRC">ISRC bridging</span>
+      <span class="pill" data-en="GPU video via libmpv" data-ar="فيديو بالمعالج الرسومي عبر libmpv">GPU video via libmpv</span>
+      <span class="pill" data-en="10-Band EQ &amp; loudnorm" data-ar="معادل 10 نطاقات وموازنة الصوت">10-Band EQ &amp; loudnorm</span>
+      <span class="pill" data-en="Mandatory music blocking" data-ar="حظر إجباري للموسيقى">Mandatory music blocking</span>
+      <span class="pill" data-en="MPRIS2 on Linux" data-ar="MPRIS2 على لينكس">MPRIS2 on Linux</span>
     </div>
-    <div class="controls">
-      <select id="themeSelect" aria-label="Theme">
-        <option value="parchment">Warm Parchment &amp; Gold</option>
-        <option value="navy">Deep Arctic Navy</option>
-        <option value="tokyo">Tokyo Night</option>
-      </select>
-      <button class="ctrl" id="langBtn" type="button">العربية</button>
-      <a class="ctrl" href="https://github.com/arcalc/audcalc" target="_blank" rel="noopener">GitHub</a>
+    <div class="cta">
+      <a class="btn primary" id="releaseLink" href="https://github.com/arcalc/audcalc/releases/latest" target="_blank" rel="noopener" data-en="Get audcalc v2.0.0" data-ar="احصل على audcalc v2.0.0">Get audcalc v2.0.0</a>
+      <a class="btn" href="#architecture" data-en="Read the architecture" data-ar="اقرأ عن البنية">Read the architecture</a>
+    </div>
+    <p class="notice" dir="rtl" lang="ar" role="note" data-en="أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية — محتوى الموسيقى محظور إجبارياً في audcalc" data-ar="أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية — محتوى الموسيقى محظور إجبارياً في audcalc">أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية — محتوى الموسيقى محظور إجبارياً في audcalc</p>
+  </div>
+  <div class="demo" dir="ltr">
+    <input id="q" type="search" autocomplete="off" data-ph-en="Search YouTube, Spotify and SoundCloud" data-ph-ar="ابحث في يوتيوب وسبوتيفاي وساوندكلاود" aria-label="Search">
+    <div class="chips mono" id="chips">
+      <button class="chip" data-f="all" aria-pressed="true" data-en="All" data-ar="الكل">All</button>
+      <button class="chip" data-f="yt" aria-pressed="false">YouTube</button>
+      <button class="chip" data-f="sp" aria-pressed="false">Spotify</button>
+      <button class="chip" data-f="sc" aria-pressed="false">SoundCloud</button>
+    </div>
+    <ul id="res" role="listbox"></ul>
+    <div class="np">
+      <div class="screen" id="screen"></div>
+      <div class="np-row">
+        <div class="seg mono" id="mode">
+          <button data-m="audio" aria-pressed="true" data-en="Audio" data-ar="صوت">Audio</button>
+          <button data-m="video" aria-pressed="false" data-en="Video" data-ar="فيديو">Video</button>
+        </div>
+        <div class="bar"><i id="prog"></i></div>
+        <span class="mono" id="time" style="font-size:.8rem">0:00</span>
+      </div>
+      <div id="info"></div>
+    </div>
+    <div class="hl mono">
+      <span class="pill" data-en="Concurrent providers" data-ar="مزودون متزامنون">Concurrent providers</span>
+      <span class="pill" data-en="Auto fallback" data-ar="تبديل تلقائي عند الفشل">Auto fallback</span>
+      <span class="pill" data-en="18s pre-buffering" data-ar="تخزين مسبق 18 ثانية">18s pre-buffering</span>
     </div>
   </div>
-</header>
+</div></header>
 
-<main class="container">
-  <section class="hero">
-    <h1 data-en="Unified Media Search, Playback &amp; Offline Downloads"
-        data-ar="بحث وتشغيل وتنزيل الوسائط في تطبيق واحد">Unified Media Search, Playback &amp; Offline Downloads</h1>
-    <p data-en="Cross-platform C++20 / Qt6 / libmpv desktop player for Linux (Wayland &amp; X11) and Windows. Search YouTube, YouTube Music, SoundCloud &amp; Spotify, play gaplessly with 10-band EQ, and keep music strictly filtered out."
-       data-ar="مشغل سطح مكتب سريع مبني بـ C++20 و Qt6 و libmpv لأنظمة لينكس (Wayland و X11) وويندوز. ابحث في يوتيوب ويوتيوب ميوزك وساوندكلاود وسبوتيفاي، مع معادل صوت 10 نطاقات وحظر إجباري للموسيقى.">
-       Cross-platform C++20 / Qt6 / libmpv desktop player for Linux (Wayland &amp; X11) and Windows. Search YouTube, YouTube Music, SoundCloud &amp; Spotify, play gaplessly with 10-band EQ, and keep music strictly filtered out.
-    </p>
-    <div class="cta-row">
-      <a class="btn primary" id="releaseBtn" href="https://github.com/arcalc/audcalc/releases/latest" target="_blank" rel="noopener"
-         data-en="Download Latest Release (v1.9.5)" data-ar="تنزيل أحدث إصدار (v1.9.5)">Download Latest Release (v1.9.5)</a>
-      <a class="btn" href="#install" data-en="Quick Install" data-ar="التثبيت السريع">Quick Install</a>
-    </div>
-
-    <div class="mockup">
-      <div class="mockup-bar">
-        <div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
-        <span>audcalc v1.9.5 — Qt6 + libmpv (OpenGL 3.3 Core)</span>
-        <span data-en="12 Built-in Themes" data-ar="12 سمة مدمجة">12 Built-in Themes</span>
-      </div>
-      <div class="mockup-body">
-        <div class="mockup-side">
-          <div class="side-item active" data-en="Search" data-ar="البحث">Search</div>
-          <div class="side-item" data-en="Now Playing" data-ar="قيد التشغيل">Now Playing</div>
-          <div class="side-item" data-en="Queue" data-ar="قائمة الانتظار">Queue</div>
-          <div class="side-item" data-en="Playlists" data-ar="قوائم التشغيل">Playlists</div>
-          <div class="side-item" data-en="Favorites" data-ar="المفضلة">Favorites</div>
-          <div class="side-item" data-en="History &amp; Stats" data-ar="السجل والإحصائيات">History &amp; Stats</div>
-          <div class="side-item" data-en="Downloads" data-ar="التنزيلات">Downloads</div>
-        </div>
-        <div class="mockup-main">
-          <div class="mock-search" data-en="Search lectures, Quran recitations, podcasts, audiobooks..." data-ar="ابحث عن تلاوات، محاضرات، بودكاست، كتب صوتية...">Search lectures, Quran recitations, podcasts, audiobooks...</div>
-          <div class="mock-row"><div><span class="src-tag">YT</span><span>Surah Al-Kahf — Clear Recitation (No Music)</span></div><span>32:14</span></div>
-          <div class="mock-row"><div><span class="src-tag">SC</span><span>Systems Architecture Podcast Ep. 42</span></div><span>48:10</span></div>
-          <div class="mock-row"><div><span class="src-tag">SP</span><span>Arabic Audiobook — Clean Narration</span></div><span>18:45</span></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <h2 data-en="Engineered for Reliability" data-ar="مصمم للاعتمادية الكاملة">Engineered for Reliability</h2>
-    <div class="grid">
-      <div class="card">
-        <h3 data-en="Auto-Recovery &amp; Pre-Buffering" data-ar="استعادة تلقائية وتخزين مسبق">Auto-Recovery &amp; Pre-Buffering</h3>
-        <p data-en="Automatically re-resolves expired stream URLs at your exact timestamp with exponential backoff, plus 18s pre-buffering for instant transitions."
-           data-ar="يعيد استخراج روابط البث المنتهية تلقائياً عند نفس الثانية مع تخزين مسبق للانتقال الفوري بين المقاطع."></p>
-      </div>
-      <div class="card">
-        <h3 data-en="Mandatory Music Blocking" data-ar="حظر إجباري للموسيقى">Mandatory Music Blocking</h3>
-        <p data-en="Non-optional content filter across search, playlists, playback, and downloads—preserving Quran, lectures, podcasts, and audiobooks."
-           data-ar="مرشح دائم غير قابل للتعطيل يحظر الموسيقى والأغاني عبر البحث والقوائم والتشغيل والتنزيل مع الحفاظ على القرآن والمحاضرات والبودكاست."></p>
-      </div>
-      <div class="card">
-        <h3 data-en="10-Band EQ &amp; Audio Tools" data-ar="معادل صوت وأدوات متقدمة">10-Band EQ &amp; Audio Tools</h3>
-        <p data-en="Graphic equalizer with presets, loudnorm normalization, pitch-preserving speed control, A-B loop repeat, and sleep timer with fade-out."
-           data-ar="معادل صوت بـ 10 نطاقات، موازنة loudnorm، تحكم بالسرعة مع حفظ النبرة، تكرار A-B، ومؤقت نوم بتدرج الصوت."></p>
-      </div>
-      <div class="card">
-        <h3 data-en="Smart Offline Fallback" data-ar="تشغيل محلي ذكي بدون إنترنت">Smart Offline Fallback</h3>
-        <p data-en="Plays already-downloaded files directly from disk to save bandwidth, with automatic fallback and disk-space validation."
-           data-ar="يشغّل الملفات المحفوظة محلياً تلقائياً لتوفير البيانات مع فحص مساحة القرص والتحقق من سلامة الأدوات."></p>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="install">
-    <h2 data-en="Install audcalc v1.9.5" data-ar="تثبيت audcalc v1.9.5">Install audcalc v1.9.5</h2>
-    <div class="install-box">
-      <div class="install-head">
-        <span data-en="Linux / Arch Linux" data-ar="لينكس / آرتش لينكس">Linux / Arch Linux</span>
-        <button class="ctrl copy-btn" data-copy="curl -fsSL https://raw.githubusercontent.com/arcalc/audcalc/main/install.sh | bash" type="button" data-en="Copy" data-ar="نسخ">Copy</button>
-      </div>
-      <pre>curl -fsSL https://raw.githubusercontent.com/arcalc/audcalc/main/install.sh | bash</pre>
-    </div>
-    <div class="install-box">
-      <div class="install-head">
-        <span data-en="Windows (PowerShell)" data-ar="ويندوز (PowerShell)">Windows (PowerShell)</span>
-        <button class="ctrl copy-btn" data-copy="irm https://raw.githubusercontent.com/arcalc/audcalc/main/install.ps1 | iex" type="button" data-en="Copy" data-ar="نسخ">Copy</button>
-      </div>
-      <pre>irm https://raw.githubusercontent.com/arcalc/audcalc/main/install.ps1 | iex</pre>
-    </div>
-  </section>
-</main>
-
-<footer>
-  <div class="container">
-    <span data-en="audcalc v1.9.5 — Open Source C++20 / Qt6 / libmpv Media Player" data-ar="audcalc v1.9.5 — مشغل وسائط مفتوح المصدر بـ C++20 و Qt6 و libmpv">audcalc v1.9.5 — Open Source C++20 / Qt6 / libmpv Media Player</span>
+<section id="features"><div class="wrap">
+  <h2 data-en="Everything you play, in one place" data-ar="كل ما تستمع إليه في مكان واحد">Everything you play, in one place</h2>
+  <p class="sub" data-en="audcalc combines the best ideas from Mopidy, Spotube, Nuclear, FreeTube, Harmonoid and Celluloid into a single native application." data-ar="يجمع audcalc أفضل أفكار Mopidy وSpotube وNuclear وFreeTube وHarmonoid وCelluloid في تطبيق أصلي واحد.">audcalc combines the best ideas from Mopidy, Spotube, Nuclear, FreeTube, Harmonoid and Celluloid into a single native application.</p>
+  <div class="cards">
+    <div class="card"><h3 data-en="One search, four services" data-ar="بحث واحد، أربع خدمات">One search, four services</h3><p data-en="YouTube, YouTube Music, SoundCloud and Spotify share one interface and one set of Track, Album and Playlist types, searched concurrently with fast native HTTP JSON APIs and automatic yt-dlp fallback." data-ar="يشترك يوتيوب ويوتيوب ميوزك وساوندكلاود وسبوتيفاي في واجهة واحدة، ويجري البحث فيها بالتوازي عبر واجهات HTTP السريعة مع التبديل التلقائي إلى yt-dlp.">YouTube, YouTube Music, SoundCloud and Spotify share one interface and one set of Track, Album and Playlist types, searched concurrently with fast native HTTP JSON APIs and automatic yt-dlp fallback.</p></div>
+    <div class="card"><h3 data-en="Spotify without Premium" data-ar="سبوتيفاي دون اشتراك مدفوع">Spotify without Premium</h3><p data-en="Search Spotify directly from its dedicated tab (with optional API keys or zero-config public lookup). Tracks are matched to playable YouTube or SoundCloud streams by ISRC, duration difference and title." data-ar="ابحث في سبوتيفاي مباشرة من تبويبه المخصص (بمفاتيح API اختيارية أو بدون إعداد). تُطابق المقاطع مع بث قابل للتشغيل من يوتيوب أو ساوندكلاود.">Spotify results are matched to playable YouTube or SoundCloud streams by ISRC, duration difference and title.</p></div>
+    <div class="card"><h3 data-en="Context auto-play vs. explicit queue" data-ar="تشغيل تلقائي للقائمة وقائمة انتظار مستقلة">Context auto-play vs. explicit queue</h3><p data-en="Double-clicking a track in Search, Playlists, Favorites, History or Downloads plays and auto-advances through that list without cluttering the right-hand QueuePanel. Only Add to queue or Play next modifies QueuePanel." data-ar="النقر المزدوج في البحث أو القوائم أو المفضلة أو السجل يشغّل المقطع ويتابع القائمة تلقائياً دون تلويث شريط الانتظار الجانبي.">Double-clicking a track plays and auto-advances through its active list without cluttering the right-hand QueuePanel.</p></div>
+    <div class="card"><h3 data-en="Interactive search history popup" data-ar="قائمة سجل البحث التفاعلية">Interactive search history popup</h3><p data-en="Clicking or focusing the search bar opens a themed popup of your 50 most recent searches with live filtering, keyboard navigation, per-item delete (×), and Clear history." data-ar="النقر على شريط البحث يفتح فوراً قائمة منسدلة لأحدث 50 عملية بحث مع تصفية فورية وحذف فردي ومسح السجل.">Clicking or focusing the search bar opens a themed popup of your 50 most recent searches.</p></div>
+    <div class="card"><h3 data-en="Mandatory music blocking" data-ar="حظر إجباري للموسيقى">Mandatory music blocking</h3><p data-en="Non-optional content filter across search, playlists, Paste URL, playback, and downloads—blocking Arabic &amp; English music while preserving Quran recitations, lectures, podcasts, audiobooks, and educational content." data-ar="مرشح دائم غير قابل للتعطيل يحظر الموسيقى والأغاني عبر البحث والقوائم والتشغيل والتنزيل مع الحفاظ على القرآن والمحاضرات والبودكاست.">Non-optional content filter across search, playlists, playback, and downloads.</p></div>
+    <div class="card"><h3 data-en="Self-healing playback &amp; pre-buffering" data-ar="تشغيل يتعافى تلقائياً وتخزين مسبق">Self-healing playback &amp; pre-buffering</h3><p data-en="Expired CDN URLs (HTTP 403/410) are re-resolved automatically at your exact timestamp with exponential backoff, plus 18-second background pre-buffering for instant track transitions." data-ar="تُعاد استعادة روابط البث المنتهية تلقائياً عند نفس الثانية مع تخزين مسبق 18 ثانية للانتقال الفوري.">Expired CDN URLs are re-resolved automatically at your exact timestamp with exponential backoff.</p></div>
+    <div class="card"><h3 data-en="Audio or Video in one click" data-ar="صوت أو فيديو بنقرة واحدة">Audio or Video in one click</h3><p data-en="libmpv renders straight into an OpenGL 3.3 Core QOpenGLWidget (Wayland wl_display, X11, Windows). Switching modes keeps the playback position." data-ar="يعرض libmpv مباشرة عبر OpenGL 3.3 Core مع دعم Wayland وX11 وويندوز، ويحافظ تبديل الوضع على موضع التشغيل.">libmpv renders straight into an OpenGL 3.3 Core QOpenGLWidget, keeping your playback position.</p></div>
+    <div class="card"><h3 data-en="10-Band EQ, loudnorm &amp; speed" data-ar="معادل صوت 10 نطاقات وموازنة السرعة">10-Band EQ, loudnorm &amp; speed</h3><p data-en="Graphic equalizer with presets (Flat, Vocal, Bass Boost, Acoustic, Treble, Custom), loudnorm volume normalization, pitch-preserving speed (0.5x–2.0x), A-B loop repeat, and sleep timer with fade-out." data-ar="معادل صوت بـ 10 نطاقات مع إعدادات مسبقة، وموازنة loudnorm، وتغيير السرعة مع حفظ النبرة، وتكرار A-B، ومؤقت نوم بتدرج الصوت.">Graphic equalizer with presets, loudnorm normalization, pitch-preserving speed, A-B loop, and sleep timer.</p></div>
+    <div class="card"><h3 data-en="12 built-in themes + custom JSON" data-ar="12 سمة مدمجة وسمات JSON مخصصة">12 built-in themes + custom JSON</h3><p data-en="Warm Parchment, Deep Navy, Catppuccin Mocha/Latte, Nord, Gruvbox Dark/Light, Tokyo Night, Dracula, Solarized Dark/Light, and OLED Pitch Black—switchable live with custom JSON theme support." data-ar="12 سمة مدمجة قابلة للتبديل الفوري أثناء التشغيل مع دعم ملفات JSON للسمات المخصصة.">12 built-in themes switchable live at runtime without interrupting playback.</p></div>
+    <div class="card"><h3 data-en="Smart offline fallback &amp; downloads" data-ar="تشغيل محلي ذكي وتنزيلات">Smart offline fallback &amp; downloads</h3><p data-en="Save as MP3 (320 kbps), M4A, OPUS, FLAC, or 1080p/720p/480p video with disk-space validation. Previously downloaded tracks play directly from disk offline with a Local / Offline badge." data-ar="احفظ المقاطع بصيغ MP3 وM4A وOPUS وFLAC أو فيديو مع فحص مساحة القرص وتشغيل الملفات المحفوظة تلقائياً دون إنترنت.">Save tracks offline and play already-downloaded files directly from disk.</p></div>
+    <div class="card"><h3 data-en="Favorites, stats &amp; playlist I/O" data-ar="المفضلة والإحصائيات واستيراد القوائم">Favorites, stats &amp; playlist I/O</h3><p data-en="Heart your favorite tracks, view SQLite listening statistics (plays, hours, top tracks, source breakdown), and import/export .m3u8, .json, or online playlist URLs." data-ar="أضف للمفضلة، واستعرض إحصائيات الاستماع، واستورد وصدّر قوائم .m3u8 و.json وروابط القوائم.">Heart favorites, view listening stats, and import/export .m3u8, .json, or online playlists.</p></div>
+    <div class="card"><h3 data-en="Lyrics, shortcuts, mini-player &amp; tray" data-ar="الكلمات والاختصارات والمصغّر وشريط النظام">Lyrics, shortcuts, mini-player &amp; tray</h3><p data-en="Load ar/en captions or descriptions with adjustable font size, control everything via keyboard shortcuts, collapse into a compact Mini-Player (Ctrl+M), or minimize to the system tray." data-ar="حمّل الترجمة والوصف مع تكبير الخط، واستخدم اختصارات لوحة المفاتيح والمشغل المصغر وشريط النظام.">Load captions/descriptions, use global shortcuts, Mini-Player mode, and system tray.</p></div>
+    <div class="card"><h3 data-en="Tools and updates built in" data-ar="أدوات وتحديثات مدمجة">Tools and updates built in</h3><p data-en="Prioritizes native system yt-dlp, validates binaries with --version, auto-cleans corrupted PyInstaller bundles, and checks GitHub for new versions." data-ar="يعطي الأولوية لـ yt-dlp المثبت على النظام ويتحقق من سلامة الأدوات التنفيذية تلقائياً.">Prioritizes native system yt-dlp, validates binaries, and checks GitHub for updates.</p></div>
+    <div class="card"><h3 data-en="English and Arabic (RTL/LTR)" data-ar="العربية والإنجليزية">English and Arabic (RTL/LTR)</h3><p data-en="Switch the whole interface between English and Arabic (right to left) on the fly, with no restart. Your choice is remembered." data-ar="بدّل الواجهة كلها بين الإنجليزية والعربية (من اليمين إلى اليسار) فوراً دون إعادة تشغيل. يُحفظ اختيارك.">Switch the whole interface between English and Arabic on the fly, with no restart.</p></div>
   </div>
-</footer>
+</div></section>
+
+<section id="architecture" class="alt"><div class="wrap">
+  <h2 data-en="Four layers, one direction" data-ar="أربع طبقات في اتجاه واحد">Four layers, one direction</h2>
+  <p class="sub" data-en="The interface talks to the core, the core talks to providers, and providers hand playable streams to the engine." data-ar="تتحدث الواجهة مع النواة، وتتحدث النواة مع المزودين، ويسلّم المزودون البث القابل للتشغيل إلى المحرك.">The interface talks to the core, the core talks to providers, and providers hand playable streams to the engine.</p>
+  <div class="stack">
+    <div class="card"><h3>ui/</h3><p data-en="MainWindow, SearchView, LibraryView, QueuePanel, PlayerBar, NowPlayingView, EqualizerDialog and SettingsDialog." data-ar="MainWindow وSearchView وLibraryView وQueuePanel وPlayerBar وNowPlayingView وEqualizerDialog وSettingsDialog.">MainWindow, SearchView, LibraryView, QueuePanel, PlayerBar, NowPlayingView, EqualizerDialog and SettingsDialog.</p></div>
+    <div class="card"><h3>core/</h3><p data-en="Track types, StreamInfo, ThemeManager (12+ themes), ConfigManager, DatabaseManager (SQLite WAL), DownloadManager and QueueManager." data-ar="أنواع المقاطع وThemeManager وConfigManager وDatabaseManager (SQLite WAL) وDownloadManager وQueueManager.">Track types, StreamInfo, ThemeManager (12+ themes), ConfigManager, DatabaseManager (SQLite WAL), DownloadManager and QueueManager.</p></div>
+    <div class="card"><h3>providers/</h3><p data-en="IProvider, YouTube, YouTubeMusic, SoundCloud, Spotify, TrackMatcher, mandatory ContentFilter, and SearchAggregator." data-ar="IProvider ومزودو يوتيوب ويوتيوب ميوزك وساوندكلاود وسبوتيفاي وTrackMatcher وContentFilter الإجباري وSearchAggregator.">IProvider, YouTube, YouTubeMusic, SoundCloud, Spotify, TrackMatcher, mandatory ContentFilter, and SearchAggregator.</p></div>
+    <div class="card"><h3>engine/</h3><p data-en="MpvEngine (EQ, loudnorm, speed, A-B loop), MpvVideoWidget (OpenGL 3.3 Core), YtDlpEngine and PlaybackController." data-ar="MpvEngine وMpvVideoWidget (OpenGL 3.3 Core) وYtDlpEngine وPlaybackController.">MpvEngine, MpvVideoWidget (OpenGL 3.3 Core), YtDlpEngine and PlaybackController.</p></div>
+  </div>
+</div></section>
+
+<section id="build"><div class="wrap">
+  <h2 data-en="Build it on Linux or Windows" data-ar="ابنِه على لينكس أو ويندوز">Build it on Linux or Windows</h2>
+  <p class="sub" data-en="You need Qt 6.4 or newer, libmpv, SQLite and a C++20 compiler. yt-dlp is used at run time." data-ar="تحتاج إلى Qt 6.4 أو أحدث وlibmpv وSQLite ومترجم C++20. يُستخدم yt-dlp أثناء التشغيل.">You need Qt 6.4 or newer, libmpv, SQLite and a C++20 compiler. yt-dlp is used at run time.</p>
+  <div class="cards">
+    <div class="term" style="grid-column:1/-1"><div class="top"><span class="mono" data-en="Quick Install" data-ar="التثبيت السريع">Quick Install</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-copy="qi-linux" data-en="Copy Linux" data-ar="نسخ لينكس">Copy Linux</button><button class="btn" data-copy="qi-win" data-en="Copy Windows" data-ar="نسخ ويندوز">Copy Windows</button></div></div><div class="mono" style="padding:10px 16px 0;font-size:.8rem;color:var(--text-2)" data-en="Linux" data-ar="لينكس">Linux</div><pre id="qi-linux" dir="ltr">curl -fsSL https://raw.githubusercontent.com/arcalc/audcalc/main/install.sh | bash</pre><div class="mono" style="padding:0 16px;font-size:.8rem;color:var(--text-2)" data-en="Windows (PowerShell)" data-ar="ويندوز (PowerShell)">Windows (PowerShell)</div><pre id="qi-win" dir="ltr">irm https://raw.githubusercontent.com/arcalc/audcalc/main/install.ps1 | iex</pre><div style="padding:0 16px 14px;font-size:.85rem;color:var(--text-2)" data-en="Options: --update, --uninstall, --prefix, --no-deps, --purge. On Windows: -Update, -Uninstall, -Prefix, -NoDeps, -Purge." data-ar="الخيارات: --update و--uninstall و--prefix و--no-deps و--purge. على ويندوز: -Update و-Uninstall و-Prefix و-NoDeps و-Purge.">Options: --update, --uninstall, --prefix, --no-deps, --purge. On Windows: -Update, -Uninstall, -Prefix, -NoDeps, -Purge.</div></div>
+    <div class="term"><div class="top"><span class="mono">Arch Linux</span><button class="btn" data-copy data-en="Copy" data-ar="نسخ">Copy</button></div><pre dir="ltr">sudo pacman -S --needed base-devel cmake ninja qt6-base mpv yt-dlp sqlite
+cd audcalc/packaging/linux
+makepkg -si</pre></div>
+    <div class="term"><div class="top"><span class="mono">Linux / MSYS2</span><button class="btn" data-copy data-en="Copy" data-ar="نسخ">Copy</button></div><pre dir="ltr">cd audcalc
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+./build/audcalc</pre></div>
+    <div class="term"><div class="top"><span class="mono">Windows (MSVC)</span><button class="btn" data-copy data-en="Copy" data-ar="نسخ">Copy</button></div><pre dir="ltr">cmake -S . -B build -DCMAKE_PREFIX_PATH=C:\Qt\6.7.0\msvc2019_64 -DMPV_ROOT=C:\libmpv
+cmake --build build --config Release
+powershell -File packaging\windows\build_windows.ps1</pre></div>
+  </div>
+</div></section>
+
+<section id="downloads" class="alt"><div class="wrap">
+  <h2 data-en="Downloads" data-ar="التنزيلات">Downloads</h2>
+  <p class="sub" id="releaseSub" data-en="Latest release: v2.0.0. Build from source or check GitHub Releases for packages." data-ar="أحدث إصدار: v2.0.0. ابنِ من المصدر أو راجع إصدارات جيت هب للحزم.">Latest release: v2.0.0. Build from source or check GitHub Releases for packages.</p>
+  <div class="cards" id="releaseCards">
+    <div class="card"><h3>Arch Linux</h3><p data-en="PKGBUILD and desktop entry in packaging/linux." data-ar="ملف PKGBUILD وملف سطح المكتب في packaging/linux.">PKGBUILD and desktop entry in packaging/linux.</p></div>
+    <div class="card"><h3>Windows</h3><p data-en="PowerShell build script and Inno Setup installer in packaging/windows." data-ar="سكربت PowerShell وبرنامج التثبيت Inno Setup في packaging/windows.">PowerShell build script and Inno Setup installer in packaging/windows.</p></div>
+    <div class="card"><h3 data-en="Source" data-ar="المصدر">Source</h3><p data-en="CMake project targeting Linux and Windows. See the build steps above." data-ar="مشروع CMake يستهدف لينكس وويندوز. راجع خطوات البناء أعلاه.">CMake project targeting Linux and Windows. See the build steps above.</p></div>
+  </div>
+</div></section>
+
+<section id="developer"><div class="wrap">
+  <h2 data-en="Developer &amp; Contact" data-ar="المطوّر والتواصل">Developer &amp; Contact</h2>
+  <p class="sub" data-en="audcalc is built and maintained by Mahmoud El Sheikh." data-ar="يطوّر audcalc ويشرف عليه محمود الشيخ.">audcalc is built and maintained by Mahmoud El Sheikh.</p>
+  <div class="cards">
+    <div class="card"><h3 data-en="Mahmoud El Sheikh" data-ar="محمود الشيخ">Mahmoud El Sheikh</h3><p class="mono" data-en="Handle: arcalc" data-ar="المعرّف: arcalc">Handle: arcalc</p></div>
+    <div class="card"><h3 data-en="GitHub" data-ar="جيت هب">GitHub</h3><p><a href="https://github.com/arcalc" rel="noopener">github.com/arcalc</a><br><a href="https://github.com/arcalc/audcalc" rel="noopener">github.com/arcalc/audcalc</a></p></div>
+    <div class="card"><h3 data-en="Portfolio" data-ar="الموقع الشخصي">Portfolio</h3><p><a href="https://arcalc.github.io/arcalc" rel="noopener">arcalc.github.io/arcalc</a></p></div>
+    <div class="card"><h3 data-en="Email" data-ar="البريد الإلكتروني">Email</h3><p><a href="mailto:arcalc@proton.me">arcalc@proton.me</a></p></div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <p class="notice" dir="rtl" lang="ar" role="note" data-en="أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية — محتوى الموسيقى محظور إجبارياً في audcalc" data-ar="أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية — محتوى الموسيقى محظور إجبارياً في audcalc">أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية — محتوى الموسيقى محظور إجبارياً في audcalc</p>
+  <span class="brand">audcalc</span>
+  <p data-en="Built with Qt6, libmpv and yt-dlp. Play only content you have the right to access, and follow each service’s terms of use." data-ar="بُني باستخدام Qt6 وlibmpv وyt-dlp. شغّل فقط المحتوى الذي يحق لك الوصول إليه، والتزم بشروط استخدام كل خدمة.">Built with Qt6, libmpv and yt-dlp. Play only content you have the right to access, and follow each service’s terms of use.</p>
+</div></footer>
 
 <script>
-const themeSelect = document.getElementById('themeSelect');
-themeSelect.addEventListener('change', () => {
-  document.documentElement.setAttribute('data-theme', themeSelect.value);
-  localStorage.setItem('audcalc_web_theme', themeSelect.value);
-});
-const savedTheme = localStorage.getItem('audcalc_web_theme');
-if (savedTheme) { themeSelect.value = savedTheme; document.documentElement.setAttribute('data-theme', savedTheme); }
-
-let lang = 'en';
-const langBtn = document.getElementById('langBtn');
-function applyLang(l) {
-  lang = l;
-  document.documentElement.lang = l;
-  document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
-  langBtn.textContent = l === 'ar' ? 'English' : 'العربية';
-  document.querySelectorAll('[data-en]').forEach(el => {
-    el.textContent = el.getAttribute('data-' + l);
+(function(){
+  var D=document.documentElement,lang='en';
+  var N={yt:'YouTube',sp:'Spotify',sc:'SoundCloud'};
+  var S={en:{none:'No results. Try another search.',pick:'Pick a track to start playback.',br:'Bridged to YouTube: ISRC match, duration difference 0.4 s.',dir:'Streaming directly from ',v:'Video mode: libmpv renders the frame.',a:'Audio-only mode.'},
+         ar:{none:'لا توجد نتائج. جرّب بحثًا آخر.',pick:'اختر مقطعًا لبدء التشغيل.',br:'مطابقة عبر يوتيوب: تطابق ISRC وفارق المدة 0.4 ثانية.',dir:'بث مباشر من ',v:'وضع الفيديو: يعرض libmpv الإطار.',a:'وضع الصوت فقط.'}};
+  var T=[
+    ['Surah Al-Kahf — Clear Recitation (No Music)','Mishary Alafasy','yt',1934],
+    ['Systems Architecture Podcast Ep. 42','Engineering Talks','sp',2890],
+    ['C++20 Coroutines & Qt6 Deep Dive','CppCon Archive','yt',3120],
+    ['Arabic Audiobook — Clean Narration','Ketab Audio','sc',1125],
+    ['Tafsir Al-Saadi — Lesson 14','Islamic Lectures','yt',1640],
+    ['Linux Wayland & PipeWire Internals','FOSS Summit','sc',2280]
+  ];
+  var f='all',q='',cur=-1,mode='audio',pos=0;
+  var $=function(i){return document.getElementById(i)};
+  function fmt(s){return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
+  function list(){
+    var r=$('res'),h='',n=0;
+    T.forEach(function(t,i){
+      var txt=(t[0]+' '+t[1]).toLowerCase();
+      if((f==='all'||f===t[2])&&txt.indexOf(q.toLowerCase())>-1){n++;
+        h+='<li role="option" tabindex="0" data-i="'+i+'" aria-selected="'+(i===cur)+'"><span class="src mono">'+N[t[2]]+'</span><span class="t"><b>'+t[0]+'</b><small>'+t[1]+'</small></span><span class="d mono">'+fmt(t[3])+'</span></li>';}
+    });
+    r.innerHTML=n?h:'<li style="cursor:default">'+S[lang].none+'</li>';
+  }
+  function screen(){
+    var s=$('screen');
+    s.innerHTML=mode==='audio'
+      ?'<svg viewBox="0 0 240 120" preserveAspectRatio="xMidYMid meet" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M20 60v0M40 45v30M60 30v60M80 50v20M100 20v80M120 40v40M140 28v64M160 48v24M180 35v50M200 52v16"/></svg>'
+      :'<svg viewBox="0 0 240 120" preserveAspectRatio="xMidYMid meet" fill="none" stroke="currentColor" stroke-width="3"><rect x="50" y="14" width="140" height="92" rx="6"/><path d="M108 42l28 18-28 18z" fill="currentColor"/></svg>';
+  }
+  function info(){
+    var t=T[cur],e=$('info');
+    if(!t){e.textContent=S[lang].pick;return}
+    e.textContent=(t[2]==='sp'?S[lang].br:S[lang].dir+N[t[2]]+'.')+' '+(mode==='video'?S[lang].v:S[lang].a);
+  }
+  function tick(){
+    if(cur<0)return;
+    pos=(pos+1)%(T[cur][3]+1);
+    $('prog').style.width=(pos/T[cur][3]*100)+'%';$('time').textContent=fmt(pos);
+  }
+  function setLang(l){
+    lang=l;D.lang=l;D.dir=l==='ar'?'rtl':'ltr';
+    document.querySelectorAll('[data-en]').forEach(function(el){el.textContent=el.getAttribute('data-'+l)});
+    var qi=$('q');qi.placeholder=qi.getAttribute('data-ph-'+l);
+    try{localStorage.setItem('site-lang',l)}catch(e){}
+    list();info();
+  }
+  var ts=$('themeSelect');
+  ts.value=D.getAttribute('data-theme')||'light';
+  ts.onchange=function(){
+    D.setAttribute('data-theme',ts.value);
+    try{localStorage.setItem('site-theme',ts.value)}catch(e){}
+  };
+  $('langBtn').onclick=function(){setLang(lang==='en'?'ar':'en')};
+  var mb=$('menuBtn'),md=$('mobileDrawer');
+  mb.onclick=function(){
+    var o=md.classList.toggle('open');
+    mb.setAttribute('aria-expanded',o?'true':'false');
+  };
+  md.querySelectorAll('a').forEach(function(a){
+    a.onclick=function(){md.classList.remove('open');mb.setAttribute('aria-expanded','false')};
   });
-}
-langBtn.addEventListener('click', () => applyLang(lang === 'en' ? 'ar' : 'en'));
-applyLang('en');
-
-document.querySelectorAll('.copy-btn').forEach(btn => {
-  btn.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(btn.getAttribute('data-copy'));
-    const orig = btn.textContent;
-    btn.textContent = lang === 'ar' ? 'تم النسخ!' : 'Copied!';
-    setTimeout(() => { btn.textContent = orig; }, 1500);
+  $('q').oninput=function(e){q=e.target.value;list()};
+  $('chips').onclick=function(e){
+    var b=e.target.closest('.chip');if(!b)return;
+    f=b.getAttribute('data-f');
+    document.querySelectorAll('.chip').forEach(function(c){c.setAttribute('aria-pressed',c===b)});list();
+  };
+  function pick(e){
+    var li=e.target.closest('li[data-i]');if(!li)return;
+    if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;
+    cur=+li.getAttribute('data-i');pos=0;list();info();
+  }
+  $('res').onclick=pick;$('res').onkeydown=pick;
+  $('mode').onclick=function(e){
+    var b=e.target.closest('button');if(!b)return;
+    mode=b.getAttribute('data-m');
+    document.querySelectorAll('#mode button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+    screen();info();
+  };
+  document.querySelectorAll('[data-copy]').forEach(function(b){
+    b.onclick=function(){
+      var id=b.getAttribute('data-copy'),pre=id?document.getElementById(id):b.closest('.term').querySelector('pre');var txt=pre.textContent;
+      var done=function(){b.textContent='✓';setTimeout(function(){b.textContent=b.getAttribute('data-'+lang)},1200)};
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,function(){})}
+    };
   });
-});
-
-fetch('https://api.github.com/repos/arcalc/audcalc/releases/latest')
-  .then(r => r.ok ? r.json() : null)
-  .then(d => {
-    if (d && d.tag_name) {
-      document.getElementById('verBadge').textContent = d.tag_name;
-      if (d.html_url) document.getElementById('releaseBtn').href = d.html_url;
-    }
-  }).catch(() => {});
+  fetch('https://api.github.com/repos/arcalc/audcalc/releases/latest')
+    .then(function(r){return r.ok?r.json():null})
+    .then(function(d){
+      if(d&&d.tag_name){
+        var hb=$('heroBadge');
+        hb.setAttribute('data-en','Native C++20 · Qt6 · libmpv · '+d.tag_name);
+        hb.setAttribute('data-ar','تطبيق أصلي بـ C++20 · Qt6 · libmpv · '+d.tag_name);
+        hb.textContent=hb.getAttribute('data-'+lang);
+        if(d.html_url)$('releaseLink').href=d.html_url;
+      }
+    }).catch(function(){});
+  screen();setInterval(tick,1000);
+  var sl='en';try{sl=localStorage.getItem('site-lang')||'en'}catch(e){}
+  setLang(sl==='ar'?'ar':'en');
+})();
 </script>
 </body>
 </html>

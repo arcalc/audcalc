@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QClipboard>
+#include <QEvent>
 #include <QFrame>
 #include <QKeyEvent>
 #include <QListWidget>
@@ -19,6 +20,7 @@
 #include <QVBoxLayout>
 
 #include <QRegularExpression>
+#include <QSize>
 
 #include <memory>
 
@@ -203,7 +205,6 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
             emit playFromContextRequested(t, m_visibleTracks, idx);
         }
     });
-    refreshCompleter();
     connect(m_tree, &QTreeWidget::itemSelectionChanged, this, [this]() { updateButtons(); });
     connect(m_tree, &QTreeWidget::customContextMenuRequested, this,
             [this](const QPoint& pos) { showContextMenu(pos); });

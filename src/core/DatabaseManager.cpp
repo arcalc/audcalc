@@ -147,7 +147,8 @@ bool DatabaseManager::open()
         QStringLiteral("CREATE TABLE IF NOT EXISTS favorites ("
                        "uid TEXT PRIMARY KEY, track_json TEXT NOT NULL, added_at INTEGER NOT NULL)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS search_history ("
-                       "query TEXT PRIMARY KEY, searched_at INTEGER NOT NULL)"),
+                       "id INTEGER PRIMARY KEY AUTOINCREMENT, query TEXT UNIQUE NOT NULL, "
+                       "updated_at INTEGER NOT NULL, use_count INTEGER NOT NULL DEFAULT 1)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS downloaded_files ("
                        "uid TEXT PRIMARY KEY, file_path TEXT NOT NULL, updated_at INTEGER NOT NULL)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS track_stats ("
@@ -158,6 +159,26 @@ bool DatabaseManager::open()
     for (const QString& sql : schema) {
         if (!execSql(sql)) {
             return false;
+        }
+    }
+    // Idempotent migration if upgrading from an older search_history table
+    {
+        QSqlQuery info(db());
+        if (info.exec(QStringLiteral("PRAGMA table_info(search_history)"))) {
+            bool hasUpdatedAt = false;
+            bool hasUseCount = false;
+            while (info.next()) {
+                const QString col = info.value(1).toString();
+                if (col == QLatin1String("updated_at")) hasUpdatedAt = true;
+                if (col == QLatin1String("use_count")) hasUseCount = true;
+            }
+            if (!hasUpdatedAt) {
+                execSql(QStringLiteral("ALTER TABLE search_history ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0"));
+                execSql(QStringLiteral("UPDATE search_history SET updated_at = searched_at WHERE updated_at = 0"));
+            }
+            if (!hasUseCount) {
+                execSql(QStringLiteral("ALTER TABLE search_history ADD COLUMN use_count INTEGER NOT NULL DEFAULT 1"));
+            }
         }
     }
     return true;
@@ -596,7 +617,9 @@ void DatabaseManager::addSearchQuery(const QString& query)
         return;
     }
     QSqlQuery q(db());
-    q.prepare(QStringLiteral("INSERT OR REPLACE INTO search_history (query, searched_at) VALUES (?, ?)"));
+    q.prepare(QStringLiteral(
+        "INSERT INTO search_history (query, updated_at, use_count) VALUES (?, ?, 1) "
+        "ON CONFLICT(query) DO UPDATE SET updated_at = excluded.updated_at, use_count = use_count + 1"));
     q.addBindValue(trimmed);
     q.addBindValue(static_cast<qlonglong>(QDateTime::currentSecsSinceEpoch()));
     if (!q.exec()) {
@@ -604,7 +627,7 @@ void DatabaseManager::addSearchQuery(const QString& query)
         return;
     }
     execSql(QStringLiteral("DELETE FROM search_history WHERE query NOT IN "
-                           "(SELECT query FROM search_history ORDER BY searched_at DESC LIMIT 50)"));
+                           "(SELECT query FROM search_history ORDER BY updated_at DESC LIMIT 50)"));
     emit searchHistoryChanged();
 }
 
@@ -615,7 +638,7 @@ QStringList DatabaseManager::recentSearches(int limit) const
         return out;
     }
     QSqlQuery q(db());
-    q.prepare(QStringLiteral("SELECT query FROM search_history ORDER BY searched_at DESC LIMIT ?"));
+    q.prepare(QStringLiteral("SELECT query FROM search_history ORDER BY updated_at DESC LIMIT ?"));
     q.addBindValue(limit);
     if (!q.exec()) {
         logError(q);
