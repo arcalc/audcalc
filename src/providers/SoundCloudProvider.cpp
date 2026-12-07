@@ -90,7 +90,7 @@ quint64 SoundCloudProvider::search(const QString& query, int limit, SearchCallba
             }
             if (jsReply->error() == QNetworkReply::NoError) {
                 const QString js = QString::fromUtf8(jsReply->readAll());
-                static const QRegularExpression cidRe(QStringLiteral(R"(client_id\s*:\s*"([A-Za-z0-9]{24,40})")"));
+                static const QRegularExpression cidRe(QStringLiteral(R"re(client_id\s*:\s*"([A-Za-z0-9]{24,40})")re"));
                 const QRegularExpressionMatch m = cidRe.match(js);
                 if (m.hasMatch()) {
                     m_clientId = m.captured(1);
