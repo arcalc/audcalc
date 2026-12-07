@@ -130,36 +130,27 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
     buttonRow->addStretch(1);
     root->addLayout(buttonRow);
 
-    m_debounce.setSingleShot(true);
-    m_debounce.setInterval(300);
-    connect(&m_debounce, &QTimer::timeout, this, [this]() { startSearch(); });
+    // Never auto-search while typing; only filter the local history popup.
     connect(m_input, &QLineEdit::textEdited, this, [this](const QString& text) {
         if (m_input->hasFocus()) {
             refreshHistoryPopup(text);
         }
     });
-    connect(m_input, &QLineEdit::textChanged, this, [this](const QString& text) {
-        if (text.trimmed().size() >= 3) {
-            m_debounce.start();   // 300 ms after the last keystroke
-        } else {
-            m_debounce.stop();
-        }
-    });
     connect(m_input, &QLineEdit::returnPressed, this, [this]() {
-        m_debounce.stop();
         startSearch();
     });
     connect(m_searchButton, &QPushButton::clicked, this, [this]() { startSearch(); });
     connect(m_pasteButton, &QPushButton::clicked, this, [this]() { showPasteLinkDialog(); });
-    connect(m_clearHistoryBtn, &QToolButton::clicked, this, [this]() {
-        DatabaseManager::instance().clearSearchHistory();
-        connect(m_historyList, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
-        const QString q = item->data(Qt::UserRole).toString();
+    connect(m_historyList, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
+        const QString q = item ? item->data(Qt::UserRole).toString() : QString();
         if (!q.isEmpty()) {
             m_historyPopup->hide();
-            searchQuery(q);
+            QMetaObject::invokeMethod(this, [this, q]() { searchQuery(q); }, Qt::QueuedConnection);
         }
     });
+    connect(m_clearHistoryBtn, &QToolButton::clicked, this, [this]() {
+        DatabaseManager::instance().clearSearchHistory();
+        m_historyPopup->hide();
     });
     connect(&DatabaseManager::instance(), &DatabaseManager::searchHistoryChanged, this, [this]() {
         if (m_historyPopup->isVisible()) {
@@ -275,6 +266,13 @@ bool SearchView::eventFilter(QObject* watched, QEvent* event)
     return QWidget::eventFilter(watched, event);
 }
 
+void SearchView::refreshCompleter()
+{
+    if (m_historyPopup && m_historyPopup->isVisible()) {
+        refreshHistoryPopup(m_input->text());
+    }
+}
+
 void SearchView::showHistoryPopup()
 {
     refreshHistoryPopup(m_input->text());
@@ -298,6 +296,7 @@ void SearchView::refreshHistoryPopup(const QString& filter)
         auto* lay = new QHBoxLayout(row);
         lay->setContentsMargins(8, 2, 4, 2);
         auto* lbl = new QLabel(q, row);
+        lbl->setAttribute(Qt::WA_TransparentForMouseEvents);
         auto* del = new QToolButton(row);
         del->setText(QString::fromUtf8("\xC3\x97"));
         del->setAutoRaise(true);

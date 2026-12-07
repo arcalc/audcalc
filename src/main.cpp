@@ -14,7 +14,7 @@
 #include "ui/MainWindow.hpp"
 
 #ifndef AUDCALC_VERSION
-#define AUDCALC_VERSION "2.0.0"
+#define AUDCALC_VERSION "2.5.0"
 #endif
 
 namespace {

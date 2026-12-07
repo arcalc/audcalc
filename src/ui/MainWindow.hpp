@@ -61,6 +61,7 @@ private:
     void updateThemeButton();
     void openSettings();
     void openEqualizer();
+    void showShortcutsDialog();
     void setMiniPlayerMode(bool mini);
     void startSleepTimer(int minutes);
     void startSleepEndOfTrack();

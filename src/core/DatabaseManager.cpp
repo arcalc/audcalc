@@ -141,6 +141,8 @@ bool DatabaseManager::open()
                        "id INTEGER PRIMARY KEY AUTOINCREMENT, playlist_id INTEGER NOT NULL, "
                        "position INTEGER NOT NULL, uid TEXT NOT NULL, track_json TEXT NOT NULL)"),
         QStringLiteral("CREATE INDEX IF NOT EXISTS idx_playlist_tracks ON playlist_tracks(playlist_id, position)"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS lyrics_cache ("
+                       "uid TEXT PRIMARY KEY, lyrics_text TEXT NOT NULL, updated_at INTEGER NOT NULL)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS saved_queue ("
                        "position INTEGER PRIMARY KEY, track_json TEXT NOT NULL, "
                        "is_current INTEGER NOT NULL DEFAULT 0)"),
@@ -792,6 +794,39 @@ ListeningStats DatabaseManager::listeningStats(int topLimit) const
         }
     }
     return stats;
+}
+
+
+// ---- lyrics cache ---------------------------------------------------------
+
+void DatabaseManager::putLyrics(const QString& uid, const QString& lyrics)
+{
+    if (!m_open || uid.isEmpty() || lyrics.isEmpty()) {
+        return;
+    }
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral("INSERT OR REPLACE INTO lyrics_cache (uid, lyrics_text, updated_at) VALUES (?, ?, ?)"));
+    q.addBindValue(uid);
+    q.addBindValue(lyrics);
+    q.addBindValue(static_cast<qlonglong>(QDateTime::currentSecsSinceEpoch()));
+    if (!q.exec()) {
+        logError(q);
+    }
+}
+
+QString DatabaseManager::getLyrics(const QString& uid) const
+{
+    if (!m_open || uid.isEmpty()) {
+        return QString();
+    }
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral("SELECT lyrics_text FROM lyrics_cache WHERE uid = ? LIMIT 1"));
+    q.addBindValue(uid);
+    if (!q.exec()) {
+        logError(q);
+        return QString();
+    }
+    return q.next() ? q.value(0).toString() : QString();
 }
 
 } // namespace audcalc

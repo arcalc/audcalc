@@ -37,6 +37,7 @@ const QString kDepCheck     = QStringLiteral("dependencyCheck");
 const QString kMinToTray    = QStringLiteral("minimizeToTray");
 const QString kEqPreset     = QStringLiteral("eqPreset");
 const QString kEqGains      = QStringLiteral("eqGains");
+const QString kEqPreamp     = QStringLiteral("eqPreamp");
 const QString kLyricsFont   = QStringLiteral("lyricsFontSize");
 
 QJsonObject defaultValues()
@@ -67,6 +68,7 @@ QJsonObject defaultValues()
     o.insert(kMinToTray, false);
     o.insert(kEqPreset, QStringLiteral("Flat"));
     o.insert(kEqGains, QJsonArray{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
+    o.insert(kEqPreamp, 0.0);
     o.insert(kLyricsFont, 13);
     return o;
 }
@@ -360,6 +362,18 @@ void ConfigManager::setEqGains(const QList<double>& gains)
         arr.append(g);
     }
     m_data.insert(kEqGains, arr);
+    emit settingsChanged();
+}
+
+double ConfigManager::eqPreamp() const
+{
+    return std::clamp(m_data.value(kEqPreamp).toDouble(0.0), -12.0, 12.0);
+}
+
+void ConfigManager::setEqPreamp(double db)
+{
+    const double clamped = std::clamp(db, -12.0, 12.0);
+    m_data.insert(kEqPreamp, clamped);
     emit settingsChanged();
 }
 

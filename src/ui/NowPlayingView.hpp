@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QList>
 #include <QPointer>
 #include <QUrl>
 #include <QWidget>
@@ -8,7 +9,7 @@
 #include "engine/MpvEngine.hpp"
 
 class QLabel;
-class QPlainTextEdit;
+class QListWidget;
 class QPushButton;
 class QStackedLayout;
 
@@ -20,7 +21,7 @@ class VisualizerWidget;
 class YtDlpEngine;
 
 // Shows the libmpv video surface in Video mode, and artwork, metadata,
-// A-B loop controls, lyrics/captions panel, and an animated visualizer in Audio mode.
+// A-B loop controls, synced/plain lyrics panel, and an animated visualizer in Audio mode.
 class NowPlayingView : public QWidget {
     Q_OBJECT
 
@@ -33,17 +34,25 @@ public:
     void setPlaying(bool playing);
     void setVideoMode(bool video);
     void setVideoAvailable(bool available);
+    void toggleLyrics();
     void showDownloadQueued();
 
 signals:
     void downloadRequested(const QString& formatKey);
 
 private:
+    struct LyricLine {
+        qint64  timeMs = -1;
+        QString text;
+    };
+
     void updateMode();
     void ensureVideoWidget();
     void updateCover();
     void updateLoopLabel(qint64 aMs, qint64 bMs);
     void fetchLyrics();
+    void displayLyricsText(const QString& raw);
+    void syncLyricPosition(qint64 posMs);
     void applyLyricsFontSize(int pt);
 
     QPointer<MpvEngine>   m_engine;
@@ -70,8 +79,10 @@ private:
     QPushButton*      m_lyricsSmaller = nullptr;
     QPushButton*      m_lyricsLarger = nullptr;
     QWidget*          m_lyricsPanel = nullptr;
-    QPlainTextEdit*   m_lyricsText = nullptr;
+    QListWidget*      m_lyricsList = nullptr;
 
+    QList<LyricLine>  m_lyricLines;
+    int               m_activeLyricRow = -1;
     Track   m_currentTrack;
     QUrl    m_coverUrl;
     quint64 m_lyricsJob = 0;

@@ -11,7 +11,7 @@ namespace audcalc {
 
 class MpvEngine;
 
-// 10-band graphic equalizer dialog with built-in presets and live mpv filter updates.
+// 10-band graphic equalizer + preamp dialog with built-in presets and live mpv filter updates.
 class EqualizerDialog : public QDialog {
     Q_OBJECT
 
@@ -23,14 +23,18 @@ private:
     void onSliderChanged();
     void updateLabels();
     QList<double> currentGains() const;
-    void setSliders(const QList<double>& gains);
+    double currentPreamp() const;
+    void setSliders(const QList<double>& gains, double preamp);
 
     MpvEngine*      m_engine = nullptr;
     QComboBox*      m_preset = nullptr;
+    QSlider*        m_preampSlider = nullptr;
+    QLabel*         m_preampValue = nullptr;
     QList<QSlider*> m_sliders;
     QList<QLabel*>  m_valueLabels;
     QString         m_initialPreset;
     QList<double>   m_initialGains;
+    double          m_initialPreamp = 0.0;
     bool            m_updating = false;
 };
 

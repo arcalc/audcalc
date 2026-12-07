@@ -52,6 +52,8 @@ public:
     // 10-band graphic equalizer (-12..+12 dB) & loudness normalization (loudnorm).
     void setEqualizer(const QList<double>& gainsDb);
     QList<double> eqGains() const { return m_eqGains; }
+    void setEqPreamp(double db);
+    double eqPreamp() const { return m_eqPreamp; }
     void setLoudnessNormalization(bool enabled);
     bool loudnessNormalization() const { return m_loudnorm; }
 
@@ -106,6 +108,8 @@ private:
     QString           m_lastIssue;   // most recent mpv error log line, attached to playback errors
 
     bool   m_hasFile = false;
+    bool   m_ignoringOldEndFile = false;
+    quint64 m_loadSeq = 0;
     bool   m_fileHasVideo = false;
     bool   m_videoWanted = false;
     bool   m_renderReady = false;
@@ -116,6 +120,7 @@ private:
     double m_speed = 1.0;
     bool   m_loudnorm = false;
     QList<double> m_eqGains;
+    double m_eqPreamp = 0.0;
     qint64 m_loopAMs = -1;
     qint64 m_loopBMs = -1;
     qint64 m_positionMs = 0;

@@ -109,6 +109,7 @@ MpvEngine::MpvEngine(QObject* parent)
     const ConfigManager& cfg = ConfigManager::instance();
     m_volume = std::clamp(cfg.volume(), 0, 100);
     m_eqGains = cfg.eqGains();
+    m_eqPreamp = cfg.eqPreamp();
     m_loudnorm = cfg.normalizeAudio();
     m_muted = false;
     mpv_set_option_string(m_mpv, "volume", QByteArray::number(m_volume).constData());
@@ -172,6 +173,10 @@ void MpvEngine::drainEvents()
 void MpvEngine::handleEvent(const mpv_event* event)
 {
     switch (event->event_id) {
+    case MPV_EVENT_START_FILE:
+        m_ignoringOldEndFile = false;
+        break;
+
     case MPV_EVENT_FILE_LOADED: {
         mpv_set_property_string(m_mpv, "start", "none");
         // Verify whether the loaded file actually has a video stream (e.g. local files).
@@ -193,7 +198,7 @@ void MpvEngine::handleEvent(const mpv_event* event)
         if (event->error < 0) {
             const QString err = QString::fromUtf8(mpv_error_string(event->error));
             qWarning("audcalc: mpv async command failed: %s", qPrintable(err));
-            if (event->reply_userdata == 1) { // loadfile failed
+            if (event->reply_userdata == m_loadSeq && m_loadSeq > 0) { // current loadfile failed
                 m_hasFile = false;
                 m_lastError = err;
                 emit errorOccurred(err);
@@ -204,6 +209,12 @@ void MpvEngine::handleEvent(const mpv_event* event)
     case MPV_EVENT_END_FILE: {
         const auto* end = static_cast<const mpv_event_end_file*>(event->data);
         if (!end) {
+            break;
+        }
+        if (end->reason == MPV_END_FILE_REASON_STOP || end->reason == MPV_END_FILE_REASON_REDIRECT) {
+            break;
+        }
+        if (m_ignoringOldEndFile) {
             break;
         }
         if (end->reason == MPV_END_FILE_REASON_EOF) {
@@ -363,6 +374,8 @@ bool MpvEngine::load(const StreamInfo& stream, bool wantVideo, qint64 startMs)
     }
 
     m_lastIssue.clear();
+    m_ignoringOldEndFile = true;
+    ++m_loadSeq;
     m_videoWanted = wantVideo;
     m_fileHasVideo = stream.hasVideo() && primary == stream.videoUrl;
 
@@ -377,7 +390,7 @@ bool MpvEngine::load(const StreamInfo& stream, bool wantVideo, qint64 startMs)
     mpv_set_property_string(m_mpv, "pause", "no");
     applyVideoState();
 
-    const int rc = runCommandAsync({QByteArrayLiteral("loadfile"), primary.toUtf8(), QByteArrayLiteral("replace")}, 1);
+    const int rc = runCommandAsync({QByteArrayLiteral("loadfile"), primary.toUtf8(), QByteArrayLiteral("replace")}, m_loadSeq);
     if (rc < 0) {
         return false;
     }
@@ -410,6 +423,7 @@ void MpvEngine::togglePause()
 void MpvEngine::stop()
 {
     m_hasFile = false;
+    m_ignoringOldEndFile = true;
     runCommandAsync({QByteArrayLiteral("stop")});
     m_positionMs = 0;
     m_durationMs = 0;
@@ -523,13 +537,22 @@ void MpvEngine::setLoudnessNormalization(bool enabled)
     applyAudioFilters();
 }
 
+void MpvEngine::setEqPreamp(double db)
+{
+    m_eqPreamp = std::clamp(db, -12.0, 12.0);
+    applyAudioFilters();
+}
+
 void MpvEngine::applyAudioFilters()
 {
     if (!m_mpv) {
         return;
     }
-    static constexpr int kBands[10] = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    static constexpr int kBands[10] = {32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
     QStringList lavfiParts;
+    if (std::abs(m_eqPreamp) >= 0.05) {
+        lavfiParts.append(QStringLiteral("volume=%1dB").arg(m_eqPreamp, 0, 'f', 1));
+    }
     for (int i = 0; i < 10 && i < m_eqGains.size(); ++i) {
         const double g = m_eqGains.at(i);
         if (std::abs(g) >= 0.05) {

@@ -733,13 +733,25 @@ QString cleanVttText(const QString& raw)
     const QStringList lines = raw.split(QLatin1Char('\n'));
     QStringList out;
     QString prev;
+    QString currentStamp;
     static const QRegularExpression tagRe(QStringLiteral("<[^>]+>"));
-    static const QRegularExpression tsRe(QStringLiteral(R"(^\d{2}:\d{2}[:.]\d{2})"));
+    static const QRegularExpression tsRangeRe(QStringLiteral(R"(^(?:(\d{2}):)?(\d{2}):(\d{2})[.,](\d{2,3})\s*-->)"));
     for (QString line : lines) {
         line = line.trimmed();
         if (line.isEmpty() || line.startsWith(QLatin1String("WEBVTT"))
-            || line.startsWith(QLatin1String("Kind:")) || line.startsWith(QLatin1String("Language:"))
-            || line.contains(QLatin1String("-->")) || tsRe.match(line).hasMatch()) {
+            || line.startsWith(QLatin1String("Kind:")) || line.startsWith(QLatin1String("Language:"))) {
+            continue;
+        }
+        const QRegularExpressionMatch tm = tsRangeRe.match(line);
+        if (tm.hasMatch()) {
+            const int hh = tm.captured(1).isEmpty() ? 0 : tm.captured(1).toInt();
+            const int mm = hh * 60 + tm.captured(2).toInt();
+            const int ss = tm.captured(3).toInt();
+            const int cs = tm.captured(4).left(2).toInt();
+            currentStamp = QStringLiteral("[%1:%2.%3]")
+                               .arg(mm, 2, 10, QLatin1Char('0'))
+                               .arg(ss, 2, 10, QLatin1Char('0'))
+                               .arg(cs, 2, 10, QLatin1Char('0'));
             continue;
         }
         bool isNum = false;
@@ -750,7 +762,7 @@ QString cleanVttText(const QString& raw)
         line.remove(tagRe);
         line = line.trimmed();
         if (!line.isEmpty() && line != prev) {
-            out.append(line);
+            out.append(currentStamp.isEmpty() ? line : (currentStamp + QLatin1Char(' ') + line));
             prev = line;
         }
     }

@@ -122,6 +122,8 @@ void PlaybackController::playIndexInternal(int index, bool recordHistory)
     if (index < 0 || index >= m_queue->count()) {
         return;
     }
+    ++m_generation;
+    m_engine->stop();
     m_queue->setCurrentIndex(index, recordHistory);
     m_current = m_queue->currentTrack();
     m_resolvedVia = Track();
@@ -170,6 +172,8 @@ void PlaybackController::playContextIndexInternal(int index, bool recordBack)
     if (index < 0 || index >= m_contextList.size()) {
         return;
     }
+    ++m_generation;
+    m_engine->stop();
     if (recordBack && m_contextIndex >= 0 && m_contextIndex != index) {
         m_contextBack.append(m_contextIndex);
         if (m_contextBack.size() > 200) {

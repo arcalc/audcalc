@@ -47,6 +47,7 @@ private:
     void startSearch();
     void applyFiltersAndSort();
     void populate(const QList<Track>& tracks);
+    void refreshCompleter();
     void showHistoryPopup();
     void refreshHistoryPopup(const QString& filter = QString());
     QList<Source> selectedSources() const;

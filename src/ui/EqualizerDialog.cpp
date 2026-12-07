@@ -22,26 +22,34 @@ namespace {
 
 const QStringList kPresets = {
     QStringLiteral("Flat"),
-    QStringLiteral("Vocal / Speech Clarity"),
     QStringLiteral("Bass Boost"),
-    QStringLiteral("Acoustic"),
-    QStringLiteral("Treble Boost"),
+    QStringLiteral("Vocal Clarity"),
+    QStringLiteral("Rock"),
+    QStringLiteral("Pop"),
+    QStringLiteral("Classical"),
+    QStringLiteral("Night Mode"),
     QStringLiteral("Custom"),
 };
 
 QList<double> gainsForPreset(const QString& name)
 {
-    if (name == QLatin1String("Vocal / Speech Clarity")) {
-        return {-2.0, -1.5, -1.0, 1.0, 3.5, 4.5, 4.0, 2.5, 1.0, 0.0};
-    }
     if (name == QLatin1String("Bass Boost")) {
         return {6.0, 5.0, 4.0, 2.5, 1.0, 0.0, 0.0, 0.0, 0.5, 1.0};
     }
-    if (name == QLatin1String("Acoustic")) {
-        return {3.0, 2.5, 1.5, 0.5, 1.5, 1.0, 2.0, 3.0, 3.5, 2.0};
+    if (name == QLatin1String("Vocal Clarity")) {
+        return {-2.0, -1.5, -1.0, 1.0, 3.5, 4.5, 4.0, 2.5, 1.0, 0.0};
     }
-    if (name == QLatin1String("Treble Boost")) {
-        return {0.0, 0.0, 0.0, 0.0, 0.5, 1.5, 3.0, 4.5, 5.5, 6.0};
+    if (name == QLatin1String("Rock")) {
+        return {4.5, 3.5, 1.5, -1.0, -1.5, 0.5, 2.5, 4.0, 4.5, 4.0};
+    }
+    if (name == QLatin1String("Pop")) {
+        return {-1.0, 1.5, 3.5, 4.0, 2.5, 0.0, -1.0, -1.0, 1.5, 2.5};
+    }
+    if (name == QLatin1String("Classical")) {
+        return {3.5, 2.5, 1.5, 0.5, -0.5, 0.0, 1.5, 2.5, 3.5, 3.0};
+    }
+    if (name == QLatin1String("Night Mode")) {
+        return {-3.0, -2.0, 0.0, 1.5, 2.5, 2.5, 1.5, 0.0, -2.0, -3.5};
     }
     return QList<double>(10, 0.0);
 }
@@ -53,11 +61,12 @@ EqualizerDialog::EqualizerDialog(MpvEngine* engine, QWidget* parent)
     , m_engine(engine)
 {
     setWindowTitle(i18n("Graphic Equalizer"));
-    resize(660, 360);
+    resize(720, 380);
 
     const ConfigManager& cfg = ConfigManager::instance();
     m_initialPreset = cfg.eqPreset();
     m_initialGains = cfg.eqGains();
+    m_initialPreamp = cfg.eqPreamp();
 
     auto* root = new QVBoxLayout(this);
     root->setSpacing(12);
@@ -78,11 +87,36 @@ EqualizerDialog::EqualizerDialog(MpvEngine* engine, QWidget* parent)
     root->addLayout(topRow);
 
     static const char* kBandLabels[10] = {
-        "31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"
+        "32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"
     };
 
     auto* bandsRow = new QHBoxLayout;
     bandsRow->setSpacing(10);
+
+    // Preamp column
+    {
+        auto* col = new QVBoxLayout;
+        col->setSpacing(4);
+        m_preampValue = new QLabel(QStringLiteral("0.0"), this);
+        m_preampValue->setAlignment(Qt::AlignCenter);
+        m_preampValue->setMinimumWidth(46);
+        m_preampSlider = new QSlider(Qt::Vertical, this);
+        m_preampSlider->setRange(-120, 120);
+        m_preampSlider->setSingleStep(5);
+        m_preampSlider->setPageStep(10);
+        m_preampSlider->setTickPosition(QSlider::TicksBothSides);
+        m_preampSlider->setTickInterval(30);
+        auto* lbl = new QLabel(i18n("Preamp"), this);
+        lbl->setAlignment(Qt::AlignCenter);
+        lbl->setObjectName(QStringLiteral("sectionLabel"));
+        col->addWidget(m_preampValue);
+        col->addWidget(m_preampSlider, 1, Qt::AlignHCenter);
+        col->addWidget(lbl);
+        bandsRow->addLayout(col);
+        bandsRow->addSpacing(8);
+        connect(m_preampSlider, &QSlider::valueChanged, this, [this]() { onSliderChanged(); });
+    }
+
     for (int i = 0; i < 10; ++i) {
         auto* col = new QVBoxLayout;
         col->setSpacing(4);
@@ -113,7 +147,7 @@ EqualizerDialog::EqualizerDialog(MpvEngine* engine, QWidget* parent)
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     root->addWidget(buttons);
 
-    setSliders(m_initialGains);
+    setSliders(m_initialGains, m_initialPreamp);
 
     connect(m_preset, &QComboBox::currentIndexChanged, this, [this](int index) {
         if (m_updating || index < 0) {
@@ -130,20 +164,23 @@ EqualizerDialog::EqualizerDialog(MpvEngine* engine, QWidget* parent)
         ConfigManager& c = ConfigManager::instance();
         c.setEqPreset(m_preset->currentData().toString());
         c.setEqGains(currentGains());
+        c.setEqPreamp(currentPreamp());
         c.save();
         accept();
     });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(this, &QDialog::finished, this, [this](int result) {
         if (result != QDialog::Accepted && m_engine) {
+            m_engine->setEqPreamp(m_initialPreamp);
             m_engine->setEqualizer(m_initialGains);
         }
     });
 }
 
-void EqualizerDialog::setSliders(const QList<double>& gains)
+void EqualizerDialog::setSliders(const QList<double>& gains, double preamp)
 {
     m_updating = true;
+    m_preampSlider->setValue(qRound(preamp * 10.0));
     for (int i = 0; i < m_sliders.size(); ++i) {
         const double g = i < gains.size() ? gains.at(i) : 0.0;
         m_sliders.at(i)->setValue(qRound(g * 10.0));
@@ -162,8 +199,15 @@ QList<double> EqualizerDialog::currentGains() const
     return out;
 }
 
+double EqualizerDialog::currentPreamp() const
+{
+    return static_cast<double>(m_preampSlider->value()) / 10.0;
+}
+
 void EqualizerDialog::updateLabels()
 {
+    const double pre = currentPreamp();
+    m_preampValue->setText((pre > 0.05 ? QStringLiteral("+") : QString()) + QString::number(pre, 'f', 1));
     for (int i = 0; i < m_sliders.size() && i < m_valueLabels.size(); ++i) {
         const double g = static_cast<double>(m_sliders.at(i)->value()) / 10.0;
         m_valueLabels.at(i)->setText((g > 0.05 ? QStringLiteral("+") : QString())
@@ -177,8 +221,9 @@ void EqualizerDialog::applyPreset(const QString& name)
         return;
     }
     const QList<double> gains = gainsForPreset(name);
-    setSliders(gains);
+    setSliders(gains, 0.0);
     if (m_engine) {
+        m_engine->setEqPreamp(0.0);
         m_engine->setEqualizer(gains);
     }
 }
@@ -197,6 +242,7 @@ void EqualizerDialog::onSliderChanged()
         }
     }
     if (m_engine) {
+        m_engine->setEqPreamp(currentPreamp());
         m_engine->setEqualizer(currentGains());
     }
 }

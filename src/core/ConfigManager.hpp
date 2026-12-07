@@ -80,6 +80,8 @@ public:
     void setEqPreset(const QString& preset);
     QList<double> eqGains() const;
     void setEqGains(const QList<double>& gains);
+    double eqPreamp() const;
+    void setEqPreamp(double db);
 
     int lyricsFontSize() const;
     void setLyricsFontSize(int pt);

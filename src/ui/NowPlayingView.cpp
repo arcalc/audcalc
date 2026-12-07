@@ -4,7 +4,8 @@
 #include <QLabel>
 #include <QHBoxLayout>
 #include <QPainter>
-#include <QPlainTextEdit>
+#include <QListWidget>
+#include <QRegularExpression>
 #include <QPushButton>
 #include <QStackedLayout>
 #include <QTimer>
@@ -13,6 +14,7 @@
 #include <cmath>
 
 #include "core/ConfigManager.hpp"
+#include "core/DatabaseManager.hpp"
 #include "core/ThemeManager.h"
 #include "engine/YtDlpEngine.hpp"
 #include "ui/UiUtils.hpp"
@@ -161,12 +163,25 @@ NowPlayingView::NowPlayingView(MpvEngine* engine, YtDlpEngine* ytdlp, QWidget* p
     lyricsBar->addStretch(1);
     lyricsBar->addWidget(m_lyricsSmaller);
     lyricsBar->addWidget(m_lyricsLarger);
-    m_lyricsText = new QPlainTextEdit(m_lyricsPanel);
-    m_lyricsText->setReadOnly(true);
-    m_lyricsText->setMaximumHeight(170);
-    m_lyricsText->setPlaceholderText(i18n("Click 'Load Lyrics / Captions' to fetch subtitles or description."));
+    m_lyricsList = new QListWidget(m_lyricsPanel);
+    m_lyricsList->setMaximumHeight(180);
+    m_lyricsList->setWordWrap(true);
+    m_lyricsList->setAlternatingRowColors(true);
     lyricsLayout->addLayout(lyricsBar);
-    lyricsLayout->addWidget(m_lyricsText);
+    lyricsLayout->addWidget(m_lyricsList);
+
+    connect(m_lyricsList, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
+        if (!item || !m_engine) {
+            return;
+        }
+        const qint64 ts = item->data(Qt::UserRole).toLongLong();
+        if (ts >= 0) {
+            m_engine->seekAbsolute(ts);
+        }
+    });
+    if (m_engine) {
+        connect(m_engine, &MpvEngine::positionChanged, this, &NowPlayingView::syncLyricPosition);
+    }
     m_lyricsPanel->setVisible(false);
     col->addWidget(m_lyricsPanel);
 
@@ -235,7 +250,13 @@ void NowPlayingView::setTrack(const Track& track)
         m_ytdlp->cancel(m_lyricsJob);
         m_lyricsJob = 0;
     }
-    m_lyricsText->clear();
+    m_lyricLines.clear();
+    m_activeLyricRow = -1;
+    m_lyricsList->clear();
+    const QString cachedLyrics = DatabaseManager::instance().getLyrics(track.uid());
+    if (!cachedLyrics.isEmpty()) {
+        displayLyricsText(cachedLyrics);
+    }
     m_title->setText(track.title);
     m_artist->setText(track.artist);
     m_album->setText(track.album);
@@ -334,11 +355,74 @@ void NowPlayingView::updateLoopLabel(qint64 aMs, qint64 bMs)
     m_loopLabel->setText(i18n("A-B Loop: %1 - %2").arg(aText, bText));
 }
 
+void NowPlayingView::toggleLyrics()
+{
+    m_lyricsToggle->toggle();
+}
+
 void NowPlayingView::applyLyricsFontSize(int pt)
 {
-    QFont f = m_lyricsText->font();
+    QFont f = m_lyricsList->font();
     f.setPointSize(pt);
-    m_lyricsText->setFont(f);
+    m_lyricsList->setFont(f);
+}
+
+void NowPlayingView::displayLyricsText(const QString& raw)
+{
+    m_lyricLines.clear();
+    m_activeLyricRow = -1;
+    m_lyricsList->clear();
+
+    static const QRegularExpression lrcRe(QStringLiteral(R"(^\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$)"));
+    const QStringList lines = raw.split(QLatin1Char('\n'));
+    for (const QString& line : lines) {
+        const QString trimmed = line.trimmed();
+        if (trimmed.isEmpty()) {
+            continue;
+        }
+        LyricLine entry;
+        const QRegularExpressionMatch m = lrcRe.match(trimmed);
+        if (m.hasMatch()) {
+            const qint64 mins = m.captured(1).toLongLong();
+            const qint64 secs = m.captured(2).toLongLong();
+            const QString frac = m.captured(3);
+            qint64 ms = 0;
+            if (!frac.isEmpty()) {
+                ms = frac.size() == 3 ? frac.toLongLong() : frac.leftJustified(2, QLatin1Char('0')).toLongLong() * 10;
+            }
+            entry.timeMs = (mins * 60 + secs) * 1000 + ms;
+            entry.text = m.captured(4).trimmed();
+        } else {
+            entry.timeMs = -1;
+            entry.text = trimmed;
+        }
+        if (entry.text.isEmpty()) {
+            continue;
+        }
+        m_lyricLines.append(entry);
+        auto* item = new QListWidgetItem(entry.text, m_lyricsList);
+        item->setData(Qt::UserRole, static_cast<qlonglong>(entry.timeMs));
+        m_lyricsList->addItem(item);
+    }
+}
+
+void NowPlayingView::syncLyricPosition(qint64 posMs)
+{
+    if (m_lyricLines.isEmpty() || !m_lyricsPanel->isVisible()) {
+        return;
+    }
+    int active = -1;
+    for (int i = 0; i < m_lyricLines.size(); ++i) {
+        const qint64 ts = m_lyricLines.at(i).timeMs;
+        if (ts >= 0 && ts <= posMs) {
+            active = i;
+        }
+    }
+    if (active != m_activeLyricRow && active >= 0 && active < m_lyricsList->count()) {
+        m_activeLyricRow = active;
+        m_lyricsList->setCurrentRow(active);
+        m_lyricsList->scrollToItem(m_lyricsList->item(active), QAbstractItemView::PositionAtCenter);
+    }
 }
 
 void NowPlayingView::fetchLyrics()
@@ -349,15 +433,19 @@ void NowPlayingView::fetchLyrics()
     if (m_lyricsJob != 0) {
         m_ytdlp->cancel(m_lyricsJob);
     }
+    const QString uid = m_currentTrack.uid();
     m_lyricsFetch->setEnabled(false);
-    m_lyricsText->setPlainText(i18n("Loading lyrics and captions..."));
-    m_lyricsJob = m_ytdlp->fetchLyricsOrDescription(m_currentTrack, [this](const QString& text, const QString& err) {
+    m_lyricsList->clear();
+    m_lyricsList->addItem(i18n("Loading lyrics and captions..."));
+    m_lyricsJob = m_ytdlp->fetchLyricsOrDescription(m_currentTrack, [this, uid](const QString& text, const QString& err) {
         m_lyricsJob = 0;
         m_lyricsFetch->setEnabled(true);
         if (!err.isEmpty() && text.isEmpty()) {
-            m_lyricsText->setPlainText(err);
+            m_lyricsList->clear();
+            m_lyricsList->addItem(err);
         } else {
-            m_lyricsText->setPlainText(text);
+            DatabaseManager::instance().putLyrics(uid, text);
+            displayLyricsText(text);
         }
     });
 }

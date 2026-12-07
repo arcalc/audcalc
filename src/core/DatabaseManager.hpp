@@ -82,6 +82,10 @@ public:
     void recordPlayStats(const Track& track, qint64 listenedMs);
     ListeningStats listeningStats(int topLimit = 10) const;
 
+    // lyrics_cache
+    void putLyrics(const QString& uid, const QString& lyrics);
+    QString getLyrics(const QString& uid) const;
+
     // saved_queue
     void saveQueue(const QList<Track>& tracks, int currentIndex);
     QList<Track> loadQueue(int* currentIndex) const;

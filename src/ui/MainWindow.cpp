@@ -772,6 +772,23 @@ void MainWindow::setupShortcuts()
 
     auto* eqSc = new QShortcut(QKeySequence(QStringLiteral("Ctrl+E")), this);
     connect(eqSc, &QShortcut::activated, this, [this]() { openEqualizer(); });
+
+    auto* lyricsSc = new QShortcut(QKeySequence(QStringLiteral("Ctrl+L")), this);
+    connect(lyricsSc, &QShortcut::activated, this, [this]() {
+        if (m_miniMode) {
+            setMiniPlayerMode(false);
+        }
+        m_nav->setCurrentRow(kRowNowPlaying);
+        m_nowPlaying->toggleLyrics();
+    });
+
+    auto* queueSc = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Q")), this);
+    connect(queueSc, &QShortcut::activated, this, [this]() {
+        m_queuePanel->setVisible(!m_queuePanel->isVisible());
+    });
+
+    auto* helpSc = new QShortcut(QKeySequence(QStringLiteral("?")), this);
+    connect(helpSc, &QShortcut::activated, this, [this]() { showShortcutsDialog(); });
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
@@ -813,6 +830,17 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
                     return true;
                 case Qt::Key_P:
                     m_playback->previous();
+                    return true;
+                case Qt::Key_F:
+                    if (isFullScreen()) {
+                        showNormal();
+                    } else {
+                        m_nav->setCurrentRow(kRowNowPlaying);
+                        showFullScreen();
+                    }
+                    return true;
+                case Qt::Key_Question:
+                    showShortcutsDialog();
                     return true;
                 default:
                     break;
@@ -931,6 +959,28 @@ void MainWindow::onSleepTick()
                                     .arg(mins)
                                     .arg(secs, 2, 10, QLatin1Char('0')));
     --m_sleepSecondsRemaining;
+}
+
+
+void MainWindow::showShortcutsDialog()
+{
+    const QString text = i18n(
+        "Keyboard Shortcuts:\n\n"
+        "Space          Play / Pause\n"
+        "Left / Right   Seek -5s / +5s\n"
+        "Shift+Left/Rt  Seek -30s / +30s\n"
+        "Up / Down      Volume +5% / -5%\n"
+        "M              Mute / Unmute\n"
+        "N / P          Next / Previous track\n"
+        "F              Fullscreen video\n"
+        "Ctrl+Shift+V   Toggle Audio / Video mode\n"
+        "Ctrl+F         Focus search bar\n"
+        "Ctrl+L         Toggle Lyrics panel\n"
+        "Ctrl+Q         Toggle Queue sidebar\n"
+        "Ctrl+E         Open Graphic Equalizer\n"
+        "Ctrl+M         Toggle Mini-Player\n"
+        "?              Show this help");
+    QMessageBox::information(this, i18n("Keyboard Shortcuts"), text);
 }
 
 } // namespace audcalc
