@@ -9,7 +9,7 @@
 
 #include <cmath>
 
-#include "core/ConfigManager.hpp"
+#include "core/ThemeManager.h"
 #include "core/Translator.hpp"
 #include "ui/DownloadButton.hpp"
 #include "engine/MpvVideoWidget.hpp"
@@ -132,11 +132,11 @@ NowPlayingView::NowPlayingView(MpvEngine* engine, QWidget* parent)
     m_stack->addWidget(m_audioPage);
     m_stack->setCurrentWidget(m_audioPage);
 
-    const auto applyThemeColor = [this](const QString& theme) {
-        m_visualizer->setColor(theme == QLatin1String("dark") ? QColor(0x52, 0x89, 0xAD) : QColor(0x7A, 0x5C, 0x14));
+    const auto applyThemeColor = [this](const ThemeDefinition& theme) {
+        m_visualizer->setColor(QColor(theme.accent));
     };
-    applyThemeColor(ConfigManager::instance().theme());
-    connect(&ConfigManager::instance(), &ConfigManager::themeChanged, this, applyThemeColor);
+    applyThemeColor(ThemeManager::instance().currentTheme());
+    connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this, applyThemeColor);
 
     connect(&CoverLoader::instance(), &CoverLoader::loaded, this, [this](const QUrl& url) {
         if (url == m_coverUrl) {
@@ -215,6 +215,10 @@ void NowPlayingView::ensureVideoWidget()
         return;
     }
     m_video = new MpvVideoWidget(m_engine, this);
+    connect(m_video, &MpvVideoWidget::renderError, this, [this](const QString& msg) {
+        m_note->setText(msg);
+        m_stack->setCurrentWidget(m_audioPage);
+    });
     m_stack->addWidget(m_video);
 }
 

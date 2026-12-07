@@ -8,6 +8,7 @@ class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
+class QListWidget;
 class QPushButton;
 class QTextBrowser;
 class QTreeWidget;
@@ -39,7 +40,8 @@ private:
     ToolsManager*  m_tools = nullptr;
     UpdateChecker* m_updates = nullptr;
 
-    QComboBox*   m_theme = nullptr;
+    QListWidget* m_themeList = nullptr;
+    QString      m_initialThemeId;
     QPushButton* m_languageButton = nullptr;
     QComboBox*   m_defaultMode = nullptr;
     QComboBox*   m_audioQuality = nullptr;

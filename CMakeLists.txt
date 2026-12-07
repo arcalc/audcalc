@@ -53,6 +53,7 @@ set(AUDCALC_SOURCES
     src/core/ConfigManager.hpp   src/core/ConfigManager.cpp
     src/core/DatabaseManager.hpp src/core/DatabaseManager.cpp
     src/core/QueueManager.hpp    src/core/QueueManager.cpp
+    src/core/ThemeManager.h      src/core/ThemeManager.cpp
     src/engine/MpvEngine.hpp          src/engine/MpvEngine.cpp
     src/engine/MpvVideoWidget.hpp     src/engine/MpvVideoWidget.cpp
     src/engine/YtDlpEngine.hpp        src/engine/YtDlpEngine.cpp

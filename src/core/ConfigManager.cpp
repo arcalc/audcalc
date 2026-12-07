@@ -9,6 +9,8 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 
+#include "core/ThemeManager.h"
+
 namespace audcalc {
 
 namespace {
@@ -39,7 +41,7 @@ QJsonObject defaultValues()
         music = QDir::homePath();
     }
     QJsonObject o;
-    o.insert(kTheme, QStringLiteral("light"));
+    o.insert(kTheme, QStringLiteral("warm-parchment"));
     o.insert(kYtDlp, QStringLiteral("yt-dlp"));
     o.insert(kDownloadDir, music);
     o.insert(kAudioQuality, QStringLiteral("best"));
@@ -148,8 +150,7 @@ void ConfigManager::load()
         }
     }
 
-    const QString theme = merged.value(kTheme).toString() == QLatin1String("dark")
-        ? QStringLiteral("dark") : QStringLiteral("light");
+    const QString theme = ThemeManager::normalizeThemeId(merged.value(kTheme).toString());
     merged.insert(kTheme, theme);
 
     const QString mode = merged.value(kDefaultMode).toString() == QLatin1String("video")
@@ -196,12 +197,12 @@ void ConfigManager::setString(const QString& key, const QString& value)
 
 QString ConfigManager::theme() const
 {
-    return getString(kTheme) == QLatin1String("dark") ? QStringLiteral("dark") : QStringLiteral("light");
+    return ThemeManager::normalizeThemeId(getString(kTheme));
 }
 
 void ConfigManager::setTheme(const QString& theme)
 {
-    const QString normalized = theme == QLatin1String("dark") ? QStringLiteral("dark") : QStringLiteral("light");
+    const QString normalized = ThemeManager::normalizeThemeId(theme);
     if (getString(kTheme) == normalized) {
         return;
     }

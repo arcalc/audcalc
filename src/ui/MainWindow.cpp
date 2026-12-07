@@ -1,6 +1,7 @@
 #include "ui/MainWindow.hpp"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QCloseEvent>
 #include <QDialog>
 #include <QFrame>
@@ -21,6 +22,7 @@
 #include <QVBoxLayout>
 
 #include "core/ConfigManager.hpp"
+#include "core/ThemeManager.h"
 #include "core/DatabaseManager.hpp"
 #include "core/DownloadManager.hpp"
 #include "core/ToolsManager.hpp"
@@ -114,12 +116,23 @@ void MainWindow::buildUi()
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
 
-    // Top bar with the language switcher.
+    // Top bar with quick theme switcher and language switcher.
     auto* topBar = new QWidget(central);
     topBar->setObjectName(QStringLiteral("topBar"));
     auto* topLayout = new QHBoxLayout(topBar);
     topLayout->setContentsMargins(12, 6, 12, 6);
+    topLayout->setSpacing(8);
     topLayout->addStretch(1);
+
+    auto* themeLabel = new QLabel(QStringLiteral("Theme:"), topBar);
+    themeLabel->setObjectName(QStringLiteral("statusLabel"));
+    m_themeCombo = new QComboBox(topBar);
+    m_themeCombo->setObjectName(QStringLiteral("themeQuickCombo"));
+    m_themeCombo->setToolTip(QStringLiteral("Switch application theme"));
+    populateThemeSwitcher();
+    topLayout->addWidget(themeLabel);
+    topLayout->addWidget(m_themeCombo);
+
     m_langButton = new QPushButton(topBar);
     m_langButton->setObjectName(QStringLiteral("languageButton"));
     m_langButton->setCursor(Qt::PointingHandCursor);
@@ -224,10 +237,30 @@ void MainWindow::connectSignals()
 {
     // Sidebar and buttons.
     connect(m_nav, &QListWidget::currentRowChanged, this, [this](int row) { onNavRow(row); });
-    connect(m_themeButton, &QPushButton::clicked, this, [this]() { toggleTheme(); });
+    connect(m_themeButton, &QPushButton::clicked, this, [this]() {
+        ThemeManager::instance().cycleTheme();
+    });
+    connect(m_themeCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (index < 0) {
+            return;
+        }
+        const QString id = m_themeCombo->itemData(index).toString();
+        if (!id.isEmpty() && id != ThemeManager::instance().currentThemeId()) {
+            ThemeManager::instance().applyTheme(id, true);
+        }
+    });
     connect(m_settingsButton, &QPushButton::clicked, this, [this]() { openSettings(); });
-    connect(&ConfigManager::instance(), &ConfigManager::themeChanged, this,
-            [this](const QString&) { updateThemeButton(); });
+    connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
+            [this](const ThemeDefinition& theme) {
+                const QSignalBlocker blocker(m_themeCombo);
+                const int idx = m_themeCombo->findData(theme.id);
+                if (idx >= 0) {
+                    m_themeCombo->setCurrentIndex(idx);
+                }
+                updateThemeButton();
+            });
+    connect(&ThemeManager::instance(), &ThemeManager::themesReloaded, this,
+            [this]() { populateThemeSwitcher(); });
 
     // Search, playlists and history -> playback and queue.
     connect(m_search, &SearchView::playNowRequested, m_playback, &PlaybackController::playTrackNow);
@@ -293,6 +326,9 @@ void MainWindow::connectSignals()
         m_playerBar->setPaused(false);
         m_nowPlaying->setTrack(track);
         m_nowPlaying->setPlaying(true);
+        if (m_playback->videoMode() && track.hasVideo) {
+            m_nav->setCurrentRow(kRowNowPlaying);
+        }
     });
     connect(m_playback, &PlaybackController::loadingChanged, m_playerBar, &PlayerBar::setLoading);
     connect(m_playback, &PlaybackController::pausedChanged, this, [this](bool paused) {
@@ -375,18 +411,25 @@ void MainWindow::restoreNavRow()
     m_nav->setCurrentRow(m_lastPageRow);
 }
 
-void MainWindow::toggleTheme()
+void MainWindow::populateThemeSwitcher()
 {
-    ConfigManager& cfg = ConfigManager::instance();
-    cfg.setTheme(cfg.theme() == QLatin1String("dark") ? QStringLiteral("light") : QStringLiteral("dark"));
-    cfg.save();
+    const QSignalBlocker blocker(m_themeCombo);
+    m_themeCombo->clear();
+    const ThemeManager& tm = ThemeManager::instance();
+    for (const ThemeDefinition& t : tm.themes()) {
+        m_themeCombo->addItem(ThemeManager::createSwatchIcon(t, 28, 14), t.name, t.id);
+    }
+    const int idx = m_themeCombo->findData(tm.currentThemeId());
+    if (idx >= 0) {
+        m_themeCombo->setCurrentIndex(idx);
+    }
 }
 
 void MainWindow::updateThemeButton()
 {
-    m_themeButton->setText(ConfigManager::instance().theme() == QLatin1String("dark")
-                               ? i18n("Switch to light theme")
-                               : i18n("Switch to dark theme"));
+    const ThemeDefinition current = ThemeManager::instance().currentTheme();
+    m_themeButton->setText(i18n("Next theme (%1)").arg(current.name));
+    m_themeButton->setToolTip(i18n("Cycle through built-in and custom themes"));
 }
 
 void MainWindow::openSettings()

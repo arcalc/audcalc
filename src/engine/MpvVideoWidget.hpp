@@ -2,6 +2,7 @@
 
 #include <QOpenGLWidget>
 #include <QPointer>
+#include <QString>
 
 #include "engine/MpvEngine.hpp"
 
@@ -16,6 +17,9 @@ class MpvVideoWidget : public QOpenGLWidget {
 public:
     explicit MpvVideoWidget(MpvEngine* engine, QWidget* parent = nullptr);
     ~MpvVideoWidget() override;
+
+signals:
+    void renderError(const QString& message);
 
 protected:
     void initializeGL() override;

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include <QFileInfo>
 #include <QTimer>
 
 #include "core/Translator.hpp"
@@ -173,11 +174,25 @@ QList<Track> SearchAggregator::merge(const SearchState& state) const
 void SearchAggregator::resolve(const Track& track, bool wantVideo, ResolveCallback callback)
 {
     if (track.source == Source::Local && track.webUrl.isLocalFile()) {
+        const QString localPath = track.webUrl.toLocalFile();
+        const QString ext = QFileInfo(localPath).suffix().toLower();
+        static const QStringList kVideoExts = {
+            QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("webm"),
+            QStringLiteral("avi"), QStringLiteral("mov"), QStringLiteral("m4v"),
+            QStringLiteral("ts"),  QStringLiteral("flv"), QStringLiteral("ogv")
+        };
+        const bool isVideo = track.hasVideo || kVideoExts.contains(ext);
         StreamInfo info;
-        info.audioUrl = track.webUrl.toLocalFile();
-        info.videoUrl = info.audioUrl;
+        info.audioUrl = localPath;
+        if (isVideo) {
+            info.videoUrl = localPath;
+        }
         info.durationMs = track.durationMs;
-        QTimer::singleShot(0, this, [callback, info, track]() { callback(info, track, QString()); });
+        Track resolvedTrack = track;
+        resolvedTrack.hasVideo = isVideo;
+        QTimer::singleShot(0, this, [callback, info, resolvedTrack]() {
+            callback(info, resolvedTrack, QString());
+        });
         return;
     }
     IProvider* p = provider(track.source);

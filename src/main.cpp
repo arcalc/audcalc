@@ -1,6 +1,5 @@
 #include <QApplication>
 #include <QCommandLineParser>
-#include <QFile>
 #include <QIcon>
 #include <QList>
 #include <QSurfaceFormat>
@@ -8,29 +7,17 @@
 #include <clocale>
 
 #include "core/ConfigManager.hpp"
-#include "core/Track.hpp"
+#include "core/ThemeManager.h"
 #include "core/ToolsManager.hpp"
+#include "core/Track.hpp"
 #include "core/Translator.hpp"
 #include "ui/MainWindow.hpp"
 
 #ifndef AUDCALC_VERSION
-#define AUDCALC_VERSION "1.0.0"
+#define AUDCALC_VERSION "1.7.0"
 #endif
 
 namespace {
-
-// Loads :/styles/light.qss or :/styles/dark.qss (see resources/resources.qrc).
-void applyTheme(QApplication& app, const QString& theme)
-{
-    const QString name = (theme == QLatin1String("dark")) ? QStringLiteral("dark") : QStringLiteral("light");
-    QFile file(QStringLiteral(":/styles/%1.qss").arg(name));
-    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        app.setStyleSheet(QString::fromUtf8(file.readAll()));
-    } else {
-        qWarning("audcalc: could not load theme '%s'", qPrintable(name));
-        app.setStyleSheet(QString());
-    }
-}
 
 void registerMetaTypes()
 {
@@ -52,7 +39,8 @@ int main(int argc, char* argv[])
     QGuiApplication::setApplicationDisplayName(QStringLiteral("audcalc"));
     QGuiApplication::setDesktopFileName(QStringLiteral("audcalc"));
 
-    // libmpv's render API needs a desktop OpenGL context.
+    // libmpv's render API needs a desktop OpenGL 3.3 Core context before QApplication
+    // so Qt6 does not select a non-OpenGL RHI backend on Wayland or Windows.
     QSurfaceFormat format;
     format.setRenderableType(QSurfaceFormat::OpenGL);
     format.setVersion(3, 3);
@@ -77,11 +65,16 @@ int main(int argc, char* argv[])
 
     audcalc::ConfigManager& config = audcalc::ConfigManager::instance();
     config.load();
-    audcalc::Translator::instance().setLanguage(config.language());   // English unless the user chose Arabic
+    audcalc::Translator::instance().setLanguage(config.language());
 
-    applyTheme(app, config.theme());
-    QObject::connect(&config, &audcalc::ConfigManager::themeChanged, &app,
-                     [&app](const QString& theme) { applyTheme(app, theme); });
+    audcalc::ThemeManager& themes = audcalc::ThemeManager::instance();
+    themes.restoreSavedTheme(config.theme());
+    QObject::connect(&config, &audcalc::ConfigManager::themeChanged, &themes,
+                     [&themes](const QString& themeId) {
+                         if (themes.currentThemeId() != audcalc::ThemeManager::normalizeThemeId(themeId)) {
+                             themes.applyTheme(themeId, true);
+                         }
+                     });
 
     audcalc::MainWindow window;
     window.show();

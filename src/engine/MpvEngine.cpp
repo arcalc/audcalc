@@ -3,11 +3,11 @@
 #include <algorithm>
 
 #include <QMetaObject>
+#include <QUrl>
 
 #include <clocale>
 
 #include "core/ConfigManager.hpp"
-#include "engine/YtDlpEngine.hpp"
 
 namespace audcalc {
 
@@ -40,46 +40,46 @@ int setStringList(mpv_handle* handle, const char* name, const QStringList& value
     return mpv_set_property(handle, name, MPV_FORMAT_NODE, &root);
 }
 
+bool isHttpUrl(const QString& target)
+{
+    return target.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
+        || target.startsWith(QLatin1String("https://"), Qt::CaseInsensitive);
+}
+
 } // namespace
 
 MpvEngine::MpvEngine(QObject* parent)
     : QObject(parent)
 {
-    // libmpv parses floating point options with the C numeric locale. Qt (and system locales such
-    // as Arabic) change it, which breaks option parsing, so reset it right before creating mpv.
+    // libmpv requires the C numeric locale strictly before mpv_create().
     std::setlocale(LC_NUMERIC, "C");
     m_mpv = mpv_create();
     if (!m_mpv) {
         m_lastError = QStringLiteral("Could not create the libmpv instance.");
+        qCritical("audcalc: mpv_create() returned null");
         return;
     }
 
     const auto opt = [this](const char* name, const char* value) {
-        mpv_set_option_string(m_mpv, name, value);
+        const int rc = mpv_set_option_string(m_mpv, name, value);
+        if (rc < 0) {
+            qWarning("audcalc: mpv_set_option_string(%s=%s) failed: %s",
+                     name, value, mpv_error_string(rc));
+        }
     };
+
     opt("vo", "libmpv");
     opt("idle", "yes");
-    opt("keep-open", "no");
-    opt("vid", "no");               // audio-only is the strict default: no video track is selected
-    opt("audio-display", "no");     // never treat cover art as video
-    opt("ytdl", "yes");   // ytdl_hook plays page URLs through yt-dlp
-    opt("ytdl-format", "bestaudio[ext=m4a]/bestaudio/best");
-    {
-        // Tell the hook exactly which yt-dlp to run (system-wide or in audcalc's local bin), and keep it
-        // away from direct stream URLs, which are loaded with explicit headers instead.
-        const auto quoted = [](const QByteArray& v) {
-            return QByteArrayLiteral("%") + QByteArray::number(v.size()) + QByteArrayLiteral("%") + v;
-        };
-        const QByteArray scriptOpts =
-            QByteArrayLiteral("ytdl_hook-ytdl_path=") + quoted(YtDlpEngine::resolveExecutable().toUtf8())
-            + QByteArrayLiteral(",ytdl_hook-exclude=")
-            + quoted(QByteArrayLiteral("%.googlevideo%.com|%.sndcdn%.com|%.bcbits%.com"));
-        mpv_set_option_string(m_mpv, "script-opts", scriptOpts.constData());
-    }
+    opt("keep-open", "yes");
+    opt("vid", "no");               // controlled by applyVideoState() once surface is ready
+    opt("aid", "auto");
+    opt("audio-display", "no");     // never treat embedded cover art as video
+    opt("ytdl", "no");              // PlaybackController / YtDlpEngine retains full stream control
     opt("input-default-bindings", "no");
     opt("input-vo-keyboard", "no");
     opt("osc", "no");
-    opt("terminal", "no");
+    opt("terminal", "yes");
+    opt("msg-level", "all=warn");
     opt("hwdec", "auto-safe");
     opt("network-timeout", "20");
     opt("cache", "yes");
@@ -88,9 +88,7 @@ MpvEngine::MpvEngine(QObject* parent)
     opt("mute", "no");
     opt("gapless-audio", "yes");
 
-    // Prefer PipeWire, PulseAudio, ALSA, WASAPI and CoreAudio, in that order. A driver this libmpv
-    // build does not contain is rejected when set, so only the available ones are kept; the
-    // trailing comma lets mpv fall back to any other driver ("auto").
+    // Prefer PipeWire, PulseAudio, ALSA, WASAPI and CoreAudio, with automatic fallback.
     QStringList drivers;
     for (const char* name : {"pipewire", "pulse", "alsa", "wasapi", "coreaudio"}) {
         if (mpv_set_option_string(m_mpv, "ao", name) >= 0) {
@@ -98,15 +96,23 @@ MpvEngine::MpvEngine(QObject* parent)
         }
     }
     if (!drivers.isEmpty()) {
-        mpv_set_option_string(m_mpv, "ao", (drivers.join(QLatin1Char(',')) + QLatin1Char(',')).toUtf8().constData());
+        const QByteArray aoList = (drivers.join(QLatin1Char(',')) + QLatin1Char(',')).toUtf8();
+        mpv_set_option_string(m_mpv, "ao", aoList.constData());
+        qInfo("audcalc: configured libmpv ao=%s", aoList.constData());
+    } else {
+        mpv_set_option_string(m_mpv, "ao", "auto");
     }
 
-    // Restore the saved volume (default 100).
-    m_volume = ConfigManager::instance().volume();
+    // Restore the saved volume (default 100) and ensure unmuted.
+    m_volume = std::clamp(ConfigManager::instance().volume(), 0, 100);
+    m_muted = false;
     mpv_set_option_string(m_mpv, "volume", QByteArray::number(m_volume).constData());
 
-    if (mpv_initialize(m_mpv) < 0) {
-        m_lastError = QStringLiteral("libmpv failed to initialize.");
+    const int initRc = mpv_initialize(m_mpv);
+    if (initRc < 0) {
+        m_lastError = QStringLiteral("libmpv failed to initialize: %1")
+                          .arg(QString::fromUtf8(mpv_error_string(initRc)));
+        qCritical("audcalc: %s", qPrintable(m_lastError));
         mpv_terminate_destroy(m_mpv);
         m_mpv = nullptr;
         return;
@@ -117,6 +123,7 @@ MpvEngine::MpvEngine(QObject* parent)
     mpv_observe_property(m_mpv, 0, "duration", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "pause", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG);
+    mpv_observe_property(m_mpv, 0, "eof-reached", MPV_FORMAT_FLAG);
 
     mpv_set_wakeup_callback(m_mpv, [](void* ctx) {
         static_cast<MpvEngine*>(ctx)->scheduleDrain();
@@ -159,10 +166,32 @@ void MpvEngine::drainEvents()
 void MpvEngine::handleEvent(const mpv_event* event)
 {
     switch (event->event_id) {
-    case MPV_EVENT_FILE_LOADED:
+    case MPV_EVENT_FILE_LOADED: {
         mpv_set_property_string(m_mpv, "start", "none");
+        // Verify whether the loaded file actually has a video stream (e.g. local files).
+        char* vcodec = mpv_get_property_string(m_mpv, "video-codec");
+        if (vcodec) {
+            const bool hasV = qstrlen(vcodec) > 0;
+            mpv_free(vcodec);
+            if (!m_fileHasVideo && hasV) {
+                m_fileHasVideo = true;
+            }
+        }
         applyVideoState();
         emit fileLoaded();
+        break;
+    }
+
+    case MPV_EVENT_COMMAND_REPLY:
+        if (event->error < 0) {
+            const QString err = QString::fromUtf8(mpv_error_string(event->error));
+            qWarning("audcalc: mpv async command failed: %s", qPrintable(err));
+            if (event->reply_userdata == 1) { // loadfile failed
+                m_hasFile = false;
+                m_lastError = err;
+                emit errorOccurred(err);
+            }
+        }
         break;
 
     case MPV_EVENT_END_FILE: {
@@ -171,8 +200,10 @@ void MpvEngine::handleEvent(const mpv_event* event)
             break;
         }
         if (end->reason == MPV_END_FILE_REASON_EOF) {
-            m_hasFile = false;
-            emit finished();
+            if (m_hasFile) {
+                m_hasFile = false;
+                emit finished();
+            }
         } else if (end->reason == MPV_END_FILE_REASON_ERROR) {
             m_hasFile = false;
             QString message = QString::fromUtf8(mpv_error_string(end->error));
@@ -180,6 +211,8 @@ void MpvEngine::handleEvent(const mpv_event* event)
                 message += QStringLiteral(": ") + m_lastIssue;
             }
             m_lastIssue.clear();
+            m_lastError = message;
+            qWarning("audcalc: MPV_EVENT_END_FILE error: %s", qPrintable(message));
             emit errorOccurred(message);
         }
         break;
@@ -197,6 +230,7 @@ void MpvEngine::handleEvent(const mpv_event* event)
         }
         if (level == QLatin1String("error") || level == QLatin1String("fatal")) {
             m_lastIssue = text;
+            qWarning("audcalc [mpv %s]: %s", qPrintable(level), qPrintable(text));
         }
         emit logMessage(level, text);
         break;
@@ -233,6 +267,14 @@ void MpvEngine::handleEvent(const mpv_event* event)
             if (prop->format == MPV_FORMAT_FLAG && prop->data) {
                 emit bufferingChanged(*static_cast<const int*>(prop->data) != 0);
             }
+        } else if (qstrcmp(prop->name, "eof-reached") == 0) {
+            if (prop->format == MPV_FORMAT_FLAG && prop->data) {
+                const bool eof = *static_cast<const int*>(prop->data) != 0;
+                if (eof && m_hasFile) {
+                    m_hasFile = false;
+                    emit finished();
+                }
+            }
         }
         break;
     }
@@ -242,7 +284,7 @@ void MpvEngine::handleEvent(const mpv_event* event)
     }
 }
 
-int MpvEngine::runCommand(const std::vector<QByteArray>& args)
+int MpvEngine::runCommandAsync(const std::vector<QByteArray>& args, quint64 userdata)
 {
     if (!m_mpv) {
         return MPV_ERROR_UNINITIALIZED;
@@ -253,12 +295,22 @@ int MpvEngine::runCommand(const std::vector<QByteArray>& args)
         argv.push_back(a.constData());
     }
     argv.push_back(nullptr);
-    return mpv_command(m_mpv, argv.data());
+    const int rc = mpv_command_async(m_mpv, userdata, argv.data());
+    if (rc < 0) {
+        const QString err = QString::fromUtf8(mpv_error_string(rc));
+        qWarning("audcalc: mpv_command_async(%s) failed: %s",
+                 args.empty() ? "" : args.front().constData(), qPrintable(err));
+        m_lastError = err;
+        emit errorOccurred(err);
+    }
+    return rc;
 }
 
 bool MpvEngine::load(const StreamInfo& stream, bool wantVideo, qint64 startMs)
 {
     if (!m_mpv) {
+        m_lastError = QStringLiteral("libmpv is not initialized.");
+        emit errorOccurred(m_lastError);
         return false;
     }
     const bool useVideo = wantVideo && stream.hasVideo();
@@ -266,6 +318,7 @@ bool MpvEngine::load(const StreamInfo& stream, bool wantVideo, qint64 startMs)
                                      : (stream.hasAudio() ? stream.audioUrl : stream.videoUrl);
     if (primary.isEmpty()) {
         m_lastError = QStringLiteral("The stream has no playable URL.");
+        emit errorOccurred(m_lastError);
         return false;
     }
 
@@ -273,24 +326,36 @@ bool MpvEngine::load(const StreamInfo& stream, bool wantVideo, qint64 startMs)
     if (useVideo && stream.hasAudio() && stream.audioUrl != stream.videoUrl) {
         externalAudio << stream.audioUrl;
     }
-    setStringList(m_mpv, "audio-files", externalAudio);
-    setStringList(m_mpv, "http-header-fields", stream.httpHeaders);
-
-    // Forward the exact User-Agent and Referer yt-dlp used to extract the URL (avoids HTTP 403).
-    QString userAgent = QStringLiteral("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                                       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36");
-    QString referrer;
-    for (const QString& header : stream.httpHeaders) {
-        if (header.startsWith(QLatin1String("User-Agent:"), Qt::CaseInsensitive)) {
-            userAgent = header.mid(11).trimmed();
-        } else if (header.startsWith(QLatin1String("Referer:"), Qt::CaseInsensitive)) {
-            referrer = header.mid(8).trimmed();
-        }
+    const int audioFilesRc = setStringList(m_mpv, "audio-files", externalAudio);
+    if (audioFilesRc < 0) {
+        qWarning("audcalc: set audio-files failed: %s", mpv_error_string(audioFilesRc));
     }
-    mpv_set_property_string(m_mpv, "user-agent", userAgent.toUtf8().constData());
-    mpv_set_property_string(m_mpv, "referrer", referrer.toUtf8().constData());
-    m_lastIssue.clear();
 
+    if (isHttpUrl(primary)) {
+        const int hdrRc = setStringList(m_mpv, "http-header-fields", stream.httpHeaders);
+        if (hdrRc < 0) {
+            qWarning("audcalc: set http-header-fields failed: %s", mpv_error_string(hdrRc));
+        }
+
+        // Forward the exact User-Agent and Referer yt-dlp used to extract the URL (avoids HTTP 403).
+        QString userAgent = QStringLiteral("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                                           "(KHTML, like Gecko) Chrome/124.0 Safari/537.36");
+        QString referrer;
+        for (const QString& header : stream.httpHeaders) {
+            if (header.startsWith(QLatin1String("User-Agent:"), Qt::CaseInsensitive)) {
+                userAgent = header.mid(11).trimmed();
+            } else if (header.startsWith(QLatin1String("Referer:"), Qt::CaseInsensitive)) {
+                referrer = header.mid(8).trimmed();
+            }
+        }
+        mpv_set_property_string(m_mpv, "user-agent", userAgent.toUtf8().constData());
+        mpv_set_property_string(m_mpv, "referrer", referrer.toUtf8().constData());
+    } else {
+        setStringList(m_mpv, "http-header-fields", QStringList());
+        mpv_set_property_string(m_mpv, "referrer", "");
+    }
+
+    m_lastIssue.clear();
     m_videoWanted = wantVideo;
     m_fileHasVideo = stream.hasVideo() && primary == stream.videoUrl;
 
@@ -298,52 +363,15 @@ bool MpvEngine::load(const StreamInfo& stream, bool wantVideo, qint64 startMs)
         ? QByteArray::number(static_cast<double>(startMs) / 1000.0, 'f', 3)
         : QByteArrayLiteral("none");
     mpv_set_property_string(m_mpv, "start", start.constData());
+    mpv_set_property_string(m_mpv, "aid", "auto");
+    mpv_set_property_string(m_mpv, "mute", m_muted ? "yes" : "no");
+    double vol = static_cast<double>(m_volume);
+    mpv_set_property(m_mpv, "volume", MPV_FORMAT_DOUBLE, &vol);
     mpv_set_property_string(m_mpv, "pause", "no");
     applyVideoState();
 
-    const int rc = runCommand({QByteArrayLiteral("loadfile"), primary.toUtf8(), QByteArrayLiteral("replace")});
+    const int rc = runCommandAsync({QByteArrayLiteral("loadfile"), primary.toUtf8(), QByteArrayLiteral("replace")}, 1);
     if (rc < 0) {
-        m_lastError = QString::fromUtf8(mpv_error_string(rc));
-        return false;
-    }
-    m_hasFile = true;
-    m_positionMs = startMs;
-    m_durationMs = 0;
-    m_lastEmittedPositionMs = -1000;
-    return true;
-}
-
-bool MpvEngine::loadPage(const QString& pageUrl, bool wantVideo, qint64 startMs)
-{
-    if (!m_mpv || pageUrl.isEmpty()) {
-        return false;
-    }
-    setStringList(m_mpv, "audio-files", QStringList());
-    setStringList(m_mpv, "http-header-fields", QStringList());
-    mpv_set_property_string(m_mpv, "referrer", "");
-
-    bool numeric = false;
-    const int height = ConfigManager::instance().preferredVideoQuality().toInt(&numeric);
-    const QByteArray format = wantVideo
-        ? (numeric && height > 0
-               ? QByteArrayLiteral("bestvideo[height<=?") + QByteArray::number(height) + QByteArrayLiteral("]+bestaudio/best")
-               : QByteArrayLiteral("bestvideo+bestaudio/best"))
-        : QByteArrayLiteral("bestaudio[ext=m4a]/bestaudio/best");
-    mpv_set_property_string(m_mpv, "ytdl-format", format.constData());
-
-    m_videoWanted = wantVideo;
-    m_fileHasVideo = wantVideo;
-    const QByteArray start = startMs > 0
-        ? QByteArray::number(static_cast<double>(startMs) / 1000.0, 'f', 3)
-        : QByteArrayLiteral("none");
-    mpv_set_property_string(m_mpv, "start", start.constData());
-    mpv_set_property_string(m_mpv, "pause", "no");
-    applyVideoState();
-    m_lastIssue.clear();
-
-    const int rc = runCommand({QByteArrayLiteral("loadfile"), pageUrl.toUtf8(), QByteArrayLiteral("replace")});
-    if (rc < 0) {
-        m_lastError = QString::fromUtf8(mpv_error_string(rc));
         return false;
     }
     m_hasFile = true;
@@ -369,13 +397,13 @@ void MpvEngine::resume()
 
 void MpvEngine::togglePause()
 {
-    runCommand({QByteArrayLiteral("cycle"), QByteArrayLiteral("pause")});
+    runCommandAsync({QByteArrayLiteral("cycle"), QByteArrayLiteral("pause")});
 }
 
 void MpvEngine::stop()
 {
-    runCommand({QByteArrayLiteral("stop")});
     m_hasFile = false;
+    runCommandAsync({QByteArrayLiteral("stop")});
     m_positionMs = 0;
     m_durationMs = 0;
 }
@@ -383,13 +411,13 @@ void MpvEngine::stop()
 void MpvEngine::seekAbsolute(qint64 ms)
 {
     const QByteArray seconds = QByteArray::number(static_cast<double>(std::max<qint64>(0, ms)) / 1000.0, 'f', 3);
-    runCommand({QByteArrayLiteral("seek"), seconds, QByteArrayLiteral("absolute")});
+    runCommandAsync({QByteArrayLiteral("seek"), seconds, QByteArrayLiteral("absolute")});
 }
 
 void MpvEngine::seekRelative(qint64 ms)
 {
     const QByteArray seconds = QByteArray::number(static_cast<double>(ms) / 1000.0, 'f', 3);
-    runCommand({QByteArrayLiteral("seek"), seconds, QByteArrayLiteral("relative")});
+    runCommandAsync({QByteArrayLiteral("seek"), seconds, QByteArrayLiteral("relative")});
 }
 
 void MpvEngine::setVolume(int percent)

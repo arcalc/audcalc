@@ -128,6 +128,7 @@ StreamInfo parseStream(const QJsonObject& root)
         }
     }
 
+    addHeaders(info.httpHeaders, root);
     info.durationMs = qRound64(root.value(QStringLiteral("duration")).toDouble() * 1000.0);
     info.expiresAt = expiry;
     return info;

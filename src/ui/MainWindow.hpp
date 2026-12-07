@@ -7,6 +7,7 @@
 #include "core/Track.hpp"
 
 class QCloseEvent;
+class QComboBox;
 class QFrame;
 class QLabel;
 class QListWidget;
@@ -48,7 +49,7 @@ private:
     void onNavRow(int row);
     void showPage(QWidget* page, int navRow);
     void restoreNavRow();
-    void toggleTheme();
+    void populateThemeSwitcher();
     void updateThemeButton();
     void openSettings();
     void saveToPlaylist(const QList<Track>& tracks);
@@ -77,6 +78,7 @@ private:
     DownloadsView*  m_downloadsView = nullptr;
     QueuePanel*     m_queuePanel = nullptr;
     PlayerBar*      m_playerBar = nullptr;
+    QComboBox*      m_themeCombo = nullptr;
     QPushButton*    m_themeButton = nullptr;
     QPushButton*    m_settingsButton = nullptr;
     QPushButton*    m_langButton = nullptr;

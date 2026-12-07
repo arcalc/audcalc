@@ -9,16 +9,21 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QDesktopServices>
+#include <QDir>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QTabWidget>
 #include <QTextBrowser>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
 #include "core/ConfigManager.hpp"
+#include "core/ThemeManager.h"
 #include "core/DownloadFormats.hpp"
 #include "core/ToolsManager.hpp"
 #include "core/Translator.hpp"
@@ -60,8 +65,12 @@ SettingsDialog::SettingsDialog(ToolsManager* tools, UpdateChecker* updates, QWid
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     root->addWidget(buttons);
+    m_initialThemeId = ThemeManager::instance().currentThemeId();
     connect(buttons, &QDialogButtonBox::accepted, this, [this]() { applyAndAccept(); });
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::rejected, this, [this]() {
+        ThemeManager::instance().applyTheme(m_initialThemeId, true);
+        reject();
+    });
 
     const auto updateLanguageButton = [this]() {
         m_languageButton->setText(Translator::instance().isArabic() ? QStringLiteral("English")
@@ -91,11 +100,64 @@ QWidget* SettingsDialog::buildGeneralTab()
 
     form->addRow(sectionLabel(QStringLiteral("Appearance and playback"), page));
 
-    m_theme = new QComboBox(page);
-    m_theme->addItem(QStringLiteral("Light (Warm Parchment and Antique Gold)"), QStringLiteral("light"));
-    m_theme->addItem(QStringLiteral("Dark (Deep Navy and Cerulean)"), QStringLiteral("dark"));
-    selectData(m_theme, cfg.theme());
-    form->addRow(QStringLiteral("Theme:"), m_theme);
+    auto* themeBox = new QVBoxLayout;
+    themeBox->setSpacing(6);
+
+    m_themeList = new QListWidget(page);
+    m_themeList->setIconSize(QSize(44, 18));
+    m_themeList->setMinimumHeight(185);
+    m_themeList->setMaximumHeight(220);
+
+    const auto populateThemes = [this]() {
+        const QSignalBlocker blocker(m_themeList);
+        m_themeList->clear();
+        const ThemeManager& tm = ThemeManager::instance();
+        const QString activeId = tm.currentThemeId();
+        for (const ThemeDefinition& t : tm.themes()) {
+            const QString modeTag = t.isDark ? QStringLiteral("Dark") : QStringLiteral("Light");
+            auto* item = new QListWidgetItem(
+                ThemeManager::createSwatchIcon(t, 44, 18),
+                QStringLiteral("%1  [%2]").arg(t.name, modeTag),
+                m_themeList);
+            item->setData(Qt::UserRole, t.id);
+            m_themeList->addItem(item);
+            if (t.id == activeId) {
+                m_themeList->setCurrentItem(item);
+            }
+        }
+    };
+    populateThemes();
+
+    connect(m_themeList, &QListWidget::currentItemChanged, this, [](QListWidgetItem* current) {
+        if (!current) {
+            return;
+        }
+        const QString id = current->data(Qt::UserRole).toString();
+        if (!id.isEmpty()) {
+            ThemeManager::instance().applyTheme(id, false);
+        }
+    });
+
+    auto* themeBtnRow = new QHBoxLayout;
+    auto* openThemesDir = new QPushButton(QStringLiteral("Custom Themes Folder..."), page);
+    auto* reloadThemesBtn = new QPushButton(QStringLiteral("Reload Themes"), page);
+    themeBtnRow->addWidget(openThemesDir);
+    themeBtnRow->addWidget(reloadThemesBtn);
+    themeBtnRow->addStretch(1);
+
+    connect(openThemesDir, &QPushButton::clicked, this, []() {
+        const QString dir = ThemeManager::customThemesDir();
+        QDir().mkpath(dir);
+        QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+    });
+    connect(reloadThemesBtn, &QPushButton::clicked, this, [populateThemes]() {
+        ThemeManager::instance().reloadThemes();
+        populateThemes();
+    });
+
+    themeBox->addWidget(m_themeList);
+    themeBox->addLayout(themeBtnRow);
+    form->addRow(QStringLiteral("Theme:"), themeBox);
 
     m_languageButton = new QPushButton(page);
     m_languageButton->setToolTip(QStringLiteral("Switch language / تبديل اللغة"));
@@ -377,7 +439,11 @@ void SettingsDialog::applyAndAccept()
     cfg.setDefaultMode(m_defaultMode->currentData().toString());
     cfg.setDownloadFormat(m_downloadFormat->currentData().toString());
     cfg.setSmartFilter(m_smartFilter->isChecked());
-    cfg.setTheme(m_theme->currentData().toString());
+    if (QListWidgetItem* item = m_themeList->currentItem()) {
+        const QString id = item->data(Qt::UserRole).toString();
+        ThemeManager::instance().applyTheme(id, true);
+        cfg.setTheme(id);
+    }
     cfg.save();
     accept();
 }

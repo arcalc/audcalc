@@ -27,13 +27,9 @@ public:
     mpv_handle* handle() const { return m_mpv; }
     QString lastError() const { return m_lastError; }
 
-    // Loads a stream. In video mode the video URL is used (plus the separate
-    // audio URL when present); otherwise the audio URL. startMs resumes at a position.
+    // Loads a stream or local file. In video mode the video URL is used (plus the
+    // separate audio URL via audio-files when present); otherwise the audio URL.
     bool load(const StreamInfo& stream, bool wantVideo, qint64 startMs = 0);
-
-    // Plays a page URL (YouTube, YouTube Music, SoundCloud) through mpv's own ytdl_hook, which runs
-    // yt-dlp. ytdl-format is bestaudio in audio-only mode and bestvideo+bestaudio in video mode.
-    bool loadPage(const QString& pageUrl, bool wantVideo, qint64 startMs = 0);
 
     void pause();
     void resume();
@@ -81,7 +77,7 @@ private:
     void drainEvents();
     void handleEvent(const mpv_event* event);
     void applyVideoState();
-    int runCommand(const std::vector<QByteArray>& args);
+    int runCommandAsync(const std::vector<QByteArray>& args, quint64 userdata = 0);
 
     mpv_handle*       m_mpv = nullptr;
     std::atomic_bool  m_wakePending{false};

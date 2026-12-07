@@ -35,6 +35,7 @@ PlaybackController::PlaybackController(QueueManager* queue, SearchAggregator* ag
 
     const ConfigManager& cfg = ConfigManager::instance();
     m_engine->setVolume(cfg.volume());
+    m_engine->setMuted(false);
     // Audio-only is the default (ConfigManager::defaultMode() is "audio" until the user
     // switches to Video); the last choice is persisted across sessions.
     m_videoMode = cfg.defaultMode() == QLatin1String("video");
@@ -100,8 +101,6 @@ void PlaybackController::playIndexInternal(int index, bool recordHistory)
     m_failedUids.clear();
     m_fallbackDepth = 0;
     m_historyLogged = false;
-    m_hookFailed = false;
-    m_usingHook = false;
 
     if (m_videoAvailable != m_current.hasVideo) {
         m_videoAvailable = m_current.hasVideo;
@@ -143,22 +142,9 @@ void PlaybackController::startCurrent(qint64 startMs)
         emit errorMessage(m_engine->lastError());
         return;
     }
-    const bool hookSource = m_current.source == Source::YouTube || m_current.source == Source::YouTubeMusic
-                            || m_current.source == Source::SoundCloud;
-    if (!m_hookFailed && hookSource && m_current.webUrl.scheme().startsWith(QLatin1String("http"))) {
-        // First choice: let mpv's ytdl_hook (yt-dlp) open the page URL directly.
-        ++m_generation;
-        setLoading(true);
-        if (m_engine->loadPage(m_current.webUrl.toString(QUrl::FullyEncoded), wantsVideo(), startMs)) {
-            m_usingHook = true;
-            m_resolvedVia = m_current;
-            emit sourceInfoChanged(describeSource(m_current));
-            return;
-        }
-    }
-    m_usingHook = false;
 
-    // Fallback: resolve direct stream URLs with yt-dlp and load them with the forwarded headers.
+    // Always resolve through SearchAggregator / YtDlpEngine so PlaybackController
+    // retains full control over stream URLs, separate audio/video tracks, and HTTP headers.
     const quint64 generation = ++m_generation;
     const bool wantVideo = wantsVideo();
     setLoading(true);
@@ -185,11 +171,12 @@ void PlaybackController::onResolved(quint64 generation, bool wantVideo, qint64 s
     }
 
     m_resolvedVia = via;
-    if (m_videoAvailable != via.hasVideo) {
-        m_videoAvailable = via.hasVideo;
+    const bool hasVideo = via.hasVideo && info.hasVideo();
+    if (m_videoAvailable != hasVideo) {
+        m_videoAvailable = hasVideo;
         emit videoAvailabilityChanged(m_videoAvailable);
     }
-    if (!m_engine->load(info, wantVideo && via.hasVideo, startMs)) {
+    if (!m_engine->load(info, wantVideo && hasVideo, startMs)) {
         handleFailure(m_engine->lastError(), startMs);
         return;
     }
@@ -205,7 +192,7 @@ void PlaybackController::handleFailure(const QString& reason, qint64 startMs)
         m_failedUids.insert(m_resolvedVia.uid());
     }
 
-    if (m_fallbackDepth < kMaxFallbacks) {
+    if (m_fallbackDepth < kMaxFallbacks && m_current.source != Source::Local) {
         ++m_fallbackDepth;
         const quint64 generation = ++m_generation;
         const bool wantVideo = wantsVideo();
@@ -263,14 +250,6 @@ void PlaybackController::onEngineFinished()
 void PlaybackController::onEngineError(const QString& message)
 {
     if (!m_hasCurrent) {
-        return;
-    }
-    if (m_usingHook) {
-        // The yt-dlp hook could not open it: retry with a directly resolved stream at the same position.
-        m_usingHook = false;
-        m_hookFailed = true;
-        emit sourceInfoChanged(i18n("The yt-dlp hook failed, trying a direct stream..."));
-        startCurrent(m_engine->positionMs());
         return;
     }
     handleFailure(message, m_engine->positionMs());

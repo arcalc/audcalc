@@ -81,8 +81,6 @@ private:
     bool    m_videoAvailable = true;
     bool    m_loading = false;
     bool    m_historyLogged = false;
-    bool    m_usingHook = false;   // current file was started through mpv's ytdl_hook
-    bool    m_hookFailed = false;  // the hook failed for this track: use direct yt-dlp streams
 
     quint64 m_generation = 0;
     int     m_fallbackDepth = 0;
