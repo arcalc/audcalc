@@ -255,12 +255,14 @@ Track YtDlpEngine::trackFromJson(const QJsonObject& obj, Source hint)
         return Track();
     }
 
+    const QString rawUploader = obj.value(QStringLiteral("uploader")).toString();
+    const QString rawChannel = obj.value(QStringLiteral("channel")).toString();
     QString artist = obj.value(QStringLiteral("artist")).toString();
     if (artist.isEmpty()) {
-        artist = obj.value(QStringLiteral("uploader")).toString();
+        artist = rawUploader;
     }
     if (artist.isEmpty()) {
-        artist = obj.value(QStringLiteral("channel")).toString();
+        artist = rawChannel;
     }
 
     Track t;
@@ -269,6 +271,15 @@ Track YtDlpEngine::trackFromJson(const QJsonObject& obj, Source hint)
     t.title = title.trimmed();
     t.artist = stripTopic(artist);
     t.album = obj.value(QStringLiteral("album")).toString();
+    const QJsonArray cats = obj.value(QStringLiteral("categories")).toArray();
+    if (!cats.isEmpty()) {
+        t.category = cats.first().toString();
+    }
+    if (t.category.isEmpty()
+        && (rawUploader.endsWith(QLatin1String(" - Topic")) || rawChannel.endsWith(QLatin1String(" - Topic"))
+            || !obj.value(QStringLiteral("track")).toString().isEmpty())) {
+        t.category = QStringLiteral("Music");
+    }
     t.isrc = obj.value(QStringLiteral("isrc")).toString();
     t.durationMs = qRound64(obj.value(QStringLiteral("duration")).toDouble() * 1000.0);
 
@@ -701,7 +712,7 @@ QString cleanVttText(const QString& raw)
     QStringList out;
     QString prev;
     static const QRegularExpression tagRe(QStringLiteral("<[^>]+>"));
-    static const QRegularExpression tsRe(QStringLiteral("^\d{2}:\d{2}[:.]\d{2}"));
+    static const QRegularExpression tsRe(QStringLiteral(R"(^\d{2}:\d{2}[:.]\d{2})"));
     for (QString line : lines) {
         line = line.trimmed();
         if (line.isEmpty() || line.startsWith(QLatin1String("WEBVTT"))

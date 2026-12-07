@@ -40,6 +40,11 @@ SearchAggregator::SearchAggregator(QObject* parent)
 {
 }
 
+SpotifyProvider* SearchAggregator::spotify() const
+{
+    return qobject_cast<SpotifyProvider*>(m_spotify);
+}
+
 IProvider* SearchAggregator::provider(Source source) const
 {
     switch (source) {

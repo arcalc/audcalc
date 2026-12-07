@@ -9,6 +9,7 @@
 
 #include "core/ConfigManager.hpp"
 #include "core/DatabaseManager.hpp"
+#include "providers/ContentFilter.hpp"
 
 namespace audcalc {
 
@@ -83,6 +84,10 @@ DownloadManager::Item* DownloadManager::findMutable(int id)
 int DownloadManager::enqueue(const Track& track, const QString& format, const QString& subfolder, int groupId)
 {
     if (!track.isValid()) {
+        return 0;
+    }
+    if (filter::isMusicTrack(track)) {
+        emit blockedMessage(filter::blockedMessage());
         return 0;
     }
     Item it;

@@ -336,6 +336,8 @@ void MainWindow::connectSignals()
                                     : i18n("Installing system packages failed: %1").arg(output), 15000);
     });
     connect(&Translator::instance(), &Translator::languageChanged, this, [this]() { retranslateAll(); });
+    connect(m_downloads, &DownloadManager::blockedMessage, this,
+            [this](const QString& msg) { statusBar()->showMessage(msg, 10000); });
     connect(m_downloads, &DownloadManager::finished, this, [this](int id, bool ok) {
         const DownloadManager::Item* it = m_downloads->item(id);
         if (!it) {

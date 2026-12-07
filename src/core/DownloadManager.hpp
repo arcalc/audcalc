@@ -69,6 +69,7 @@ signals:
     void groupAdded(int id);
     void cleared();
     void finished(int id, bool ok);
+    void blockedMessage(const QString& message);
 
 private:
     Item* findMutable(int id);

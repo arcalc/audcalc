@@ -159,6 +159,7 @@ void ConfigManager::load()
         }
     }
 
+    merged.insert(kSmartFilter, true);
     const QString theme = ThemeManager::normalizeThemeId(merged.value(kTheme).toString());
     merged.insert(kTheme, theme);
 
@@ -297,8 +298,8 @@ bool ConfigManager::autoQueueRelated() const { return getBool(kAutoQueue); }
 void ConfigManager::setAutoQueueRelated(bool on) { setBool(kAutoQueue, on); }
 bool ConfigManager::clipboardWatch() const { return m_data.value(kClipboard).toBool(true); }
 void ConfigManager::setClipboardWatch(bool on) { setBool(kClipboard, on); }
-bool ConfigManager::smartFilter() const { return m_data.value(kSmartFilter).toBool(true); }
-void ConfigManager::setSmartFilter(bool on) { setBool(kSmartFilter, on); }
+bool ConfigManager::smartFilter() const { return true; }
+void ConfigManager::setSmartFilter(bool) { setBool(kSmartFilter, true); }
 bool ConfigManager::dependencyCheck() const { return m_data.value(kDepCheck).toBool(true); }
 void ConfigManager::setDependencyCheck(bool on) { setBool(kDepCheck, on); }
 bool ConfigManager::noticeAccepted() const { return getBool(kNotice); }

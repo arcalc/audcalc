@@ -77,6 +77,7 @@ struct Track {
     QString title;
     QString artist;
     QString album;
+    QString category;           // e.g. "Music" from yt-dlp categories / - Topic
     QString isrc;               // used for Spotify bridging
     qint64  durationMs = 0;
     QUrl    webUrl;             // canonical page URL (what yt-dlp / mpv open)
@@ -108,6 +109,7 @@ struct Track {
             {QStringLiteral("title"), title},
             {QStringLiteral("artist"), artist},
             {QStringLiteral("album"), album},
+            {QStringLiteral("category"), category},
             {QStringLiteral("isrc"), isrc},
             {QStringLiteral("durationMs"), durationMs},
             {QStringLiteral("webUrl"), webUrl.toString()},
@@ -124,6 +126,7 @@ struct Track {
         t.title      = o.value(QStringLiteral("title")).toString();
         t.artist     = o.value(QStringLiteral("artist")).toString();
         t.album      = o.value(QStringLiteral("album")).toString();
+        t.category   = o.value(QStringLiteral("category")).toString();
         t.isrc       = o.value(QStringLiteral("isrc")).toString();
         t.durationMs = static_cast<qint64>(o.value(QStringLiteral("durationMs")).toDouble());
         t.webUrl     = QUrl(o.value(QStringLiteral("webUrl")).toString());

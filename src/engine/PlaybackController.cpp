@@ -8,6 +8,7 @@
 #include "core/ConfigManager.hpp"
 #include "core/DatabaseManager.hpp"
 #include "core/Translator.hpp"
+#include "providers/ContentFilter.hpp"
 
 namespace audcalc {
 
@@ -216,6 +217,31 @@ void PlaybackController::playNextInQueue(const Track& track)
 
 void PlaybackController::startCurrent(qint64 startMs)
 {
+    if (filter::isMusicTrack(m_current)) {
+        setLoading(false);
+        emit errorMessage(filter::blockedMessage());
+        emit sourceInfoChanged(filter::blockedMessage());
+        ++m_consecutiveFailures;
+        if (m_consecutiveFailures < kMaxConsecutiveFailures) {
+            if (m_playingFromQueue) {
+                const int n = m_queue->nextIndex(false);
+                if (n >= 0 && n != m_queue->currentIndex()) {
+                    playIndexInternal(n, true);
+                    return;
+                }
+            } else {
+                const int n = nextContextIndex(false);
+                if (n >= 0 && n != m_contextIndex) {
+                    playContextIndexInternal(n, true);
+                    return;
+                }
+            }
+        }
+        m_consecutiveFailures = 0;
+        m_engine->stop();
+        emit stopped();
+        return;
+    }
     if (!m_engine->isValid()) {
         setLoading(false);
         emit errorMessage(m_engine->lastError());

@@ -7,13 +7,24 @@
 
 namespace audcalc::filter {
 
-// True if a result title should be hidden by the smart filter:
-//  - any title containing the word "music" in many languages, unless it also says
-//    "without music" / "no music" (e.g. بدون موسيقى, acapella, vocals only);
-//  - any title containing mahraganat or mawwal words (مهرجان, مواويل, mahragan, ...).
+// Mandatory, non-optional music filter across search, playlists, playback, and downloads.
+// Detects Arabic and English music tracks, songs, music videos, remixes, instrumentals,
+// albums, YouTube Music / - Topic channels, and Spotify songs while preserving Quran
+// recitations, Islamic lectures, podcasts, audiobooks, news, and educational/tech content.
 bool shouldHide(const QString& title);
 
-// Applies the filter when it is enabled in the settings.
+bool isMusicMetadata(const QString& title,
+                     const QString& artist = QString(),
+                     const QString& album = QString(),
+                     const QString& category = QString(),
+                     Source source = Source::Local);
+
+bool isMusicTrack(const Track& track);
+
+// Unconditionally strips any music tracks from `tracks`.
 QList<Track> apply(const QList<Track>& tracks);
+
+// Localized notice shown whenever music playback or download is blocked.
+QString blockedMessage();
 
 } // namespace audcalc::filter

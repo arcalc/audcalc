@@ -14,6 +14,8 @@
 
 namespace audcalc {
 
+class SpotifyProvider;
+
 // Owns yt-dlp and all providers. Searches every source concurrently (async
 // signals/callbacks), merges and de-duplicates results, resolves streams and
 // finds an alternative source when a stream fails.
@@ -26,6 +28,7 @@ public:
     explicit SearchAggregator(QObject* parent = nullptr);
 
     YtDlpEngine* ytDlp() const { return m_ytdlp; }
+    SpotifyProvider* spotify() const;
     IProvider* provider(Source source) const;
 
     // Starts a concurrent search; results arrive through partialResults() and

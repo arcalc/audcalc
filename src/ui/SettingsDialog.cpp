@@ -197,10 +197,7 @@ QWidget* SettingsDialog::buildGeneralTab()
     selectData(m_downloadFormat, cfg.downloadFormat());
     form->addRow(QStringLiteral("Default download format:"), m_downloadFormat);
 
-    m_smartFilter = new QCheckBox(QStringLiteral("Smart filter: hide results that say \"music\" or are mahraganat / mawwal"), page);
-    m_smartFilter->setChecked(cfg.smartFilter());
-    m_smartFilter->setToolTip(QStringLiteral("Titles that say \"without music\" (for example: بدون موسيقى) are always shown."));
-    form->addRow(m_smartFilter);
+
 
     m_normalizeAudio = new QCheckBox(i18n("Normalize volume across sources (loudnorm)"), page);
     m_normalizeAudio->setChecked(cfg.normalizeAudio());
@@ -466,7 +463,6 @@ void SettingsDialog::applyAndAccept()
     cfg.setPreferredVideoQuality(m_videoQuality->currentData().toString());
     cfg.setDefaultMode(m_defaultMode->currentData().toString());
     cfg.setDownloadFormat(m_downloadFormat->currentData().toString());
-    cfg.setSmartFilter(m_smartFilter->isChecked());
     cfg.setNormalizeAudio(m_normalizeAudio->isChecked());
     cfg.setMinimizeToTray(m_minimizeToTray->isChecked());
     cfg.setSpotifyClientId(m_spotifyId->text());

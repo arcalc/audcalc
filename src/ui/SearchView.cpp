@@ -24,6 +24,7 @@
 #include "core/ConfigManager.hpp"
 #include "core/DatabaseManager.hpp"
 #include "core/Translator.hpp"
+#include "providers/ContentFilter.hpp"
 #include "providers/SpotifyProvider.hpp"
 #include "ui/DownloadButton.hpp"
 #include "ui/UiUtils.hpp"
@@ -465,11 +466,16 @@ void SearchView::showPasteLinkDialog()
     bool playlistRequested = false;
 
     // Shows the loaded tracks (and reveals "Download Playlist" for playlists).
-    const auto show = [&, alive](const QString& title, bool isPlaylist, const QList<Track>& tracks) {
+    const auto show = [&, alive](const QString& title, bool isPlaylist, const QList<Track>& rawTracks) {
         if (!*alive) {
             return;
         }
         loadButton->setEnabled(true);
+        const QList<Track> tracks = filter::apply(rawTracks);
+        if (tracks.isEmpty() && !rawTracks.isEmpty()) {
+            status->setText(filter::blockedMessage());
+            return;
+        }
         for (const Track& t : tracks) {
             ui::addTrackItem(tree, t);
         }

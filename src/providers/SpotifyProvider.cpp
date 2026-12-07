@@ -133,7 +133,7 @@ quint64 SpotifyProvider::search(const QString& query, int limit, SearchCallback 
     const quint64 reqId = m_nextRequestId++;
 
     // Direct Spotify URL or URI support
-    static const QRegularExpression spRe(QStringLiteral("(?:open\.spotify\.com/|spotify:)(track|album|playlist)[/:]([A-Za-z0-9]+)"));
+    static const QRegularExpression spRe(QStringLiteral(R"((?:open\.spotify\.com/|spotify:)(track|album|playlist)[/:]([A-Za-z0-9]+))"));
     const QRegularExpressionMatch m = spRe.match(trimmed);
     if (m.hasMatch()) {
         const QString type = m.captured(1);

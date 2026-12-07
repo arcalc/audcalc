@@ -242,6 +242,7 @@ const QHash<QString, QString>& arabicMap()
         {QStringLiteral("required"), QString::fromUtf8("مطلوب")},
         {QStringLiteral("All Sources"), QString::fromUtf8("كل المصادر")},
         {QStringLiteral("General"), QString::fromUtf8("عام")},
+        {QStringLiteral("Music content is blocked and cannot be displayed or played."), QString::fromUtf8("محتوى الموسيقى محظور إجبارياً ولا يمكن عرضه أو تشغيله.")},
         {QStringLiteral("Favorites"), QString::fromUtf8("المفضلة")},
         {QStringLiteral("Add to Favorites"), QString::fromUtf8("إضافة إلى المفضلة")},
         {QStringLiteral("Remove from Favorites"), QString::fromUtf8("إزالة من المفضلة")},

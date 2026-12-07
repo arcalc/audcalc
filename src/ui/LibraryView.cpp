@@ -32,6 +32,7 @@
 #include "core/Translator.hpp"
 #include "engine/YtDlpEngine.hpp"
 #include "providers/SearchAggregator.hpp"
+#include "providers/ContentFilter.hpp"
 #include "providers/SpotifyProvider.hpp"
 #include "ui/UiUtils.hpp"
 
@@ -300,6 +301,7 @@ void LibraryView::loadTracks()
         m_status->setText(tracks.isEmpty() ? i18n("No tracks played yet.") : i18n("%1 recently played.").arg(tracks.size()));
     }
 
+    tracks = filter::apply(tracks);
     m_visibleTracks = tracks;
     for (const Track& t : tracks) {
         ui::addTrackItem(m_tree, t);
@@ -521,8 +523,14 @@ void LibraryView::importPlaylistUrl()
     static const QRegularExpression spRe(QStringLiteral("(?:open\\.spotify\\.com/|spotify:)(album|playlist)[/:]([A-Za-z0-9]+)"));
     const QRegularExpressionMatch spMatch = spRe.match(urlText);
     if (spMatch.hasMatch() && m_aggregator->spotify()) {
-        const auto cb = [this](const QString& title, const QList<Track>& tracks, const QString& err) {
+        const auto cb = [this](const QString& title, const QList<Track>& rawTracks, const QString& err) {
+            const QList<Track> tracks = filter::apply(rawTracks);
             if (!err.isEmpty() || tracks.isEmpty()) {
+                if (err.isEmpty() && !rawTracks.isEmpty()) {
+                    QMessageBox::warning(this, i18n("Import Playlist"), filter::blockedMessage());
+                    loadTracks();
+                    return;
+                }
                 QMessageBox::warning(this, i18n("Import Playlist"), err.isEmpty() ? i18n("No tracks found.") : err);
                 loadTracks();
                 return;
@@ -543,7 +551,13 @@ void LibraryView::importPlaylistUrl()
     }
 
     m_aggregator->ytDlp()->inspectUrl(QUrl(urlText), [this](const YtDlpEngine::InspectResult& res, const QString& err) {
-        if (!err.isEmpty() || res.tracks.isEmpty()) {
+        const QList<Track> tracks = filter::apply(res.tracks);
+        if (!err.isEmpty() || tracks.isEmpty()) {
+            if (err.isEmpty() && !res.tracks.isEmpty()) {
+                QMessageBox::warning(this, i18n("Import Playlist"), filter::blockedMessage());
+                loadTracks();
+                return;
+            }
             QMessageBox::warning(this, i18n("Import Playlist"), err.isEmpty() ? i18n("No tracks found.") : err);
             loadTracks();
             return;
@@ -551,7 +565,7 @@ void LibraryView::importPlaylistUrl()
         const QString name = res.title.isEmpty() ? i18n("Imported Playlist") : res.title;
         const qint64 pid = DatabaseManager::instance().createPlaylist(name);
         if (pid > 0) {
-            DatabaseManager::instance().addTracksToPlaylist(pid, res.tracks);
+            DatabaseManager::instance().addTracksToPlaylist(pid, tracks);
             reloadPlaylists();
         }
     });
