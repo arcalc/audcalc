@@ -82,6 +82,24 @@ cmake --build build --config Release
 
 Put `libmpv-2.dll` and `yt-dlp.exe` next to `audcalc.exe`, or run `packaging\windows\build_windows.ps1` to deploy everything with `windeployqt6`. `packaging\windows\installer.iss` builds the Inno Setup installer.
 
+
+## Android Mobile App (`mobile/` — `audcalc Mobile v2.5.0`)
+
+A native Android companion app built with **Kotlin, Jetpack Compose, Material 3, AndroidX Media3 (ExoPlayer), and Room SQLite** (`minSdk 26` / Android 8.0+, `targetSdk 35`):
+
+- **Direct APK Download:** Grab `audcalc-v2.5.0-android.apk` from [GitHub Releases](https://github.com/arcalc/audcalc/releases/latest) (built automatically by `.github/workflows/build-mobile-apk.yml`).
+- **Unified Search & Streaming:** Concurrent Innertube (YouTube / YouTube Music), SoundCloud, and Spotify search with ISRC/duration track bridging, explicit search-button trigger (no auto-search while typing), and 50-item clickable search history.
+- **Background Playback, Video & PiP:** `MediaSessionService` notification controls, Audio/Video mode toggle, Picture-in-Picture (PiP), 10-band Equalizer (`32Hz–16kHz` + Preamp + 8 presets), speed (`0.5x–2.0x`), sleep timer, and synced LRC lyrics/captions.
+- **Library, Offline Downloads & Themes:** Room SQLite Favorites, Playlists (`.m3u8` import/export), History, Device Media scan, MP3/M4A/OPUS/FLAC/MP4 downloads with instant offline playback, all 12 built-in themes + custom `.json` theme import, bilingual Arabic/English RTL/LTR UI, and mandatory non-optional music blocking.
+
+### Build Android APK Locally
+
+```bash
+cd mobile
+gradle assembleRelease   # or ./gradlew assembleRelease when wrapper jar is generated
+# Output: mobile/app/build/outputs/apk/release/app-release.apk
+```
+
 ## Layout
 
 ```
@@ -98,6 +116,8 @@ src/ui/         MainWindow, SearchView, LibraryView, QueuePanel, PlayerBar, NowP
 resources/      resources.qrc, styles/light.qss, styles/dark.qss, icons/audcalc.svg
 packaging/      linux (PKGBUILD, .desktop), windows (build_windows.ps1, installer.iss)
 website/        index.html
+mobile/         Native Android app (Kotlin, Jetpack Compose, Media3, Room)
+.github/        GitHub Actions APK build workflow
 ```
 
 Resource paths are `:/styles/light.qss` and `:/styles/dark.qss`.
