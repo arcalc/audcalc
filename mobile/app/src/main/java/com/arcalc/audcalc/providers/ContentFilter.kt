@@ -29,6 +29,17 @@ object ContentFilter {
         opts
     )
 
+    fun isMusicQuery(query: String): Boolean {
+        val q = query.trim()
+        if (q.isEmpty()) return false
+        if (withoutMusic.containsMatchIn(q)) return false
+        if (mahraganat.containsMatchIn(q)) return true
+        if (musicWords.containsMatchIn(q)) return true
+        if (safeNonMusic.containsMatchIn(q)) return false
+        if (musicIndicators.containsMatchIn(q)) return true
+        return false
+    }
+
     fun isMusicTrack(track: Track): Boolean {
         val combined = "${track.title} ${track.album}"
         if (withoutMusic.containsMatchIn(combined)) return false
@@ -42,5 +53,7 @@ object ContentFilter {
         return false
     }
 
-    fun filterTracks(tracks: List<Track>): List<Track> = tracks.filterNot { isMusicTrack(it) }
+    fun isBlockedTrack(track: Track): Boolean = isMusicTrack(track)
+
+    fun filterTracks(tracks: List<Track>): List<Track> = tracks.filterNot { isBlockedTrack(it) }
 }
