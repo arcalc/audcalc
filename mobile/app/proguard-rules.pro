@@ -1,0 +1,2 @@
+-keep class com.arcalc.audcalc.model.** { *; }
+-keep class com.arcalc.audcalc.data.** { *; }

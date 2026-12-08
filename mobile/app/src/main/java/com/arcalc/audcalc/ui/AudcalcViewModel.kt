@@ -1,0 +1,348 @@
+package com.arcalc.audcalc.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.arcalc.audcalc.AudcalcApp
+import com.arcalc.audcalc.data.*
+import com.arcalc.audcalc.model.*
+import com.arcalc.audcalc.player.EqAudioEngine
+import com.arcalc.audcalc.providers.ContentFilter
+import com.arcalc.audcalc.theme.ThemeManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+object EqPresets {
+    val presets: Map<String, List<Double>> = linkedMapOf(
+        "Flat" to listOf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+        "Podcast / Voice" to listOf(-4.0, -2.0, 0.0, 2.0, 4.0, 4.0, 3.0, 1.0, -1.0, -2.0),
+        "Vocal Clarity" to listOf(-2.0, -1.0, 0.0, 1.5, 3.5, 4.0, 3.0, 1.5, 0.0, -1.0),
+        "Bass Boost" to listOf(6.0, 5.0, 4.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+        "Treble Boost" to listOf(0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.5, 4.0, 5.0, 5.5),
+        "Acoustic" to listOf(2.0, 1.5, 1.0, 0.5, 1.5, 1.5, 2.0, 2.5, 2.0, 1.0),
+        "Classical" to listOf(3.0, 2.0, 1.0, 0.0, -1.0, -1.0, 0.0, 1.5, 2.5, 3.0),
+        "Warm Lounge" to listOf(3.5, 3.0, 2.0, 0.5, -0.5, 0.0, 0.5, 1.0, 1.5, 1.0)
+    )
+}
+
+class AudcalcViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application as AudcalcApp
+    val settings = app.settings
+    val db = app.database
+    val providers = app.providers
+    val playback = app.playback
+    val downloader = app.downloader
+
+    // Search state (NO auto-search on typing; only explicit executeSearch)
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _selectedSource = MutableStateFlow<Source?>(null) // null = All
+    val selectedSource: StateFlow<Source?> = _selectedSource.asStateFlow()
+
+    private val _isSearching = MutableStateFlow(false)
+    val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
+
+    private val _searchResults = MutableStateFlow<List<Track>>(emptyList())
+    val searchResults: StateFlow<List<Track>> = _searchResults.asStateFlow()
+
+    private val _searchNotice = MutableStateFlow<String?>(null)
+    val searchNotice: StateFlow<String?> = _searchNotice.asStateFlow()
+
+    private var searchJob: Job? = null
+
+    val searchHistory: StateFlow<List<SearchHistoryEntity>> = db.dao()
+        .observeSearchHistory()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // Library flows
+    val favorites: StateFlow<List<Track>> = db.dao().observeFavorites()
+        .map { list -> list.mapNotNull { AppDatabase.trackFromJsonString(it.trackJson) } }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val favoriteUids: StateFlow<Set<String>> = favorites
+        .map { list -> list.map { it.uid }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptySet())
+
+    val playlists: StateFlow<List<PlaylistEntity>> = db.dao().observePlaylists()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val history: StateFlow<List<Track>> = db.dao().observeHistory()
+        .map { list ->
+            val seen = HashSet<String>()
+            list.mapNotNull { AppDatabase.trackFromJsonString(it.trackJson) }
+                .filter { seen.add(it.uid) }
+        }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    private val _localTracks = MutableStateFlow<List<Track>>(emptyList())
+    val localTracks: StateFlow<List<Track>> = _localTracks.asStateFlow()
+
+    // Lyrics
+    private val _lyricsLines = MutableStateFlow<List<LyricLine>>(emptyList())
+    val lyricsLines: StateFlow<List<LyricLine>> = _lyricsLines.asStateFlow()
+
+    private val _lyricsRawText = MutableStateFlow("")
+    val lyricsRawText: StateFlow<String> = _lyricsRawText.asStateFlow()
+
+    private val _lyricsLoading = MutableStateFlow(false)
+    val lyricsLoading: StateFlow<Boolean> = _lyricsLoading.asStateFlow()
+
+    // Themes
+    private val _allThemes = MutableStateFlow(ThemeManager.loadAllThemes(application))
+    val allThemes: StateFlow<List<ThemeDefinition>> = _allThemes.asStateFlow()
+
+    val activeTheme: StateFlow<ThemeDefinition> = combine(settings.themeId, _allThemes) { id, list ->
+        list.firstOrNull { it.id == id } ?: list.first()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeManager.builtInThemes.first())
+
+    fun updateSearchQueryText(text: String) {
+        _searchQuery.value = text
+    }
+
+    fun selectSourceFilter(source: Source?) {
+        _selectedSource.value = source
+    }
+
+    fun executeSearch(explicitQuery: String = _searchQuery.value) {
+        val q = explicitQuery.trim()
+        _searchQuery.value = explicitQuery
+        if (q.isEmpty()) return
+
+        searchJob?.cancel()
+        if (ContentFilter.isMusicQuery(q)) {
+            _isSearching.value = false
+            _searchResults.value = emptyList()
+            _searchNotice.value = "MUSIC_BLOCKED"
+            return
+        }
+
+        _searchNotice.value = null
+        _isSearching.value = true
+
+        searchJob = viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val existing = db.dao().findSearchQuery(q)
+                db.dao().upsertSearchQuery(
+                    SearchHistoryEntity(
+                        id = existing?.id ?: 0,
+                        query = q,
+                        updatedAt = System.currentTimeMillis(),
+                        useCount = (existing?.useCount ?: 0) + 1
+                    )
+                )
+                db.dao().trimSearchHistory()
+            }
+
+            val sources = _selectedSource.value?.let { listOf(it) }
+                ?: listOf(Source.YouTube, Source.SoundCloud, Source.Spotify)
+            val results = providers.search(q, sources, limitPerSource = 14)
+            _searchResults.value = results
+            _isSearching.value = false
+        }
+    }
+
+    fun deleteSearchHistoryItem(query: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            db.dao().deleteSearchQuery(query)
+        }
+    }
+
+    fun clearSearchHistory() {
+        viewModelScope.launch(Dispatchers.IO) {
+            db.dao().clearSearchHistory()
+        }
+    }
+
+    fun toggleFavorite(track: Track) {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (db.dao().isFavorite(track.uid)) {
+                db.dao().deleteFavorite(track.uid)
+            } else {
+                db.dao().insertFavorite(
+                    FavoriteEntity(
+                        uid = track.uid,
+                        trackJson = track.toJson().toString(),
+                        addedAt = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+    }
+
+    fun createPlaylist(name: String, initialTrack: Track? = null) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val id = db.dao().insertPlaylist(PlaylistEntity(name = clean, createdAt = System.currentTimeMillis()))
+            if (initialTrack != null && !ContentFilter.isBlockedTrack(initialTrack)) {
+                db.dao().insertPlaylistTrack(
+                    PlaylistTrackEntity(
+                        playlistId = id,
+                        position = 0,
+                        uid = initialTrack.uid,
+                        trackJson = initialTrack.toJson().toString()
+                    )
+                )
+            }
+        }
+    }
+
+    fun renamePlaylist(id: Long, newName: String) {
+        val clean = newName.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            db.dao().renamePlaylist(id, clean)
+        }
+    }
+
+    fun deletePlaylist(id: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            db.dao().deletePlaylistTracks(id)
+            db.dao().deletePlaylist(id)
+        }
+    }
+
+    fun addTrackToPlaylist(playlistId: Long, track: Track) {
+        if (ContentFilter.isBlockedTrack(track)) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val nextPos = db.dao().maxPlaylistPosition(playlistId) + 1
+            db.dao().insertPlaylistTrack(
+                PlaylistTrackEntity(
+                    playlistId = playlistId,
+                    position = nextPos,
+                    uid = track.uid,
+                    trackJson = track.toJson().toString()
+                )
+            )
+        }
+    }
+
+    suspend fun getPlaylistTracks(playlistId: Long): List<Track> = withContext(Dispatchers.IO) {
+        db.dao().getPlaylistTracks(playlistId)
+            .mapNotNull { AppDatabase.trackFromJsonString(it.trackJson) }
+            .filterNot { ContentFilter.isBlockedTrack(it) }
+    }
+
+    fun importM3uPlaylist(name: String, m3uContent: String) {
+        val tracks = ContentFilter.filterTracks(PlaylistSerializer.importM3u8(m3uContent))
+        if (tracks.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val id = db.dao().insertPlaylist(
+                PlaylistEntity(name = name.ifBlank { "Imported Playlist" }, createdAt = System.currentTimeMillis())
+            )
+            tracks.forEachIndexed { idx, t ->
+                db.dao().insertPlaylistTrack(
+                    PlaylistTrackEntity(
+                        playlistId = id,
+                        position = idx,
+                        uid = t.uid,
+                        trackJson = t.toJson().toString()
+                    )
+                )
+            }
+        }
+    }
+
+    fun clearHistory() {
+        viewModelScope.launch(Dispatchers.IO) {
+            db.dao().clearHistory()
+        }
+    }
+
+    fun scanLocalMedia() {
+        viewModelScope.launch {
+            _localTracks.value = providers.scanLocalMedia()
+        }
+    }
+
+    fun loadLyricsForCurrentTrack() {
+        val track = playback.currentTrack.value ?: return
+        _lyricsLoading.value = true
+        viewModelScope.launch {
+            val cached = withContext(Dispatchers.IO) { db.dao().getLyrics(track.uid) }
+            val text = if (!cached.isNullOrBlank()) {
+                cached
+            } else {
+                val fetched = providers.fetchLyricsOrDescription(track)
+                if (fetched.isNotBlank()) {
+                    withContext(Dispatchers.IO) {
+                        db.dao().putLyrics(LyricsEntity(track.uid, fetched, System.currentTimeMillis()))
+                    }
+                }
+                fetched
+            }
+            _lyricsRawText.value = text
+            _lyricsLines.value = parseLrcLines(text)
+            _lyricsLoading.value = false
+        }
+    }
+
+    fun resetLyricsState() {
+        _lyricsLines.value = emptyList()
+        _lyricsRawText.value = ""
+    }
+
+    private fun parseLrcLines(text: String): List<LyricLine> {
+        val rx = Regex("""^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?]\s*(.*)$""")
+        val out = mutableListOf<LyricLine>()
+        for (line in text.lines()) {
+            val m = rx.matchEntire(line.trim()) ?: continue
+            val min = m.groupValues[1].toLongOrNull() ?: 0L
+            val sec = m.groupValues[2].toLongOrNull() ?: 0L
+            val msPart = m.groupValues[3]
+            val ms = when (msPart.length) {
+                1 -> (msPart.toLongOrNull() ?: 0L) * 100L
+                2 -> (msPart.toLongOrNull() ?: 0L) * 10L
+                3 -> msPart.toLongOrNull() ?: 0L
+                else -> 0L
+            }
+            val txt = m.groupValues[4].trim()
+            if (txt.isNotEmpty()) {
+                out.add(LyricLine(timeMs = min * 60_000L + sec * 1_000L + ms, text = txt))
+            }
+        }
+        return out
+    }
+
+    // EQ
+    fun applyEqPreset(name: String) {
+        val gains = EqPresets.presets[name] ?: return
+        val preamp = settings.eqPreamp.value
+        settings.setEq(name, gains, preamp)
+        EqAudioEngine.apply(gains, preamp)
+    }
+
+    fun updateEqBand(index: Int, gainDb: Double) {
+        val list = settings.eqGains.value.toMutableList()
+        if (index in 0 until 10) {
+            list[index] = gainDb.coerceIn(-12.0, 12.0)
+            val preamp = settings.eqPreamp.value
+            settings.setEq("Custom", list, preamp)
+            EqAudioEngine.apply(list, preamp)
+        }
+    }
+
+    fun updatePreamp(preampDb: Double) {
+        val gains = settings.eqGains.value
+        val preset = settings.eqPreset.value
+        settings.setEq(preset, gains, preampDb)
+        EqAudioEngine.apply(gains, preampDb)
+    }
+
+    fun resetEq() {
+        val flat = List(10) { 0.0 }
+        settings.setEq("Flat", flat, 0.0)
+        EqAudioEngine.apply(flat, 0.0)
+    }
+
+    fun importCustomTheme(jsonText: String): Boolean {
+        val imported = ThemeManager.importCustomThemeJson(app, jsonText) ?: return false
+        _allThemes.value = ThemeManager.loadAllThemes(app)
+        settings.setThemeId(imported.id)
+        return true
+    }
+}

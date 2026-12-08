@@ -186,6 +186,7 @@ footer{border-top:1px solid var(--border);padding:36px 0;color:var(--text-2);fon
     </div>
     <div class="cta">
       <a class="btn primary" id="releaseLink" href="https://github.com/arcalc/audcalc/releases/latest" target="_blank" rel="noopener" data-en="Get audcalc v2.5.0" data-ar="احصل على audcalc v2.5.0">Get audcalc v2.5.0</a>
+      <a class="btn primary" id="apkDownloadBtn" href="https://github.com/arcalc/audcalc/releases/latest/download/audcalc-v2.5.0-android.apk" target="_blank" rel="noopener" data-en="Download Android APK (v2.5.0)" data-ar="تحميل التطبيق للهاتف (Android APK)">Download Android APK (v2.5.0)</a>
       <a class="btn" href="#architecture" data-en="Read the architecture" data-ar="اقرأ عن البنية">Read the architecture</a>
     </div>
     <p class="notice" dir="rtl" lang="ar" role="note" data-en="أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية — محتوى الموسيقى محظور إجبارياً في audcalc" data-ar="أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية — محتوى الموسيقى محظور إجبارياً في audcalc">أي استخدام لا يرضي الله (الموسيقي )على مسئوليتك الشخصية — محتوى الموسيقى محظور إجبارياً في audcalc</p>
@@ -266,6 +267,9 @@ cmake --build build -j
     <div class="term"><div class="top"><span class="mono">Windows (MSVC)</span><button class="btn" data-copy data-en="Copy" data-ar="نسخ">Copy</button></div><pre dir="ltr">cmake -S . -B build -DCMAKE_PREFIX_PATH=C:\Qt\6.7.0\msvc2019_64 -DMPV_ROOT=C:\libmpv
 cmake --build build --config Release
 powershell -File packaging\windows\build_windows.ps1</pre></div>
+    <div class="term"><div class="top"><span class="mono">Android (APK)</span><button class="btn" data-copy data-en="Copy" data-ar="نسخ">Copy</button></div><pre dir="ltr">cd audcalc/mobile
+gradle assembleRelease
+# APK: app/build/outputs/apk/release/app-release.apk</pre></div>
   </div>
 </div></section>
 
@@ -276,6 +280,7 @@ powershell -File packaging\windows\build_windows.ps1</pre></div>
     <div class="card"><h3>Arch Linux</h3><p data-en="PKGBUILD and desktop entry in packaging/linux." data-ar="ملف PKGBUILD وملف سطح المكتب في packaging/linux.">PKGBUILD and desktop entry in packaging/linux.</p></div>
     <div class="card"><h3>Windows</h3><p data-en="PowerShell build script and Inno Setup installer in packaging/windows." data-ar="سكربت PowerShell وبرنامج التثبيت Inno Setup في packaging/windows.">PowerShell build script and Inno Setup installer in packaging/windows.</p></div>
     <div class="card"><h3 data-en="Source" data-ar="المصدر">Source</h3><p data-en="CMake project targeting Linux and Windows. See the build steps above." data-ar="مشروع CMake يستهدف لينكس وويندوز. راجع خطوات البناء أعلاه.">CMake project targeting Linux and Windows. See the build steps above.</p></div>
+    <div class="card"><h3 data-en="Android Mobile (APK v2.5.0)" data-ar="تطبيق الهاتف (Android APK v2.5.0)">Android Mobile (APK v2.5.0)</h3><p data-en="Native Kotlin + Jetpack Compose + Media3 app with 12 themes, 10-band EQ, offline downloads, PiP video, and mandatory music blocking." data-ar="تطبيق أندرويد أصلي بـ Kotlin وJetpack Compose وMedia3 مع 12 سمة ومعادل 10 نطاقات وتنزيلات وتشغيل دون إنترنت وحظر إجباري للموسيقى.">Native Kotlin + Jetpack Compose + Media3 app with 12 themes, 10-band EQ, offline downloads, PiP video, and mandatory music blocking.</p><p style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn primary" id="apkCardBtn" href="https://github.com/arcalc/audcalc/releases/latest/download/audcalc-v2.5.0-android.apk" target="_blank" rel="noopener" data-en="Download APK" data-ar="تحميل APK">Download APK</a><a class="btn" href="https://github.com/arcalc/audcalc/releases/latest" target="_blank" rel="noopener" data-en="All Releases" data-ar="كل الإصدارات">All Releases</a></p></div>
   </div>
 </div></section>
 
@@ -394,6 +399,13 @@ powershell -File packaging\windows\build_windows.ps1</pre></div>
         hb.setAttribute('data-ar','تطبيق أصلي بـ C++20 · Qt6 · libmpv · '+d.tag_name);
         hb.textContent=hb.getAttribute('data-'+lang);
         if(d.html_url)$('releaseLink').href=d.html_url;
+        if(Array.isArray(d.assets)){
+          var apk=d.assets.find(function(a){return a&&a.name&&a.name.endsWith('.apk')});
+          if(apk&&apk.browser_download_url){
+            if($('apkDownloadBtn'))$('apkDownloadBtn').href=apk.browser_download_url;
+            if($('apkCardBtn'))$('apkCardBtn').href=apk.browser_download_url;
+          }
+        }
       }
     }).catch(function(){});
   screen();setInterval(tick,1000);
