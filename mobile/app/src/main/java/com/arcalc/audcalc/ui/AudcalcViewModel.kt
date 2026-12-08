@@ -4,10 +4,13 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.arcalc.audcalc.AudcalcApp
+import com.arcalc.audcalc.BuildConfig
 import com.arcalc.audcalc.data.*
 import com.arcalc.audcalc.model.*
 import com.arcalc.audcalc.player.EqAudioEngine
 import com.arcalc.audcalc.providers.ContentFilter
+import com.arcalc.audcalc.providers.QuranCatalog
+import com.arcalc.audcalc.providers.QuranReciter
 import com.arcalc.audcalc.theme.ThemeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,6 +38,22 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
     val providers = app.providers
     val playback = app.playback
     val downloader = app.downloader
+
+    // Home: Trending 20 (instant pre-seeded Quran fallback + non-blocking fast online enrichment)
+    private val _trendingTracks = MutableStateFlow(QuranCatalog.fallbackTrending)
+    val trendingTracks: StateFlow<List<Track>> = _trendingTracks.asStateFlow()
+
+    private val _selectedReciter = MutableStateFlow<QuranReciter?>(null)
+    val selectedReciter: StateFlow<QuranReciter?> = _selectedReciter.asStateFlow()
+
+    private val _reciterTracks = MutableStateFlow<List<Track>>(emptyList())
+    val reciterTracks: StateFlow<List<Track>> = _reciterTracks.asStateFlow()
+
+    private val _reciterLoading = MutableStateFlow(false)
+    val reciterLoading: StateFlow<Boolean> = _reciterLoading.asStateFlow()
+
+    private val _ratingPromptDismissedThisLaunch = MutableStateFlow(false)
+    val ratingPromptDismissedThisLaunch: StateFlow<Boolean> = _ratingPromptDismissedThisLaunch.asStateFlow()
 
     // Search state (NO auto-search on typing; only explicit executeSearch)
     private val _searchQuery = MutableStateFlow("")
@@ -99,6 +118,52 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
         list.firstOrNull { it.id == id } ?: list.first()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeManager.builtInThemes.first())
 
+    init {
+        refreshTrendingAsync()
+    }
+
+    fun refreshTrendingAsync() {
+        viewModelScope.launch {
+            val isAr = settings.language.value == "ar"
+            val list = providers.fetchTrendingPermissible(isAr)
+            if (list.isNotEmpty()) {
+                _trendingTracks.value = list
+            }
+        }
+    }
+
+    fun openReciter(reciter: QuranReciter) {
+        _selectedReciter.value = reciter
+        val isAr = settings.language.value == "ar"
+        val seeded = QuranCatalog.buildSurahTracks(reciter, isAr)
+        _reciterTracks.value = seeded
+        if (seeded.isEmpty() && providers.isNetworkAvailable()) {
+            _reciterLoading.value = true
+            viewModelScope.launch {
+                val online = providers.search("تلاوة ${reciter.nameAr}", listOf(Source.YouTube), limitPerSource = 15)
+                _reciterTracks.value = online
+                _reciterLoading.value = false
+            }
+        }
+    }
+
+    fun closeReciter() {
+        _selectedReciter.value = null
+        _reciterTracks.value = emptyList()
+    }
+
+    fun playWithMatchedQueue(track: Track, contextList: List<Track>, startIndex: Int) {
+        val hideVids = settings.hideVideos.value
+        val filteredList = if (hideVids) {
+            // Even with Hide Videos enabled, keep a full audio mix instead of a single track
+            contextList.map { it.copy(hasVideo = false) }
+        } else {
+            contextList
+        }
+        if (hideVids) playback.setVideoMode(false)
+        playback.playTrack(track, filteredList, startIndex, allowLocalBypass = (track.source == Source.Local))
+    }
+
     fun updateSearchQueryText(text: String) {
         _searchQuery.value = text
     }
@@ -137,12 +202,56 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                 db.dao().trimSearchHistory()
             }
 
+            if (!providers.isNetworkAvailable()) {
+                _searchNotice.value = "OFFLINE_SEARCH"
+                val offlineMatches = searchOfflineCatalog(q)
+                _searchResults.value = offlineMatches
+                _isSearching.value = false
+                return@launch
+            }
+
             val sources = _selectedSource.value?.let { listOf(it) }
                 ?: listOf(Source.YouTube, Source.SoundCloud, Source.Spotify)
-            val results = providers.search(q, sources, limitPerSource = 14)
-            _searchResults.value = results
+            val rawResults = providers.search(q, sources, limitPerSource = 14)
+            _searchResults.value = if (settings.hideVideos.value) {
+                rawResults.map { it.copy(hasVideo = false) }
+            } else {
+                rawResults
+            }
             _isSearching.value = false
         }
+    }
+
+    private suspend fun searchOfflineCatalog(query: String): List<Track> = withContext(Dispatchers.IO) {
+        val qLower = query.lowercase()
+        val seen = HashSet<String>()
+        val pool = mutableListOf<Track>()
+
+        val local = providers.scanLocalMedia()
+        _localTracks.value = local
+        pool.addAll(local)
+
+        db.dao().getFavoritesSnapshot().mapNotNullTo(pool) { AppDatabase.trackFromJsonString(it.trackJson) }
+        db.dao().getHistorySnapshot().mapNotNullTo(pool) { AppDatabase.trackFromJsonString(it.trackJson) }
+        pool.addAll(QuranCatalog.fallbackTrending)
+
+        pool.filter { t ->
+            seen.add(t.uid) &&
+                (t.title.contains(qLower, ignoreCase = true) || t.artist.contains(qLower, ignoreCase = true))
+        }
+    }
+
+    fun handleSharedOrDeepLink(raw: String): String? {
+        val clean = raw.trim()
+        if (clean.isEmpty()) return null
+        if (clean.startsWith("audcalc://home/quran")) return "HOME_QURAN"
+        if (clean.startsWith("audcalc://search")) return "SEARCH"
+        if (clean.startsWith("http://") || clean.startsWith("https://")) {
+            _searchQuery.value = clean
+            executeSearch(clean)
+            return "SEARCH"
+        }
+        return null
     }
 
     fun deleteSearchHistoryItem(query: String) {
@@ -224,7 +333,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
     suspend fun getPlaylistTracks(playlistId: Long): List<Track> = withContext(Dispatchers.IO) {
         db.dao().getPlaylistTracks(playlistId)
             .mapNotNull { AppDatabase.trackFromJsonString(it.trackJson) }
-            .filterNot { ContentFilter.isBlockedTrack(it) }
+            .filterNot { ContentFilter.isMusicTrack(it, allowLocalBypass = (it.source == Source.Local)) }
     }
 
     fun importM3uPlaylist(name: String, m3uContent: String) {
@@ -254,7 +363,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun scanLocalMedia() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             _localTracks.value = providers.scanLocalMedia()
         }
     }
@@ -306,6 +415,21 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         return out
+    }
+
+    fun setSpatialMode(mode: SpatialMode) {
+        settings.setSpatialMode(mode)
+        EqAudioEngine.applySpatial(mode)
+    }
+
+    fun dismissRatingPromptThisLaunch() {
+        _ratingPromptDismissedThisLaunch.value = true
+    }
+
+    fun shouldShowWhatsNew(): Boolean = settings.whatsNewSeenVersion.value != BuildConfig.VERSION_NAME
+
+    fun markWhatsNewSeen() {
+        settings.markWhatsNewSeen(BuildConfig.VERSION_NAME)
     }
 
     // EQ

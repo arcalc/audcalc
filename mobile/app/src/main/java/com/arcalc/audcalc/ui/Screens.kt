@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arcalc.audcalc.data.PlaylistEntity
 import com.arcalc.audcalc.data.PlaylistSerializer
+import com.arcalc.audcalc.data.SpatialMode
 import com.arcalc.audcalc.model.DownloadState
 import com.arcalc.audcalc.model.Source
 import com.arcalc.audcalc.model.Track
@@ -134,6 +135,20 @@ fun SearchScreen(
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
+        } else if (notice == "OFFLINE_SEARCH") {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Text(
+                    text = strings.offlineSearchNotice,
+                    modifier = Modifier.padding(12.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
 
         if (isSearching) {
@@ -215,7 +230,7 @@ fun SearchScreen(
                         isPlaying = currentTrack?.uid == track.uid,
                         isFavorite = favUids.contains(track.uid),
                         strings = strings,
-                        onPlay = { vm.playback.playTrack(track, results, idx) },
+                        onPlay = { vm.playWithMatchedQueue(track, results, idx) },
                         onPlayNext = { vm.playback.playNext(track) },
                         onAddToQueue = { vm.playback.addToQueue(track) },
                         onToggleFavorite = { vm.toggleFavorite(track) },
@@ -727,6 +742,51 @@ fun SettingsScreen(
                         selected = lang == "ar",
                         onClick = { vm.settings.setLanguage("ar") },
                         label = { Text("العربية") }
+                    )
+                }
+            }
+        }
+
+        // Player Settings: 3D Spatial Sound, Vintage Radio, Hide Videos
+        val spatialMode by vm.settings.spatialMode.collectAsState()
+        val vintageRadio by vm.settings.vintageRadioMode.collectAsState()
+        val hideVideos by vm.settings.hideVideos.collectAsState()
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(strings.spatialSound, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        SpatialMode.OFF to strings.spatialOff,
+                        SpatialMode.SURROUND to strings.spatialSurround,
+                        SpatialMode.EIGHT_D to strings.spatial8D
+                    ).forEach { (mode, label) ->
+                        FilterChip(
+                            selected = spatialMode == mode,
+                            onClick = { vm.setSpatialMode(mode) },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(strings.vintageRadio, style = MaterialTheme.typography.bodyMedium)
+                    Switch(
+                        checked = vintageRadio,
+                        onCheckedChange = { vm.settings.setVintageRadioMode(it) }
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(strings.hideVideos, style = MaterialTheme.typography.bodyMedium)
+                    Switch(
+                        checked = hideVideos,
+                        onCheckedChange = { vm.settings.setHideVideos(it) }
                     )
                 }
             }

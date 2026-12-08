@@ -1,4 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">audcalc</string>
+    <string name="tile_playback_label">audcalc Player</string>
+    <string name="widget_music_label">audcalc Player</string>
+    <string name="widget_music_hint">Tap to open audcalc</string>
+    <string name="widget_playlist_label">audcalc Playlists</string>
+    <string name="widget_playlist_hint">Open audcalc to view your playlists</string>
+    <string name="action_previous">Previous</string>
+    <string name="action_play_pause">Play or Pause</string>
+    <string name="action_next">Next</string>
+    <string name="shortcut_quran_short">Quran Reciters</string>
+    <string name="shortcut_quran_long">Listen to Quran Reciters</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search Audio &amp; Video</string>
+    <string name="crash_title">audcalc encountered an unexpected error</string>
+    <string name="crash_restart">Restart App</string>
+    <string name="crash_copy">Copy Error Details</string>
 </resources>

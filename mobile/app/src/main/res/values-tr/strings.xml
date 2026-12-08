@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">audcalc</string>
+    <string name="tile_playback_label">audcalc Oynatıcı</string>
+    <string name="widget_music_label">audcalc Oynatıcı</string>
+    <string name="widget_music_hint">audcalc açmak için dokunun</string>
+    <string name="widget_playlist_label">audcalc Listeleri</string>
+    <string name="widget_playlist_hint">Listelerinizi görmek için audcalc açın</string>
+    <string name="action_previous">Önceki</string>
+    <string name="action_play_pause">Oynat veya Duraklat</string>
+    <string name="action_next">Sonraki</string>
+    <string name="shortcut_quran_short">Kur\'an Karileri</string>
+    <string name="shortcut_quran_long">Kur\'an Tilavetleri Dinle</string>
+    <string name="shortcut_search_short">Ara</string>
+    <string name="shortcut_search_long">Ses ve Video Ara</string>
+    <string name="crash_title">audcalc beklenmeyen bir hatayla karşılaştı</string>
+    <string name="crash_restart">Yeniden Başlat</string>
+    <string name="crash_copy">Hatayı Kopyala</string>
+</resources>

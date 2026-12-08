@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">audcalc</string>
+    <string name="tile_playback_label">audcalc پلیئر</string>
+    <string name="widget_music_label">audcalc پلیئر</string>
+    <string name="widget_music_hint">audcalc کھولنے کے لیے ٹیپ کریں</string>
+    <string name="widget_playlist_label">audcalc پلے لسٹس</string>
+    <string name="widget_playlist_hint">اپنی پلے لسٹس دیکھنے کے لیے audcalc کھولیں</string>
+    <string name="action_previous">پچھلا</string>
+    <string name="action_play_pause">چلائیں یا روکیں</string>
+    <string name="action_next">اگلا</string>
+    <string name="shortcut_quran_short">قراء حضرات</string>
+    <string name="shortcut_quran_long">تلاوت قرآن سنیں</string>
+    <string name="shortcut_search_short">تلاش کریں</string>
+    <string name="shortcut_search_long">آڈیو اور ویڈیو تلاش کریں</string>
+    <string name="crash_title">audcalc میں غیر متوقع خرابی پیش آئی</string>
+    <string name="crash_restart">دوبارہ شروع کریں</string>
+    <string name="crash_copy">تفصیلات کاپی کریں</string>
+</resources>

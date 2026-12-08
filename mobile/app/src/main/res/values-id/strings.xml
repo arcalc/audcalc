@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">audcalc</string>
+    <string name="tile_playback_label">Pemutar audcalc</string>
+    <string name="widget_music_label">Pemutar audcalc</string>
+    <string name="widget_music_hint">Ketuk untuk membuka audcalc</string>
+    <string name="widget_playlist_label">Daftar Putar audcalc</string>
+    <string name="widget_playlist_hint">Buka audcalc untuk melihat daftar putar</string>
+    <string name="action_previous">Sebelumnya</string>
+    <string name="action_play_pause">Putar atau Jeda</string>
+    <string name="action_next">Berikutnya</string>
+    <string name="shortcut_quran_short">Qari Al-Quran</string>
+    <string name="shortcut_quran_long">Dengarkan Murottal Al-Quran</string>
+    <string name="shortcut_search_short">Cari</string>
+    <string name="shortcut_search_long">Cari Audio &amp; Video</string>
+    <string name="crash_title">audcalc mengalami kesalahan tak terduga</string>
+    <string name="crash_restart">Mulai Ulang</string>
+    <string name="crash_copy">Salin Detail Kesalahan</string>
+</resources>

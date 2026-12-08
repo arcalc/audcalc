@@ -45,12 +45,14 @@ class DownloadManager(
 
     private val nextId = AtomicInteger(1)
     private val jobs = ConcurrentHashMap<Int, Job>()
+    private val retryCounts = ConcurrentHashMap<Int, Int>()
 
     private val _downloads = MutableStateFlow<List<DownloadItem>>(emptyList())
     val downloads: StateFlow<List<DownloadItem>> = _downloads.asStateFlow()
 
     companion object {
         private const val CHANNEL_ID = "audcalc_downloads"
+        private const val MAX_AUTO_RETRIES = 3
     }
 
     init {
@@ -77,6 +79,7 @@ class DownloadManager(
     fun enqueue(track: Track, formatKey: String): Int? {
         if (ContentFilter.isBlockedTrack(track)) return null
         val id = nextId.getAndIncrement()
+        retryCounts[id] = 0
         val item = DownloadItem(
             id = id,
             track = track,
@@ -84,28 +87,42 @@ class DownloadManager(
             state = DownloadState.QUEUED
         )
         _downloads.value = listOf(item) + _downloads.value
+        runCatching { DownloadService.start(context) }
         startJob(item)
         return id
     }
 
     fun cancel(id: Int) {
         jobs.remove(id)?.cancel()
+        retryCounts.remove(id)
         updateItem(id) { it.copy(state = DownloadState.CANCELLED, speedBps = -1.0, etaSec = -1L) }
         cancelNotification(id)
+        stopServiceIfIdle()
     }
 
     fun retry(id: Int) {
         val item = _downloads.value.firstOrNull { it.id == id } ?: return
         if (item.state == DownloadState.RUNNING) return
+        retryCounts[id] = 0
         val reset = item.copy(state = DownloadState.QUEUED, percent = 0, error = "", speedBps = -1.0, etaSec = -1L)
         updateItem(id) { reset }
+        runCatching { DownloadService.start(context) }
         startJob(reset)
     }
 
     fun remove(id: Int) {
         jobs.remove(id)?.cancel()
+        retryCounts.remove(id)
         _downloads.value = _downloads.value.filterNot { it.id == id }
         cancelNotification(id)
+        stopServiceIfIdle()
+    }
+
+    private fun stopServiceIfIdle() {
+        val active = _downloads.value.any { it.state == DownloadState.RUNNING || it.state == DownloadState.QUEUED }
+        if (!active) {
+            runCatching { DownloadService.stop(context) }
+        }
     }
 
     private fun startJob(initial: DownloadItem) {
@@ -188,7 +205,6 @@ class DownloadManager(
                     return@launch
                 }
 
-                // Register for instant offline playback
                 db.dao().putDownloadedFile(
                     DownloadRecordEntity(
                         uid = initial.track.uid,
@@ -197,11 +213,11 @@ class DownloadManager(
                     )
                 )
 
-                // Mirror to public Downloads/audcalc on Android 10+
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     mirrorToMediaStore(outFile, ext)
                 }
 
+                retryCounts.remove(initial.id)
                 updateItem(initial.id) {
                     it.copy(
                         state = DownloadState.DONE,
@@ -212,10 +228,23 @@ class DownloadManager(
                     )
                 }
                 postProgressNotification(initial.id, initial.track.title, 100, true)
+                stopServiceIfIdle()
             } catch (_: CancellationException) {
                 updateItem(initial.id) { it.copy(state = DownloadState.CANCELLED, speedBps = -1.0, etaSec = -1L) }
                 cancelNotification(initial.id)
+                stopServiceIfIdle()
             } catch (t: Throwable) {
+                val stillPresent = _downloads.value.any { it.id == initial.id }
+                val attempts = retryCounts[initial.id] ?: 0
+                if (stillPresent && attempts < MAX_AUTO_RETRIES) {
+                    retryCounts[initial.id] = attempts + 1
+                    delay(1_500L * (attempts + 1))
+                    if (_downloads.value.any { it.id == initial.id }) {
+                        val currentItem = _downloads.value.firstOrNull { it.id == initial.id } ?: initial
+                        startJob(currentItem.copy(state = DownloadState.QUEUED, percent = 0, error = ""))
+                        return@launch
+                    }
+                }
                 updateItem(initial.id) {
                     it.copy(
                         state = DownloadState.FAILED,
@@ -225,6 +254,7 @@ class DownloadManager(
                     )
                 }
                 cancelNotification(initial.id)
+                stopServiceIfIdle()
             } finally {
                 jobs.remove(initial.id)
             }
@@ -276,17 +306,15 @@ class DownloadManager(
             return
         }
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(com.arcalc.audcalc.R.drawable.ic_stat_audcalc)
             .setContentTitle(title)
             .setOngoing(!done)
             .setOnlyAlertOnce(true)
         if (done) {
             builder.setContentText("Download complete")
-                .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setProgress(0, 0, false)
         } else {
-            builder.setSmallIcon(android.R.drawable.stat_sys_download)
-                .setContentText("$percent%")
+            builder.setContentText("$percent%")
                 .setProgress(100, percent, percent == 0)
         }
         runCatching {

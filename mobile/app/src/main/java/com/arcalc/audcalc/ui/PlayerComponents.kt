@@ -1,6 +1,10 @@
 package com.arcalc.audcalc.ui
 
+import android.content.Context
+import android.media.AudioManager
 import androidx.annotation.OptIn
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -8,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,7 +23,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -28,6 +38,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.arcalc.audcalc.data.SpatialMode
 import com.arcalc.audcalc.model.RepeatMode
 import com.arcalc.audcalc.model.Track
 import com.arcalc.audcalc.player.EqAudioEngine
@@ -147,7 +158,7 @@ fun TrackItemCard(
 
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = null)
+                    Icon(Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(
@@ -252,7 +263,7 @@ fun MiniPlayerBar(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.dp)
+                    .height(2.5.dp)
             )
             Row(
                 modifier = Modifier
@@ -284,6 +295,7 @@ fun MiniPlayerBar(
                         text = track.title,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -301,12 +313,13 @@ fun MiniPlayerBar(
                     IconButton(onClick = onTogglePlay) {
                         Icon(
                             imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = null
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
                 IconButton(onClick = onNext) {
-                    Icon(Icons.Default.SkipNext, contentDescription = null)
+                    Icon(Icons.Default.SkipNext, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                 }
                 BadgedBox(
                     badge = {
@@ -316,7 +329,7 @@ fun MiniPlayerBar(
                     }
                 ) {
                     IconButton(onClick = onOpenQueue) {
-                        Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
@@ -350,10 +363,14 @@ fun NowPlayingDialog(
     val lyricsRaw by vm.lyricsRawText.collectAsState()
     val lyricsLoading by vm.lyricsLoading.collectAsState()
     val theme by vm.activeTheme.collectAsState()
+    val spatialMode by vm.settings.spatialMode.collectAsState()
+    val vintageRadio by vm.settings.vintageRadioMode.collectAsState()
+    val hideVideos by vm.settings.hideVideos.collectAsState()
 
     var showLyrics by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
+    var showSpatialDialog by remember { mutableStateOf(false) }
 
     val activeTrack = track ?: return
 
@@ -367,7 +384,8 @@ fun NowPlayingDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = ThemeManager.parseColor(theme.bgPrimary, MaterialTheme.colorScheme.background)
+            color = ThemeManager.parseColor(theme.bgPrimary, MaterialTheme.colorScheme.background),
+            contentColor = MaterialTheme.colorScheme.onBackground
         ) {
             Column(
                 modifier = Modifier
@@ -383,40 +401,67 @@ fun NowPlayingDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = strings.close)
+                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = strings.close, tint = MaterialTheme.colorScheme.onBackground)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        FilterChip(
-                            selected = !videoMode,
-                            onClick = { vm.playback.setVideoMode(false) },
-                            label = { Text(strings.audioOnly) }
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        FilterChip(
-                            selected = videoMode,
-                            onClick = { vm.playback.setVideoMode(true) },
-                            label = { Text(strings.videoMode) }
-                        )
-                        if (videoMode) {
+                        if (!hideVideos) {
+                            FilterChip(
+                                selected = !videoMode && !vintageRadio,
+                                onClick = {
+                                    vm.settings.setVintageRadioMode(false)
+                                    vm.playback.setVideoMode(false)
+                                },
+                                label = { Text(strings.audioOnly) }
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            FilterChip(
+                                selected = videoMode && !vintageRadio,
+                                onClick = {
+                                    vm.settings.setVintageRadioMode(false)
+                                    vm.playback.setVideoMode(true)
+                                },
+                                label = { Text(strings.videoMode) }
+                            )
+                        }
+                        IconButton(onClick = {
+                            vm.settings.setVintageRadioMode(!vintageRadio)
+                            if (!vintageRadio) vm.playback.setVideoMode(false)
+                        }) {
+                            Icon(
+                                Icons.Default.Radio,
+                                contentDescription = strings.vintageRadio,
+                                tint = if (vintageRadio) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        if (videoMode && !vintageRadio) {
                             IconButton(onClick = onEnterPip) {
-                                Icon(Icons.Default.PictureInPictureAlt, contentDescription = "PiP")
+                                Icon(Icons.Default.PictureInPictureAlt, contentDescription = "PiP", tint = MaterialTheme.colorScheme.onBackground)
                             }
                         }
                     }
                     IconButton(onClick = onOpenQueue) {
-                        Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = strings.queueTitle)
+                        Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = strings.queueTitle, tint = MaterialTheme.colorScheme.onBackground)
                     }
                 }
 
                 Spacer(Modifier.height(12.dp))
 
-                if (videoMode && player != null) {
+                if (vintageRadio) {
+                    VintageRadioCabinet(
+                        track = activeTrack,
+                        isPlaying = isPlaying,
+                        posMs = pos,
+                        durMs = dur,
+                        onSeek = { vm.playback.seekTo(it) },
+                        onTogglePlay = { vm.playback.togglePlayPause() }
+                    )
+                } else if (videoMode && player != null) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(16f / 9f)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .background(Color.Black)
                     ) {
                         AndroidView(
                             factory = { ctx ->
@@ -432,27 +477,43 @@ fun NowPlayingDialog(
                         )
                     }
                 } else {
-                    Box(
-                        modifier = Modifier
-                            .size(250.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
+                    // Contrast-protected artwork card for both Light and Dark themes
+                    Surface(
+                        modifier = Modifier.size(250.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                        shadowElevation = 6.dp
                     ) {
-                        if (activeTrack.coverUrl.isNotBlank()) {
-                            AsyncImage(
-                                model = activeTrack.coverUrl,
-                                contentDescription = activeTrack.title,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Icon(
-                                Icons.Default.GraphicEq,
-                                contentDescription = null,
-                                modifier = Modifier.size(72.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (activeTrack.coverUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = activeTrack.coverUrl,
+                                    contentDescription = activeTrack.title,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.25f))
+                                            )
+                                        )
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Default.GraphicEq,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(72.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 }
@@ -463,6 +524,7 @@ fun NowPlayingDialog(
                     text = activeTrack.title,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -475,66 +537,68 @@ fun NowPlayingDialog(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
 
-                val safeDur = dur.coerceAtLeast(1L)
-                Slider(
-                    value = (pos.toFloat() / safeDur.toFloat()).coerceIn(0f, 1f),
-                    onValueChange = { frac -> vm.playback.seekTo((frac * safeDur).toLong()) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(formatTimeMs(pos), style = MaterialTheme.typography.labelSmall)
-                    Text(formatTimeMs(dur), style = MaterialTheme.typography.labelSmall)
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = { vm.playback.toggleShuffle() }) {
-                        Icon(
-                            Icons.Default.Shuffle,
-                            contentDescription = null,
-                            tint = if (shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = { vm.playback.playPreviousInList() }) {
-                        Icon(Icons.Default.SkipPrevious, contentDescription = null, modifier = Modifier.size(34.dp))
-                    }
-                    FilledIconButton(
-                        onClick = { vm.playback.togglePlayPause() },
-                        modifier = Modifier.size(62.dp)
+                if (!vintageRadio) {
+                    val safeDur = dur.coerceAtLeast(1L)
+                    Slider(
+                        value = (pos.toFloat() / safeDur.toFloat()).coerceIn(0f, 1f),
+                        onValueChange = { frac -> vm.playback.seekTo((frac * safeDur).toLong()) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(26.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.5.dp
-                            )
-                        } else {
+                        Text(formatTimeMs(pos), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(formatTimeMs(dur), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { vm.playback.toggleShuffle() }) {
                             Icon(
-                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                Icons.Default.Shuffle,
                                 contentDescription = null,
-                                modifier = Modifier.size(34.dp)
+                                tint = if (shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    }
-                    IconButton(onClick = { vm.playback.playNextInList() }) {
-                        Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(34.dp))
-                    }
-                    IconButton(onClick = { vm.playback.cycleRepeatMode() }) {
-                        Icon(
-                            imageVector = if (repeatMode == RepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                            contentDescription = null,
-                            tint = if (repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        IconButton(onClick = { vm.playback.playPreviousInList() }) {
+                            Icon(Icons.Default.SkipPrevious, contentDescription = null, modifier = Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onBackground)
+                        }
+                        FilledIconButton(
+                            onClick = { vm.playback.togglePlayPause() },
+                            modifier = Modifier.size(62.dp)
+                        ) {
+                            if (isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(26.dp),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    strokeWidth = 2.5.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                            }
+                        }
+                        IconButton(onClick = { vm.playback.playNextInList() }) {
+                            Icon(Icons.Default.SkipNext, contentDescription = null, modifier = Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onBackground)
+                        }
+                        IconButton(onClick = { vm.playback.cycleRepeatMode() }) {
+                            Icon(
+                                imageVector = if (repeatMode == RepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
+                                contentDescription = null,
+                                tint = if (repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 
@@ -557,6 +621,18 @@ fun NowPlayingDialog(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
+                    )
+                    AssistChip(
+                        onClick = { showSpatialDialog = true },
+                        label = {
+                            val label = when (spatialMode) {
+                                SpatialMode.OFF -> strings.spatialOff
+                                SpatialMode.SURROUND -> strings.spatialSurround
+                                SpatialMode.EIGHT_D -> strings.spatial8D
+                            }
+                            Text("${strings.spatialSound}: $label")
+                        },
+                        leadingIcon = { Icon(Icons.Default.SurroundSound, null, modifier = Modifier.size(18.dp)) }
                     )
                     AssistChip(
                         onClick = { showSpeedDialog = true },
@@ -592,7 +668,8 @@ fun NowPlayingDialog(
                     Spacer(Modifier.height(12.dp))
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(
@@ -600,7 +677,7 @@ fun NowPlayingDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(strings.lyrics, fontWeight = FontWeight.Bold)
+                                Text(strings.lyrics, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                 TextButton(onClick = { vm.loadLyricsForCurrentTrack() }) {
                                     Text(strings.loadLyrics)
                                 }
@@ -613,7 +690,7 @@ fun NowPlayingDialog(
                                     val active = pos in line.timeMs until nextTime
                                     Text(
                                         text = line.text,
-                                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -622,15 +699,44 @@ fun NowPlayingDialog(
                                     )
                                 }
                             } else if (lyricsRaw.isNotBlank()) {
-                                Text(lyricsRaw, style = MaterialTheme.typography.bodySmall)
+                                Text(lyricsRaw, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                             } else {
-                                Text(strings.noResults, style = MaterialTheme.typography.bodySmall)
+                                Text(strings.noResults, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (showSpatialDialog) {
+        AlertDialog(
+            onDismissRequest = { showSpatialDialog = false },
+            title = { Text(strings.spatialSound) },
+            text = {
+                Column {
+                    listOf(
+                        SpatialMode.OFF to strings.spatialOff,
+                        SpatialMode.SURROUND to strings.spatialSurround,
+                        SpatialMode.EIGHT_D to strings.spatial8D
+                    ).forEach { (mode, label) ->
+                        TextButton(
+                            onClick = {
+                                vm.setSpatialMode(mode)
+                                showSpatialDialog = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(label, fontWeight = if (mode == spatialMode) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSpatialDialog = false }) { Text(strings.close) }
+            }
+        )
     }
 
     if (showSpeedDialog) {
@@ -688,9 +794,158 @@ fun NowPlayingDialog(
 }
 
 @Composable
+private fun VintageRadioCabinet(
+    track: Track,
+    isPlaying: Boolean,
+    posMs: Long,
+    durMs: Long,
+    onSeek: (Long) -> Unit,
+    onTogglePlay: () -> Unit
+) {
+    val context = LocalContext.current
+    val audioMgr = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
+    val maxVol = remember { (audioMgr?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15).coerceAtLeast(1) }
+    var volFrac by remember {
+        mutableFloatStateOf((audioMgr?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 7).toFloat() / maxVol.toFloat())
+    }
+    val safeDur = durMs.coerceAtLeast(1L)
+    val frac = (posMs.toFloat() / safeDur.toFloat()).coerceIn(0f, 1f)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = Color(0xFF3E2723),
+        border = BorderStroke(3.dp, Color(0xFFD4AF37)),
+        shadowElevation = 8.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Glass artwork window
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF1A120E),
+                border = BorderStroke(2.dp, Color(0xFFB8942E))
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (track.coverUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = track.coverUrl,
+                            contentDescription = track.title,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(
+                            Icons.Default.Radio,
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                            tint = Color(0xFFD4AF37)
+                        )
+                    }
+                }
+            }
+
+            // Illuminated frequency dial with moving needle
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFFFBF3D5),
+                border = BorderStroke(1.5.dp, Color(0xFF8D6E63))
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        listOf("88", "92", "96", "100", "104", "108 MHz").forEach { freq ->
+                            Text(freq, style = MaterialTheme.typography.labelSmall, color = Color(0xFF4E342E), fontFamily = FontFamily.Monospace)
+                        }
+                    }
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(20.dp)
+                    ) {
+                        val needleX = size.width * frac
+                        drawLine(
+                            color = Color(0xFF8D6E63),
+                            start = Offset(0f, size.height / 2f),
+                            end = Offset(size.width, size.height / 2f),
+                            strokeWidth = 2f
+                        )
+                        drawLine(
+                            color = Color(0xFFB71C1C),
+                            start = Offset(needleX, 0f),
+                            end = Offset(needleX, size.height),
+                            strokeWidth = 5f
+                        )
+                    }
+                    Slider(
+                        value = frac,
+                        onValueChange = { onSeek((it * safeDur).toLong()) }
+                    )
+                }
+            }
+
+            // Two rotary knobs: Play/Pause + Volume
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Surface(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .clickable { onTogglePlay() },
+                        shape = CircleShape,
+                        color = Color(0xFFD4AF37),
+                        border = BorderStroke(3.dp, Color(0xFF2B1B12))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = Color(0xFF2B1B12),
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text("POWER / PLAY", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFBF3D5))
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.width(150.dp)
+                ) {
+                    Slider(
+                        value = volFrac,
+                        onValueChange = { f ->
+                            volFrac = f
+                            val target = (f * maxVol).toInt().coerceIn(0, maxVol)
+                            audioMgr?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+                        }
+                    )
+                    Text("VOLUME ${(volFrac * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFBF3D5))
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun QueueDialog(
     vm: AudcalcViewModel,
     strings: AppStrings,
+    onQueueItemRemovedWithUndo: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val queue by vm.playback.queue.collectAsState()
@@ -715,39 +970,59 @@ fun QueueDialog(
                 Text(strings.noResults)
             } else {
                 LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                    itemsIndexed(queue) { index, track ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
+                    itemsIndexed(queue, key = { idx, t -> "${t.uid}_$idx" }) { index, track ->
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { value ->
+                                if (value != SwipeToDismissBoxValue.Settled) {
                                     vm.playback.removeFromQueue(index)
-                                    vm.playback.playTrack(track)
-                                    onDismiss()
+                                    onQueueItemRemovedWithUndo()
+                                    true
+                                } else {
+                                    false
                                 }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            }
+                        )
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            backgroundContent = {}
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    track.artist.ifBlank { track.source.displayName },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                            if (index > 0) {
-                                IconButton(onClick = { vm.playback.moveQueueItem(index, index - 1) }) {
-                                    Icon(Icons.Default.KeyboardArrowUp, null)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .clickable {
+                                        vm.playback.removeFromQueue(index)
+                                        vm.playback.playTrack(track)
+                                        onDismiss()
+                                    }
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        track.artist.ifBlank { track.source.displayName },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
                                 }
-                            }
-                            if (index < queue.lastIndex) {
-                                IconButton(onClick = { vm.playback.moveQueueItem(index, index + 1) }) {
-                                    Icon(Icons.Default.KeyboardArrowDown, null)
+                                if (index > 0) {
+                                    IconButton(onClick = { vm.playback.moveQueueItem(index, index - 1) }) {
+                                        Icon(Icons.Default.KeyboardArrowUp, null)
+                                    }
                                 }
-                            }
-                            IconButton(onClick = { vm.playback.removeFromQueue(index) }) {
-                                Icon(Icons.Default.Close, null)
+                                if (index < queue.lastIndex) {
+                                    IconButton(onClick = { vm.playback.moveQueueItem(index, index + 1) }) {
+                                        Icon(Icons.Default.KeyboardArrowDown, null)
+                                    }
+                                }
+                                IconButton(onClick = {
+                                    vm.playback.removeFromQueue(index)
+                                    onQueueItemRemovedWithUndo()
+                                }) {
+                                    Icon(Icons.Default.Close, null)
+                                }
                             }
                         }
                     }

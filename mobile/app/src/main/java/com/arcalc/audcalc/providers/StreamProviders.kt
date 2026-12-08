@@ -2,6 +2,9 @@ package com.arcalc.audcalc.providers
 
 import android.content.ContentUris
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import java.util.Locale
 import android.provider.MediaStore
 import android.util.Base64
 import com.arcalc.audcalc.data.SettingsStore
@@ -32,6 +35,20 @@ class StreamProviders(
         .readTimeout(20, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
+
+    private val fastHttp = OkHttpClient.Builder()
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(4, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    fun isNetworkAvailable(): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
 
     @Volatile private var scClientId: String = ""
     @Volatile private var spToken: String = ""
@@ -74,11 +91,24 @@ class StreamProviders(
         }
 
     suspend fun resolveStream(track: Track, wantVideo: Boolean): StreamInfo? = withContext(Dispatchers.IO) {
-        if (track.source == Source.Local) {
-            val u = track.webUrl.ifBlank { track.id }
+        val rawUrl = track.webUrl.ifBlank { track.id }
+        if (track.source == Source.Local ||
+            rawUrl.startsWith("content://") ||
+            rawUrl.startsWith("file://") ||
+            rawUrl.startsWith("/")
+        ) {
             return@withContext StreamInfo(
-                videoUrl = if (track.hasVideo) u else "",
-                audioUrl = u,
+                videoUrl = if (track.hasVideo) rawUrl else "",
+                audioUrl = rawUrl,
+                durationMs = track.durationMs,
+                isLive = track.isLive
+            )
+        }
+        if (rawUrl.endsWith(".mp3", true) || rawUrl.endsWith(".m4a", true) || rawUrl.endsWith(".ogg", true)) {
+            return@withContext StreamInfo(
+                videoUrl = "",
+                audioUrl = rawUrl,
+                headers = mapOf("User-Agent" to ua),
                 durationMs = track.durationMs,
                 isLive = track.isLive
             )
@@ -170,7 +200,7 @@ class StreamProviders(
                     webUrl = uri,
                     hasVideo = false
                 )
-                if (!ContentFilter.isMusicTrack(t)) out.add(t)
+                if (!ContentFilter.isMusicTrack(t, allowLocalBypass = true)) out.add(t)
             }
         }
         val videoProj = arrayOf(
@@ -199,7 +229,7 @@ class StreamProviders(
                     webUrl = uri,
                     hasVideo = true
                 )
-                if (!ContentFilter.isMusicTrack(t)) out.add(t)
+                if (!ContentFilter.isMusicTrack(t, allowLocalBypass = true)) out.add(t)
             }
         }
         return out
@@ -615,5 +645,47 @@ class StreamProviders(
             }
         }
         return out.joinToString("\n")
+    }
+
+    suspend fun fetchTrendingPermissible(isArabic: Boolean): List<Track> = withContext(Dispatchers.IO) {
+        if (!isNetworkAvailable()) return@withContext QuranCatalog.fallbackTrending
+        val country = Locale.getDefault().country.ifBlank { if (isArabic) "EG" else "US" }
+        val q = if (isArabic) "تلاوة قرآن كريم بودكاست محاضرات $country" else "Quran recitation podcast lecture $country"
+        runCatching {
+            val payload = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "WEB")
+                        put("clientVersion", "2.20240726.00.00")
+                        put("hl", if (isArabic) "ar" else "en")
+                        put("gl", country)
+                    })
+                })
+                put("query", q)
+            }
+            val req = Request.Builder()
+                .url("https://www.youtube.com/youtubei/v1/search?prettyPrint=false")
+                .header("User-Agent", ua)
+                .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            val body = fastHttp.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext QuranCatalog.fallbackTrending
+                resp.body?.string().orEmpty()
+            }
+            val out = mutableListOf<Track>()
+            collectYtTracks(JSONObject(body).opt("contents"), isMusic = false, out = out, limit = 24)
+            val clean = ContentFilter.filterTracks(out).take(20)
+            if (clean.isEmpty()) QuranCatalog.fallbackTrending else clean
+        }.getOrDefault(QuranCatalog.fallbackTrending)
+    }
+
+    fun selectCleanCoverUrl(candidates: List<String>, titles: List<String>): String {
+        val noisy = Regex("""\b(fan\s*edit|lyric|amv|nightcore|sped\s*up|slowed)\b""", RegexOption.IGNORE_CASE)
+        for (i in candidates.indices) {
+            val url = candidates[i]
+            val title = titles.getOrNull(i).orEmpty()
+            if (url.isNotBlank() && !noisy.containsMatchIn(title)) return url
+        }
+        return candidates.firstOrNull { it.isNotBlank() }.orEmpty()
     }
 }

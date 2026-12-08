@@ -6,6 +6,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 
+enum class SpatialMode(val key: String) {
+    OFF("off"),
+    SURROUND("surround"),
+    EIGHT_D("8d");
+
+    companion object {
+        fun fromKey(k: String): SpatialMode = entries.firstOrNull { it.key == k } ?: OFF
+    }
+}
+
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("audcalc_prefs", Context.MODE_PRIVATE)
 
@@ -29,6 +39,20 @@ class SettingsStore(context: Context) {
 
     private val _spotifyClientSecret = MutableStateFlow(prefs.getString("sp_secret", "") ?: "")
     val spotifyClientSecret: StateFlow<String> = _spotifyClientSecret.asStateFlow()
+
+    private val _spatialMode = MutableStateFlow(
+        SpatialMode.fromKey(prefs.getString("spatial_mode", "off") ?: "off")
+    )
+    val spatialMode: StateFlow<SpatialMode> = _spatialMode.asStateFlow()
+
+    private val _vintageRadioMode = MutableStateFlow(prefs.getBoolean("vintage_radio", false))
+    val vintageRadioMode: StateFlow<Boolean> = _vintageRadioMode.asStateFlow()
+
+    private val _hideVideos = MutableStateFlow(prefs.getBoolean("hide_videos", false))
+    val hideVideos: StateFlow<Boolean> = _hideVideos.asStateFlow()
+
+    private val _whatsNewSeenVersion = MutableStateFlow(prefs.getString("whats_new_seen", "") ?: "")
+    val whatsNewSeenVersion: StateFlow<String> = _whatsNewSeenVersion.asStateFlow()
 
     fun setThemeId(id: String) {
         _themeId.value = id
@@ -63,6 +87,26 @@ class SettingsStore(context: Context) {
             .putString("sp_id", id.trim())
             .putString("sp_secret", secret.trim())
             .apply()
+    }
+
+    fun setSpatialMode(mode: SpatialMode) {
+        _spatialMode.value = mode
+        prefs.edit().putString("spatial_mode", mode.key).apply()
+    }
+
+    fun setVintageRadioMode(enabled: Boolean) {
+        _vintageRadioMode.value = enabled
+        prefs.edit().putBoolean("vintage_radio", enabled).apply()
+    }
+
+    fun setHideVideos(enabled: Boolean) {
+        _hideVideos.value = enabled
+        prefs.edit().putBoolean("hide_videos", enabled).apply()
+    }
+
+    fun markWhatsNewSeen(version: String) {
+        _whatsNewSeenVersion.value = version
+        prefs.edit().putString("whats_new_seen", version).apply()
     }
 
     private fun loadGains(): List<Double> {

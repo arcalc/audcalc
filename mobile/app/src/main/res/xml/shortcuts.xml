@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_sound_wave"
+        android:shortcutId="quran_reciters"
+        android:shortcutLongLabel="@string/shortcut_quran_long"
+        android:shortcutShortLabel="@string/shortcut_quran_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="audcalc://home/quran"
+            android:targetClass="com.arcalc.audcalc.MainActivity"
+            android:targetPackage="com.arcalc.audcalc" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_play"
+        android:shortcutId="search_streams"
+        android:shortcutLongLabel="@string/shortcut_search_long"
+        android:shortcutShortLabel="@string/shortcut_search_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="audcalc://search"
+            android:targetClass="com.arcalc.audcalc.MainActivity"
+            android:targetPackage="com.arcalc.audcalc" />
+    </shortcut>
+</shortcuts>

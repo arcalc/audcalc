@@ -2,6 +2,7 @@ package com.arcalc.audcalc
 
 import android.Manifest
 import android.app.PictureInPictureParams
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -34,19 +36,30 @@ import androidx.media3.ui.PlayerView
 import com.arcalc.audcalc.model.Track
 import com.arcalc.audcalc.theme.ThemeManager
 import com.arcalc.audcalc.ui.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val vm: AudcalcViewModel by viewModels()
     private var inPipModeState = mutableStateOf(false)
+    private var pendingNavTarget = mutableStateOf<Int?>(null)
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { _ -> }
+    ) { grants ->
+        val mediaGranted = grants[Manifest.permission.READ_MEDIA_AUDIO] == true ||
+            grants[Manifest.permission.READ_MEDIA_VIDEO] == true ||
+            grants[Manifest.permission.READ_EXTERNAL_STORAGE] == true
+        if (mediaGranted) {
+            vm.scanLocalMedia()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNeededPermissions()
+        handleIntent(intent)
 
         setContent {
             val theme by vm.activeTheme.collectAsState()
@@ -54,6 +67,7 @@ class MainActivity : ComponentActivity() {
             val strings = remember(lang) { stringsFor(lang) }
             val layoutDir = if (strings.isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
             val isPip by inPipModeState
+            val navTarget by pendingNavTarget
 
             CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
                 MaterialTheme(colorScheme = ThemeManager.toColorScheme(theme)) {
@@ -63,11 +77,32 @@ class MainActivity : ComponentActivity() {
                         AudcalcRootScreen(
                             vm = vm,
                             strings = strings,
+                            externalNavTab = navTarget,
+                            onExternalNavHandled = { pendingNavTarget.value = null },
                             onEnterPip = { enterVideoPip() }
                         )
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent == null) return
+        val raw = when (intent.action) {
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+            Intent.ACTION_VIEW -> intent.dataString.orEmpty()
+            else -> ""
+        }
+        if (raw.isBlank()) return
+        when (vm.handleSharedOrDeepLink(raw)) {
+            "HOME_QURAN" -> pendingNavTarget.value = 0
+            "SEARCH" -> pendingNavTarget.value = 1
         }
     }
 
@@ -85,6 +120,8 @@ class MainActivity : ComponentActivity() {
         }
         if (missing.isNotEmpty()) {
             permissionLauncher.launch(missing.toTypedArray())
+        } else {
+            vm.scanLocalMedia()
         }
     }
 
@@ -138,13 +175,22 @@ private fun PipVideoOverlay(vm: AudcalcViewModel) {
 private fun AudcalcRootScreen(
     vm: AudcalcViewModel,
     strings: AppStrings,
+    externalNavTab: Int?,
+    onExternalNavHandled: () -> Unit,
     onEnterPip: () -> Unit
 ) {
-    var selectedNav by remember { mutableIntStateOf(0) }
-    var showNowPlaying by remember { mutableStateOf(false) }
-    var showQueue by remember { mutableStateOf(false) }
-    var showEq by remember { mutableStateOf(false) }
+    var selectedNav by rememberSaveable { mutableIntStateOf(0) }
+    var showNowPlaying by rememberSaveable { mutableStateOf(false) }
+    var showQueue by rememberSaveable { mutableStateOf(false) }
+    var showEq by rememberSaveable { mutableStateOf(false) }
     var trackToSavePlaylist by remember { mutableStateOf<Track?>(null) }
+
+    LaunchedEffect(externalNavTab) {
+        if (externalNavTab != null) {
+            selectedNav = externalNavTab
+            onExternalNavHandled()
+        }
+    }
 
     val currentTrack by vm.playback.currentTrack.collectAsState()
     val isPlaying by vm.playback.isPlaying.collectAsState()
@@ -154,6 +200,7 @@ private fun AudcalcRootScreen(
     val queue by vm.playback.queue.collectAsState()
     val playbackError by vm.playback.error.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val uiScope = rememberCoroutineScope()
 
     LaunchedEffect(playbackError) {
         val err = playbackError ?: return@LaunchedEffect
@@ -221,26 +268,32 @@ private fun AudcalcRootScreen(
                     NavigationBarItem(
                         selected = selectedNav == 0,
                         onClick = { selectedNav = 0 },
-                        icon = { Icon(Icons.Default.Search, null) },
-                        label = { Text(strings.searchTab) }
+                        icon = { Icon(Icons.Default.Home, null) },
+                        label = { Text(strings.homeTab, maxLines = 1) }
                     )
                     NavigationBarItem(
                         selected = selectedNav == 1,
                         onClick = { selectedNav = 1 },
-                        icon = { Icon(Icons.Default.LibraryMusic, null) },
-                        label = { Text(strings.libraryTab) }
+                        icon = { Icon(Icons.Default.Search, null) },
+                        label = { Text(strings.searchTab, maxLines = 1) }
                     )
                     NavigationBarItem(
                         selected = selectedNav == 2,
                         onClick = { selectedNav = 2 },
-                        icon = { Icon(Icons.Default.Download, null) },
-                        label = { Text(strings.downloadsTab) }
+                        icon = { Icon(Icons.Default.LibraryMusic, null) },
+                        label = { Text(strings.libraryTab, maxLines = 1) }
                     )
                     NavigationBarItem(
                         selected = selectedNav == 3,
                         onClick = { selectedNav = 3 },
+                        icon = { Icon(Icons.Default.Download, null) },
+                        label = { Text(strings.downloadsTab, maxLines = 1) }
+                    )
+                    NavigationBarItem(
+                        selected = selectedNav == 4,
+                        onClick = { selectedNav = 4 },
                         icon = { Icon(Icons.Default.Settings, null) },
-                        label = { Text(strings.settingsTab) }
+                        label = { Text(strings.settingsTab, maxLines = 1) }
                     )
                 }
             }
@@ -252,10 +305,11 @@ private fun AudcalcRootScreen(
                 .padding(padding)
         ) {
             when (selectedNav) {
-                0 -> SearchScreen(vm, strings) { trackToSavePlaylist = it }
-                1 -> LibraryScreen(vm, strings) { trackToSavePlaylist = it }
-                2 -> DownloadsScreen(vm, strings)
-                3 -> SettingsScreen(vm, strings) { showEq = true }
+                0 -> HomeScreen(vm, strings) { trackToSavePlaylist = it }
+                1 -> SearchScreen(vm, strings) { trackToSavePlaylist = it }
+                2 -> LibraryScreen(vm, strings) { trackToSavePlaylist = it }
+                3 -> DownloadsScreen(vm, strings)
+                4 -> SettingsScreen(vm, strings) { showEq = true }
             }
         }
     }
@@ -275,6 +329,23 @@ private fun AudcalcRootScreen(
         QueueDialog(
             vm = vm,
             strings = strings,
+            onQueueItemRemovedWithUndo = {
+                uiScope.launch {
+                    val dismissJob = launch {
+                        delay(10_000L)
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                    }
+                    val res = snackbarHostState.showSnackbar(
+                        message = strings.removedFromQueue,
+                        actionLabel = strings.undo,
+                        duration = SnackbarDuration.Indefinite
+                    )
+                    dismissJob.cancel()
+                    if (res == SnackbarResult.ActionPerformed) {
+                        vm.playback.undoLastQueueRemoval()
+                    }
+                }
+            },
             onDismiss = { showQueue = false }
         )
     }

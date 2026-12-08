@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">audcalc</string>
+    <string name="tile_playback_label">Reproductor audcalc</string>
+    <string name="widget_music_label">Reproductor audcalc</string>
+    <string name="widget_music_hint">Toca para abrir audcalc</string>
+    <string name="widget_playlist_label">Listas de audcalc</string>
+    <string name="widget_playlist_hint">Abre audcalc para ver tus listas</string>
+    <string name="action_previous">Anterior</string>
+    <string name="action_play_pause">Reproducir o pausar</string>
+    <string name="action_next">Siguiente</string>
+    <string name="shortcut_quran_short">Recitadores</string>
+    <string name="shortcut_quran_long">Escuchar recitaciones del Corán</string>
+    <string name="shortcut_search_short">Buscar</string>
+    <string name="shortcut_search_long">Buscar audio y video</string>
+    <string name="crash_title">audcalc encontró un error inesperado</string>
+    <string name="crash_restart">Reiniciar</string>
+    <string name="crash_copy">Copiar detalles</string>
+</resources>

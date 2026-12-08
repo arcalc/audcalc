@@ -1,4 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">audcalc</string>
+    <string name="tile_playback_label">مشغّل audcalc</string>
+    <string name="widget_music_label">مشغّل audcalc</string>
+    <string name="widget_music_hint">اضغط لفتح audcalc</string>
+    <string name="widget_playlist_label">قوائم audcalc</string>
+    <string name="widget_playlist_hint">افتح audcalc لعرض قوائم التشغيل</string>
+    <string name="action_previous">السابق</string>
+    <string name="action_play_pause">تشغيل أو إيقاف</string>
+    <string name="action_next">التالي</string>
+    <string name="shortcut_quran_short">كبار القراء</string>
+    <string name="shortcut_quran_long">الاستماع لكبار قراء القرآن الكريم</string>
+    <string name="shortcut_search_short">بحث</string>
+    <string name="shortcut_search_long">البحث في الصوت والفيديو</string>
+    <string name="crash_title">واجه audcalc خطأً غير متوقع</string>
+    <string name="crash_restart">إعادة تشغيل التطبيق</string>
+    <string name="crash_copy">نسخ تفاصيل الخطأ</string>
 </resources>

@@ -71,6 +71,9 @@ interface AudcalcDao {
     @Query("SELECT * FROM favorites ORDER BY addedAt DESC")
     fun observeFavorites(): Flow<List<FavoriteEntity>>
 
+    @Query("SELECT * FROM favorites ORDER BY addedAt DESC")
+    suspend fun getFavoritesSnapshot(): List<FavoriteEntity>
+
     @Query("SELECT EXISTS(SELECT 1 FROM favorites WHERE uid = :uid)")
     suspend fun isFavorite(uid: String): Boolean
 
@@ -83,6 +86,9 @@ interface AudcalcDao {
     // Playlists
     @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
     fun observePlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT name FROM playlists ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun getPlaylistNamesSnapshot(limit: Int): List<String>
 
     @Insert
     suspend fun insertPlaylist(entity: PlaylistEntity): Long
@@ -108,6 +114,9 @@ interface AudcalcDao {
     // History
     @Query("SELECT * FROM history ORDER BY playedAt DESC LIMIT 200")
     fun observeHistory(): Flow<List<HistoryEntity>>
+
+    @Query("SELECT * FROM history ORDER BY playedAt DESC LIMIT 200")
+    suspend fun getHistorySnapshot(): List<HistoryEntity>
 
     @Insert
     suspend fun insertHistory(entity: HistoryEntity)
@@ -145,6 +154,9 @@ interface AudcalcDao {
     @Query("SELECT filePath FROM downloaded_files WHERE uid = :uid LIMIT 1")
     suspend fun getDownloadedFile(uid: String): String?
 
+    @Query("SELECT * FROM downloaded_files ORDER BY updatedAt DESC")
+    suspend fun getAllDownloadedFiles(): List<DownloadRecordEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putDownloadedFile(entity: DownloadRecordEntity)
 
@@ -177,7 +189,10 @@ abstract class AppDatabase : RoomDatabase() {
                 context.applicationContext,
                 AppDatabase::class.java,
                 "audcalc.db"
-            ).build().also { INSTANCE = it }
+            )
+                .fallbackToDestructiveMigrationOnDowngrade()
+                .build()
+                .also { INSTANCE = it }
         }
 
         fun trackFromJsonString(json: String): Track? = runCatching {

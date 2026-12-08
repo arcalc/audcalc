@@ -2,6 +2,10 @@ package com.arcalc.audcalc.player
 
 import android.content.ComponentName
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
@@ -13,6 +17,7 @@ import androidx.media3.session.SessionToken
 import com.arcalc.audcalc.data.AppDatabase
 import com.arcalc.audcalc.data.HistoryEntity
 import com.arcalc.audcalc.model.RepeatMode
+import com.arcalc.audcalc.model.Source
 import com.arcalc.audcalc.model.StreamInfo
 import com.arcalc.audcalc.model.Track
 import com.arcalc.audcalc.providers.ContentFilter
@@ -74,19 +79,47 @@ class PlaybackController(
 
     private var contextTracks: List<Track> = emptyList()
     private var contextIndex: Int = -1
+    private val sessionHistory = ArrayDeque<Track>()
     private var currentStream: StreamInfo? = null
     private var retryRefreshCount = 0
+    private var waitingForNetworkResume = false
+    private var lastRemovedQueueItem: Pair<Int, Track>? = null
 
     private val requestCounter = AtomicLong(0L)
     private var resolveJob: Job? = null
     private var prefetchJob: Job? = null
     private var sleepJob: Job? = null
+    private var stallWatchdogJob: Job? = null
     private var prefetchedTrackUid: String? = null
     private var prefetchedStream: StreamInfo? = null
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            if (waitingForNetworkResume) {
+                waitingForNetworkResume = false
+                val track = _currentTrack.value ?: return
+                val pos = _positionMs.value.coerceAtLeast(0L)
+                scope.launch(Dispatchers.Main.immediate) {
+                    resolveAndPlay(track, resumePositionMs = pos, forceRefresh = true, allowLocalBypass = track.source == Source.Local)
+                }
+            }
+        }
+    }
 
     init {
         connectController()
         startPositionTicker()
+        registerNetworkCallback()
+    }
+
+    private fun registerNetworkCallback() {
+        runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            val req = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            cm.registerNetworkCallback(req, networkCallback)
+        }
     }
 
     private fun connectController() {
@@ -99,27 +132,48 @@ class PlaybackController(
             mc.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     _isPlaying.value = isPlaying
+                    if (isPlaying) {
+                        stallWatchdogJob?.cancel()
+                        waitingForNetworkResume = false
+                    }
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     when (playbackState) {
-                        Player.STATE_BUFFERING -> _isLoading.value = true
+                        Player.STATE_BUFFERING -> {
+                            _isLoading.value = true
+                            startStallWatchdog()
+                        }
                         Player.STATE_READY -> {
+                            stallWatchdogJob?.cancel()
                             _isLoading.value = false
                             val dur = mc.duration
                             if (dur > 0L) _durationMs.value = dur
                         }
-                        Player.STATE_ENDED -> onTrackEnded()
-                        Player.STATE_IDLE -> _isLoading.value = false
+                        Player.STATE_ENDED -> {
+                            stallWatchdogJob?.cancel()
+                            onTrackEnded()
+                        }
+                        Player.STATE_IDLE -> {
+                            stallWatchdogJob?.cancel()
+                            _isLoading.value = false
+                        }
                     }
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
+                    stallWatchdogJob?.cancel()
                     val track = _currentTrack.value
-                    if (track != null && retryRefreshCount < 1) {
+                    if (track != null && track.source != Source.Local && retryRefreshCount < 1) {
                         retryRefreshCount++
                         val resumePos = mc.currentPosition.coerceAtLeast(0L)
-                        resolveAndPlay(track, resumePositionMs = resumePos, forceRefresh = true)
+                        if (providers.isNetworkAvailable()) {
+                            resolveAndPlay(track, resumePositionMs = resumePos, forceRefresh = true, allowLocalBypass = false)
+                        } else {
+                            waitingForNetworkResume = true
+                            _isLoading.value = false
+                            _error.value = "Connection lost — will resume when back online"
+                        }
                     } else {
                         _isLoading.value = false
                         _error.value = error.localizedMessage ?: "Playback error"
@@ -129,11 +183,36 @@ class PlaybackController(
         }, ContextCompat.getMainExecutor(context))
     }
 
+    private fun startStallWatchdog() {
+        stallWatchdogJob?.cancel()
+        val track = _currentTrack.value ?: return
+        if (track.source == Source.Local) return
+        stallWatchdogJob = scope.launch {
+            delay(14_000L)
+            val p = _player.value ?: return@launch
+            if (p.playbackState == Player.STATE_BUFFERING && !p.isPlaying) {
+                if (!providers.isNetworkAvailable()) {
+                    waitingForNetworkResume = true
+                    p.pause()
+                    _isLoading.value = false
+                    _error.value = "Buffering stalled — check your connection"
+                } else if (retryRefreshCount < 1) {
+                    retryRefreshCount++
+                    resolveAndPlay(track, resumePositionMs = p.currentPosition.coerceAtLeast(0L), forceRefresh = true, allowLocalBypass = false)
+                } else {
+                    p.pause()
+                    _isLoading.value = false
+                    _error.value = "Stream stalled — check your connection"
+                }
+            }
+        }
+    }
+
     private fun startPositionTicker() {
         scope.launch {
             while (isActive) {
                 val p = _player.value
-                if (p != null) {
+                if (p != null && p.isPlaying) {
                     _positionMs.value = p.currentPosition.coerceAtLeast(0L)
                     val dur = p.duration
                     if (dur > 0L) _durationMs.value = dur
@@ -143,13 +222,24 @@ class PlaybackController(
         }
     }
 
-    fun playTrack(track: Track, contextList: List<Track>? = null, startIndex: Int = -1) {
-        if (ContentFilter.isBlockedTrack(track)) {
+    fun playTrack(
+        track: Track,
+        contextList: List<Track>? = null,
+        startIndex: Int = -1,
+        allowLocalBypass: Boolean = (track.source == Source.Local)
+    ) {
+        if (ContentFilter.isMusicTrack(track, allowLocalBypass = allowLocalBypass)) {
             _error.value = "MUSIC_BLOCKED"
             return
         }
+        _currentTrack.value?.let { prev ->
+            if (prev.uid != track.uid && (sessionHistory.lastOrNull()?.uid != prev.uid)) {
+                sessionHistory.addLast(prev)
+                if (sessionHistory.size > 50) sessionHistory.removeFirst()
+            }
+        }
         if (contextList != null) {
-            contextTracks = contextList.filterNot { ContentFilter.isBlockedTrack(it) }
+            contextTracks = contextList.filterNot { ContentFilter.isMusicTrack(it, allowLocalBypass = (it.source == Source.Local)) }
             contextIndex = if (startIndex >= 0 && startIndex < contextTracks.size) {
                 startIndex
             } else {
@@ -157,13 +247,20 @@ class PlaybackController(
             }
         }
         retryRefreshCount = 0
-        resolveAndPlay(track, resumePositionMs = 0L, forceRefresh = false)
+        waitingForNetworkResume = false
+        resolveAndPlay(track, resumePositionMs = 0L, forceRefresh = false, allowLocalBypass = allowLocalBypass)
     }
 
-    private fun resolveAndPlay(track: Track, resumePositionMs: Long, forceRefresh: Boolean) {
+    private fun resolveAndPlay(
+        track: Track,
+        resumePositionMs: Long,
+        forceRefresh: Boolean,
+        allowLocalBypass: Boolean
+    ) {
         val reqId = requestCounter.incrementAndGet()
         resolveJob?.cancel()
         prefetchJob?.cancel()
+        stallWatchdogJob?.cancel()
 
         // Immediately stop existing playback so user never needs to hit Stop first
         _player.value?.let { p ->
@@ -191,20 +288,41 @@ class PlaybackController(
                 )
             }
 
-            // Check offline downloaded file first
+            // 1. Local file or SAF content:// URI directly
+            val directUri = track.webUrl.ifBlank { track.id }
+            if (track.source == Source.Local || directUri.startsWith("content://") || directUri.startsWith("file://") || directUri.startsWith("/")) {
+                val resolvedUri = if (directUri.startsWith("/")) Uri.fromFile(File(directUri)).toString() else directUri
+                val info = StreamInfo(
+                    videoUrl = if (track.hasVideo) resolvedUri else "",
+                    audioUrl = resolvedUri,
+                    durationMs = track.durationMs
+                )
+                startMediaPlayer(reqId, track, info, resumePositionMs)
+                return@launch
+            }
+
+            // 2. Check offline downloaded file
             val localPath = withContext(Dispatchers.IO) {
                 db.dao().getDownloadedFile(track.uid)
             }
             if (reqId != requestCounter.get()) return@launch
 
             if (!localPath.isNullOrBlank() && File(localPath).exists()) {
-                val uri = Uri.fromFile(File(localPath))
+                val uri = Uri.fromFile(File(localPath)).toString()
                 val info = StreamInfo(
-                    videoUrl = if (localPath.endsWith(".mp4", true)) uri.toString() else "",
-                    audioUrl = uri.toString(),
+                    videoUrl = if (localPath.endsWith(".mp4", true) || localPath.endsWith(".mkv", true)) uri else "",
+                    audioUrl = uri,
                     durationMs = track.durationMs
                 )
                 startMediaPlayer(reqId, track, info, resumePositionMs)
+                return@launch
+            }
+
+            // 3. Online resolution
+            if (!providers.isNetworkAvailable()) {
+                waitingForNetworkResume = true
+                _isLoading.value = false
+                _error.value = "Offline — no downloaded copy found"
                 return@launch
             }
 
@@ -219,7 +337,7 @@ class PlaybackController(
             }
 
             startMediaPlayer(reqId, track, info, resumePositionMs)
-            prefetchUpcoming()
+            if (!allowLocalBypass) prefetchUpcoming()
         }
     }
 
@@ -244,6 +362,11 @@ class PlaybackController(
             return@withContext
         }
 
+        if (chosenUrl.startsWith("http://") || chosenUrl.startsWith("https://")) {
+            PlaybackService.updateHttpHeaders(info.headers)
+        }
+
+        val uri = if (chosenUrl.startsWith("/")) Uri.fromFile(File(chosenUrl)) else Uri.parse(chosenUrl)
         val metadata = MediaMetadata.Builder()
             .setTitle(track.title)
             .setArtist(track.artist.ifBlank { track.source.displayName })
@@ -256,7 +379,7 @@ class PlaybackController(
             .build()
 
         val item = MediaItem.Builder()
-            .setUri(chosenUrl)
+            .setUri(uri)
             .setMediaMetadata(metadata)
             .build()
 
@@ -271,7 +394,7 @@ class PlaybackController(
 
     private fun prefetchUpcoming() {
         val next = peekNextTrack() ?: return
-        if (next.uid == prefetchedTrackUid) return
+        if (next.uid == prefetchedTrackUid || next.source == Source.Local) return
         prefetchJob = scope.launch(Dispatchers.IO) {
             val info = providers.resolveStream(next, wantVideo = _videoMode.value)
             if (info != null && info.isValid) {
@@ -296,6 +419,14 @@ class PlaybackController(
     fun togglePlayPause() {
         val p = _player.value ?: return
         if (p.isPlaying) p.pause() else p.play()
+    }
+
+    fun pauseFromExternal() {
+        _player.value?.pause()
+    }
+
+    fun resumeFromExternal() {
+        _player.value?.play()
     }
 
     fun seekTo(ms: Long) {
@@ -328,7 +459,7 @@ class PlaybackController(
         _videoMode.value = enabled
         val track = _currentTrack.value ?: return
         val pos = _player.value?.currentPosition?.coerceAtLeast(0L) ?: 0L
-        resolveAndPlay(track, resumePositionMs = pos, forceRefresh = true)
+        resolveAndPlay(track, resumePositionMs = pos, forceRefresh = true, allowLocalBypass = (track.source == Source.Local))
     }
 
     fun playNextInList() {
@@ -336,12 +467,18 @@ class PlaybackController(
         if (q.isNotEmpty()) {
             val next = q.first()
             _queue.value = q.drop(1)
-            playTrack(next)
+            playTrack(next, allowLocalBypass = (next.source == Source.Local))
             return
         }
         if (contextTracks.isEmpty()) return
         val nextIdx = if (_shuffle.value && contextTracks.size > 1) {
-            (contextTracks.indices.filter { it != contextIndex }).random()
+            val offlineOnly = !providers.isNetworkAvailable()
+            val pool = if (offlineOnly) {
+                contextTracks.indices.filter { it != contextIndex }
+            } else {
+                contextTracks.indices.filter { it != contextIndex }
+            }
+            if (pool.isNotEmpty()) pool.random() else return
         } else {
             val candidate = contextIndex + 1
             if (candidate < contextTracks.size) candidate
@@ -349,7 +486,8 @@ class PlaybackController(
             else return
         }
         contextIndex = nextIdx
-        playTrack(contextTracks[nextIdx], contextTracks, nextIdx)
+        val target = contextTracks[nextIdx]
+        playTrack(target, contextTracks, nextIdx, allowLocalBypass = (target.source == Source.Local))
     }
 
     fun playPreviousInList() {
@@ -358,15 +496,27 @@ class PlaybackController(
             p.seekTo(0L)
             return
         }
+        // Offline & general history-aware Previous: always step back through sessionHistory first
+        if (!providers.isNetworkAvailable() && sessionHistory.isNotEmpty()) {
+            val prev = sessionHistory.removeLast()
+            resolveAndPlay(prev, resumePositionMs = 0L, forceRefresh = false, allowLocalBypass = (prev.source == Source.Local))
+            return
+        }
         if (contextTracks.isEmpty()) {
-            p?.seekTo(0L)
+            if (sessionHistory.isNotEmpty()) {
+                val prev = sessionHistory.removeLast()
+                resolveAndPlay(prev, resumePositionMs = 0L, forceRefresh = false, allowLocalBypass = (prev.source == Source.Local))
+            } else {
+                p?.seekTo(0L)
+            }
             return
         }
         val prevIdx = if (contextIndex - 1 >= 0) contextIndex - 1
         else if (_repeatMode.value == RepeatMode.ALL) contextTracks.lastIndex
         else 0
         contextIndex = prevIdx
-        playTrack(contextTracks[prevIdx], contextTracks, prevIdx)
+        val target = contextTracks[prevIdx]
+        playTrack(target, contextTracks, prevIdx, allowLocalBypass = (target.source == Source.Local))
     }
 
     private fun onTrackEnded() {
@@ -381,7 +531,7 @@ class PlaybackController(
     }
 
     fun playNext(track: Track) {
-        if (ContentFilter.isBlockedTrack(track)) {
+        if (ContentFilter.isMusicTrack(track, allowLocalBypass = (track.source == Source.Local))) {
             _error.value = "MUSIC_BLOCKED"
             return
         }
@@ -391,18 +541,31 @@ class PlaybackController(
     }
 
     fun addToQueue(track: Track) {
-        if (ContentFilter.isBlockedTrack(track)) {
+        if (ContentFilter.isMusicTrack(track, allowLocalBypass = (track.source == Source.Local))) {
             _error.value = "MUSIC_BLOCKED"
             return
         }
         _queue.value = _queue.value + track
     }
 
-    fun removeFromQueue(index: Int) {
+    fun removeFromQueue(index: Int): Track? {
         val q = _queue.value
         if (index in q.indices) {
+            val removed = q[index]
+            lastRemovedQueueItem = index to removed
             _queue.value = q.toMutableList().apply { removeAt(index) }
+            return removed
         }
+        return null
+    }
+
+    fun undoLastQueueRemoval() {
+        val pair = lastRemovedQueueItem ?: return
+        lastRemovedQueueItem = null
+        val q = _queue.value.toMutableList()
+        val idx = pair.first.coerceIn(0, q.size)
+        q.add(idx, pair.second)
+        _queue.value = q
     }
 
     fun moveQueueItem(from: Int, to: Int) {
@@ -451,6 +614,11 @@ class PlaybackController(
         resolveJob?.cancel()
         prefetchJob?.cancel()
         sleepJob?.cancel()
+        stallWatchdogJob?.cancel()
+        runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            cm?.unregisterNetworkCallback(networkCallback)
+        }
         controllerFuture?.let { MediaController.releaseFuture(it) }
     }
 }
