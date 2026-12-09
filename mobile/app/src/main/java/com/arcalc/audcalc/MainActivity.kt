@@ -311,28 +311,12 @@ private fun AudcalcRootScreen(
                 .padding(padding)
         ) {
             when (selectedNav) {
-                0 -> HomeScreen(
-                    vm = vm,
-                    strings = strings,
-                    onSaveToPlaylist = { track -> trackToSavePlaylist = track }
-                )
+                0 -> HomeScreen(vm, strings) { track -> trackToSavePlaylist = track }
                 1 -> MushafScreen(vm, strings)
-                2 -> SearchScreen(
-                    vm = vm,
-                    strings = strings,
-                    onSaveToPlaylist = { track -> trackToSavePlaylist = track }
-                )
-                3 -> LibraryScreen(
-                    vm = vm,
-                    strings = strings,
-                    onSaveToPlaylist = { track -> trackToSavePlaylist = track }
-                )
-                4 -> DownloadsScreen(vm = vm, strings = strings)
-                5 -> SettingsScreen(
-                    vm = vm,
-                    strings = strings,
-                    onOpenEq = { showEq = true }
-                )
+                2 -> SearchScreen(vm, strings) { track -> trackToSavePlaylist = track }
+                3 -> LibraryScreen(vm, strings) { track -> trackToSavePlaylist = track }
+                4 -> DownloadsScreen(vm, strings)
+                5 -> SettingsScreen(vm, strings) { showEq = true }
             }
         }
     }
