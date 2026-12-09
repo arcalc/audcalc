@@ -43,3 +43,15 @@
 # youtubedl-android
 -keep class com.yausername.** { *; }
 -dontwarn com.yausername.**
+
+# Mozilla Rhino JavaScript Engine & Desktop JDK Runtime Exclusions (R8 / NewPipeExtractor)
+-keep class org.mozilla.classfile.** { *; }
+-dontwarn org.mozilla.javascript.**
+-dontwarn org.mozilla.classfile.**
+-dontwarn org.schabi.newpipe.extractor.**
+-dontwarn java.beans.**
+-dontwarn jdk.dynalink.**
+-dontwarn java.lang.invoke.**
+-dontwarn javax.script.**
+-dontwarn org.w3c.dom.**
+-dontwarn org.xml.sax.**
