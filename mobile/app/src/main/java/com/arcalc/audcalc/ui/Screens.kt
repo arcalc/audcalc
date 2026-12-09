@@ -1030,17 +1030,11 @@ fun SettingsScreen(
             title = { Text(strings.openSourceLicenses) },
             text = {
                 Text(
-                    "• AndroidX Media3 (ExoPlayer / MediaSession) — Apache 2.0
-" +
-                    "• AndroidX Room & Palette — Apache 2.0
-" +
-                    "• Square OkHttp — Apache 2.0
-" +
-                    "• Coil Compose — Apache 2.0
-" +
-                    "• Qt6, libmpv & yt-dlp (Desktop) — LGPL / GPL / Unlicense
-
-" +
+                    "• AndroidX Media3 (ExoPlayer / MediaSession) — Apache 2.0\n" +
+                    "• AndroidX Room & Palette — Apache 2.0\n" +
+                    "• Square OkHttp — Apache 2.0\n" +
+                    "• Coil Compose — Apache 2.0\n" +
+                    "• Qt6, libmpv & yt-dlp (Desktop) — LGPL / GPL / Unlicense\n\n" +
                     strings.privacyNotice,
                     style = MaterialTheme.typography.bodySmall
                 )

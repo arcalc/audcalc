@@ -588,7 +588,7 @@ class StreamProviders(
         val scriptUrl = Regex("""https://a-v2\.sndcdn\.com/assets/[A-Za-z0-9\-_]+\.js""")
             .findAll(html).lastOrNull()?.value ?: return ""
         val js = http.newCall(Request.Builder().url(scriptUrl).build()).execute().use { it.body?.string().orEmpty() }
-        val cid = Regex("""client_id\s*:\s*"([A-Za-z0-9]{24,40})"""").find(js)?.groupValues?.getOrNull(1).orEmpty()
+        val cid = Regex("client_id\\s*:\\s*\"([A-Za-z0-9]{24,40})\"").find(js)?.groupValues?.getOrNull(1).orEmpty()
         scClientId = cid
         return cid
     }
