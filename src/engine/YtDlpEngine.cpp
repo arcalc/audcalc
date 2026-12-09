@@ -457,6 +457,7 @@ quint64 YtDlpEngine::resolveStream(const Track& track, bool wantVideo, StreamCal
         QStringLiteral("--no-warnings"),
         QStringLiteral("--no-playlist"),
         QStringLiteral("--socket-timeout"), QStringLiteral("20"),
+        QStringLiteral("--extractor-args"), QStringLiteral("youtube:player_client=android,ios,web"),
         QStringLiteral("-f"), format,
         track.webUrl.toString(QUrl::FullyEncoded),
     };
