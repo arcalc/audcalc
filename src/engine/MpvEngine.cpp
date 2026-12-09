@@ -111,6 +111,7 @@ MpvEngine::MpvEngine(QObject* parent)
     m_eqGains = cfg.eqGains();
     m_eqPreamp = cfg.eqPreamp();
     m_loudnorm = cfg.normalizeAudio();
+    m_spatialMode = cfg.spatialMode();
     m_muted = false;
     mpv_set_option_string(m_mpv, "volume", QByteArray::number(m_volume).constData());
 
@@ -537,6 +538,16 @@ void MpvEngine::setLoudnessNormalization(bool enabled)
     applyAudioFilters();
 }
 
+void MpvEngine::setSpatialMode(const QString& mode)
+{
+    const QString norm = (mode == QLatin1String("surround") || mode == QLatin1String("8d")) ? mode : QStringLiteral("off");
+    if (m_spatialMode == norm) {
+        return;
+    }
+    m_spatialMode = norm;
+    applyAudioFilters();
+}
+
 void MpvEngine::setEqPreamp(double db)
 {
     m_eqPreamp = std::clamp(db, -12.0, 12.0);
@@ -560,6 +571,11 @@ void MpvEngine::applyAudioFilters()
                                   .arg(kBands[i])
                                   .arg(g, 0, 'f', 1));
         }
+    }
+    if (m_spatialMode == QLatin1String("surround")) {
+        lavfiParts.append(QStringLiteral("extrastereo=m=2.2"));
+    } else if (m_spatialMode == QLatin1String("8d")) {
+        lavfiParts.append(QStringLiteral("apulsator=mode=sine:hz=0.14:amount=0.85,extrastereo=m=2.0"));
     }
     if (m_loudnorm) {
         lavfiParts.append(QStringLiteral("loudnorm=I=-16:TP=-1.5:LRA=11"));

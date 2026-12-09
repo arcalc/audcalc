@@ -58,6 +58,7 @@ PlaybackController::PlaybackController(QueueManager* queue, SearchAggregator* ag
             setVideoMode(video);
         }
         m_engine->setLoudnessNormalization(c.normalizeAudio());
+        m_engine->setSpatialMode(c.spatialMode());
         m_engine->setEqualizer(c.eqGains());
     });
 }

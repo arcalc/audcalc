@@ -90,6 +90,10 @@ public:
     void saveQueue(const QList<Track>& tracks, int currentIndex);
     QList<Track> loadQueue(int* currentIndex) const;
 
+    // cross-platform .audcalc-backup.json export / import
+    QByteArray exportBackupJson() const;
+    bool importBackupJson(const QByteArray& json, QString* error = nullptr);
+
 signals:
     void favoritesChanged();
     void searchHistoryChanged();

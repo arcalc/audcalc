@@ -25,6 +25,8 @@
 #include <QVBoxLayout>
 
 #include "core/ConfigManager.hpp"
+#include "core/DatabaseManager.hpp"
+#include <QFile>
 #include "core/ThemeManager.h"
 #include "core/DownloadFormats.hpp"
 #include "core/ToolsManager.hpp"
@@ -198,6 +200,13 @@ QWidget* SettingsDialog::buildGeneralTab()
     form->addRow(QStringLiteral("Default download format:"), m_downloadFormat);
 
 
+
+    m_spatialMode = new QComboBox(page);
+    m_spatialMode->addItem(i18n("Off"), QStringLiteral("off"));
+    m_spatialMode->addItem(i18n("3D Surround"), QStringLiteral("surround"));
+    m_spatialMode->addItem(i18n("8D Spatial"), QStringLiteral("8d"));
+    selectData(m_spatialMode, cfg.spatialMode());
+    form->addRow(i18n("Spatial audio:"), m_spatialMode);
 
     m_normalizeAudio = new QCheckBox(i18n("Normalize volume across sources (loudnorm)"), page);
     m_normalizeAudio->setChecked(cfg.normalizeAudio());
@@ -395,6 +404,53 @@ QWidget* SettingsDialog::buildUpdatesTab()
     notice->setWordWrap(true);
     layout->addWidget(notice);
 
+    auto* backupRow = new QHBoxLayout;
+    auto* exportBtn = new QPushButton(i18n("Export Backup..."), page);
+    auto* importBtn = new QPushButton(i18n("Import Backup..."), page);
+    backupRow->addWidget(exportBtn);
+    backupRow->addWidget(importBtn);
+    backupRow->addStretch(1);
+    layout->addLayout(backupRow);
+
+    connect(exportBtn, &QPushButton::clicked, this, [this]() {
+        const QString path = QFileDialog::getSaveFileName(
+            this, i18n("Export Backup"), QStringLiteral("audcalc-v3.0.0.audcalc-backup.json"),
+            QStringLiteral("audcalc Backup (*.audcalc-backup.json *.json)"));
+        if (path.isEmpty()) return;
+        QFile f(path);
+        if (f.open(QIODevice::WriteOnly)) {
+            f.write(DatabaseManager::instance().exportBackupJson());
+            f.close();
+            QMessageBox::information(this, i18n("Export Backup"), i18n("Backup exported successfully."));
+        }
+    });
+    connect(importBtn, &QPushButton::clicked, this, [this]() {
+        const QString path = QFileDialog::getOpenFileName(
+            this, i18n("Import Backup"), QString(),
+            QStringLiteral("audcalc Backup (*.audcalc-backup.json *.json)"));
+        if (path.isEmpty()) return;
+        QFile f(path);
+        if (f.open(QIODevice::ReadOnly)) {
+            QString err;
+            if (DatabaseManager::instance().importBackupJson(f.readAll(), &err)) {
+                QMessageBox::information(this, i18n("Import Backup"), i18n("Backup imported successfully."));
+            } else {
+                QMessageBox::warning(this, i18n("Import Backup"), err);
+            }
+        }
+    });
+
+    auto* devCard = new QLabel(
+        QStringLiteral("<div style='padding:8px;'>"
+                       "<span style='font-size:15px;font-weight:bold;'>mahmoud elsheikh</span> "
+                       "<span style='font-size:11px;opacity:0.75;'>arcalc</span><br/>"
+                       "<a href='https://arcalc.github.io/arcalc/'>https://arcalc.github.io/arcalc/</a>"
+                       "</div>"),
+        page);
+    devCard->setOpenExternalLinks(true);
+    devCard->setAlignment(Qt::AlignCenter);
+    layout->addWidget(devCard);
+
     connect(m_checkUpdates, &QPushButton::clicked, this, [this]() {
         m_checkUpdates->setEnabled(false);
         m_updateStatus->setText(i18n("Checking GitHub..."));
@@ -463,6 +519,7 @@ void SettingsDialog::applyAndAccept()
     cfg.setPreferredVideoQuality(m_videoQuality->currentData().toString());
     cfg.setDefaultMode(m_defaultMode->currentData().toString());
     cfg.setDownloadFormat(m_downloadFormat->currentData().toString());
+    cfg.setSpatialMode(m_spatialMode->currentData().toString());
     cfg.setNormalizeAudio(m_normalizeAudio->isChecked());
     cfg.setMinimizeToTray(m_minimizeToTray->isChecked());
     cfg.setSpotifyClientId(m_spotifyId->text());

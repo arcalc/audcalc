@@ -48,6 +48,7 @@ private:
     QComboBox*   m_audioQuality = nullptr;
     QComboBox*   m_videoQuality = nullptr;
     QComboBox*   m_downloadFormat = nullptr;
+    QComboBox*   m_spatialMode = nullptr;
     QCheckBox*   m_normalizeAudio = nullptr;
     QCheckBox*   m_minimizeToTray = nullptr;
     QLineEdit*   m_spotifyId = nullptr;

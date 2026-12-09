@@ -56,6 +56,8 @@ public:
     double eqPreamp() const { return m_eqPreamp; }
     void setLoudnessNormalization(bool enabled);
     bool loudnessNormalization() const { return m_loudnorm; }
+    void setSpatialMode(const QString& mode);
+    QString spatialMode() const { return m_spatialMode; }
 
     // A-B loop repeat (-1 means unset).
     void setLoopA(qint64 ms);
@@ -119,6 +121,7 @@ private:
     int    m_volume = 100;
     double m_speed = 1.0;
     bool   m_loudnorm = false;
+    QString m_spatialMode = QStringLiteral("off");
     QList<double> m_eqGains;
     double m_eqPreamp = 0.0;
     qint64 m_loopAMs = -1;

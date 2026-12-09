@@ -39,6 +39,8 @@ const QString kEqPreset     = QStringLiteral("eqPreset");
 const QString kEqGains      = QStringLiteral("eqGains");
 const QString kEqPreamp     = QStringLiteral("eqPreamp");
 const QString kLyricsFont   = QStringLiteral("lyricsFontSize");
+const QString kSpatialMode  = QStringLiteral("spatialMode");
+const QString kPlayerStyle  = QStringLiteral("playerStyle");
 
 QJsonObject defaultValues()
 {
@@ -70,6 +72,8 @@ QJsonObject defaultValues()
     o.insert(kEqGains, QJsonArray{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
     o.insert(kEqPreamp, 0.0);
     o.insert(kLyricsFont, 13);
+    o.insert(kSpatialMode, QStringLiteral("off"));
+    o.insert(kPlayerStyle, QStringLiteral("classic"));
     return o;
 }
 
@@ -390,6 +394,30 @@ void ConfigManager::setLyricsFontSize(int pt)
     }
     m_data.insert(kLyricsFont, clamped);
     emit settingsChanged();
+}
+
+QString ConfigManager::spatialMode() const
+{
+    const QString m = getString(kSpatialMode);
+    if (m == QLatin1String("surround") || m == QLatin1String("8d")) return m;
+    return QStringLiteral("off");
+}
+
+void ConfigManager::setSpatialMode(const QString& mode)
+{
+    const QString m = (mode == QLatin1String("surround") || mode == QLatin1String("8d")) ? mode : QStringLiteral("off");
+    setString(kSpatialMode, m);
+}
+
+QString ConfigManager::playerStyle() const
+{
+    const QString s = getString(kPlayerStyle);
+    return s.isEmpty() ? QStringLiteral("classic") : s;
+}
+
+void ConfigManager::setPlayerStyle(const QString& style)
+{
+    setString(kPlayerStyle, style.isEmpty() ? QStringLiteral("classic") : style);
 }
 
 } // namespace audcalc

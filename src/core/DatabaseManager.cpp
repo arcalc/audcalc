@@ -829,4 +829,81 @@ QString DatabaseManager::getLyrics(const QString& uid) const
     return q.next() ? q.value(0).toString() : QString();
 }
 
+QByteArray DatabaseManager::exportBackupJson() const
+{
+    QJsonObject root;
+    root.insert(QStringLiteral("format"), QStringLiteral("audcalc-backup"));
+    root.insert(QStringLiteral("version"), QStringLiteral("3.0.0"));
+    root.insert(QStringLiteral("exportedAt"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+
+    QJsonArray favArr;
+    for (const Track& t : favorites()) {
+        favArr.append(t.toJson());
+    }
+    root.insert(QStringLiteral("favorites"), favArr);
+
+    QJsonArray histArr;
+    for (const Track& t : history(200)) {
+        histArr.append(t.toJson());
+    }
+    root.insert(QStringLiteral("history"), histArr);
+
+    QJsonArray plArr;
+    for (const PlaylistRow& row : playlists()) {
+        QJsonObject po;
+        po.insert(QStringLiteral("name"), row.name);
+        QJsonArray tracksArr;
+        for (const Track& t : playlistTracks(row.id)) {
+            tracksArr.append(t.toJson());
+        }
+        po.insert(QStringLiteral("tracks"), tracksArr);
+        plArr.append(po);
+    }
+    root.insert(QStringLiteral("playlists"), plArr);
+
+    return QJsonDocument(root).toJson(QJsonDocument::Indented);
+}
+
+bool DatabaseManager::importBackupJson(const QByteArray& json, QString* error)
+{
+    QJsonParseError err{};
+    const QJsonDocument doc = QJsonDocument::fromJson(json, &err);
+    if (err.error != QJsonParseError::NoError || !doc.isObject()) {
+        if (error) *error = err.errorString();
+        return false;
+    }
+    const QJsonObject root = doc.object();
+    if (root.value(QStringLiteral("format")).toString() != QLatin1String("audcalc-backup")) {
+        if (error) *error = QStringLiteral("Invalid backup format.");
+        return false;
+    }
+    const QJsonArray favArr = root.value(QStringLiteral("favorites")).toArray();
+    for (const QJsonValue& v : favArr) {
+        const Track t = Track::fromJson(v.toObject());
+        if (t.isValid()) setFavorite(t, true);
+    }
+    const QJsonArray histArr = root.value(QStringLiteral("history")).toArray();
+    for (int i = static_cast<int>(histArr.size()) - 1; i >= 0; --i) {
+        const Track t = Track::fromJson(histArr.at(i).toObject());
+        if (t.isValid()) addHistory(t);
+    }
+    const QJsonArray plArr = root.value(QStringLiteral("playlists")).toArray();
+    for (const QJsonValue& v : plArr) {
+        const QJsonObject po = v.toObject();
+        const QString name = po.value(QStringLiteral("name")).toString().trimmed();
+        if (name.isEmpty()) continue;
+        const qint64 pid = createPlaylist(name);
+        if (pid > 0) {
+            QList<Track> list;
+            const QJsonArray tracksArr = po.value(QStringLiteral("tracks")).toArray();
+            for (const QJsonValue& tv : tracksArr) {
+                const Track t = Track::fromJson(tv.toObject());
+                if (t.isValid()) list.append(t);
+            }
+            if (!list.isEmpty()) addTracksToPlaylist(pid, list);
+        }
+    }
+    return true;
+}
+
 } // namespace audcalc

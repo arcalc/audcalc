@@ -86,6 +86,12 @@ public:
     int lyricsFontSize() const;
     void setLyricsFontSize(int pt);
 
+    QString spatialMode() const;             // "off", "surround", or "8d"
+    void setSpatialMode(const QString& mode);
+
+    QString playerStyle() const;             // "classic", "ring", "full_art", "record", "cassette", "video_art", "vintage_radio"
+    void setPlayerStyle(const QString& style);
+
 signals:
     void themeChanged(const QString& theme);
     void settingsChanged();

@@ -250,7 +250,7 @@ void SpotifyProvider::searchPublicFallback(const QString& query, int limit, Sear
     url.setQuery(q);
 
     QNetworkRequest req(url);
-    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("audcalc/2.5.0"));
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("audcalc/3.0.0"));
     QNetworkReply* reply = m_nam->get(req);
     QTimer::singleShot(15000, reply, [reply]() {
         if (reply->isRunning()) {
