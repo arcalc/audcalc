@@ -5,11 +5,18 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.arcalc.audcalc.AudcalcApp
 import com.arcalc.audcalc.BuildConfig
+import com.arcalc.audcalc.core.BackupManager
 import com.arcalc.audcalc.data.*
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
 import com.arcalc.audcalc.model.*
 import com.arcalc.audcalc.player.EqAudioEngine
 import com.arcalc.audcalc.providers.ContentFilter
 import com.arcalc.audcalc.providers.QuranCatalog
+import com.arcalc.audcalc.providers.AyahEntry
+import com.arcalc.audcalc.providers.FeaturedReciter
+import com.arcalc.audcalc.providers.QuranApiProvider
 import com.arcalc.audcalc.providers.QuranReciter
 import com.arcalc.audcalc.theme.ThemeManager
 import kotlinx.coroutines.Dispatchers
@@ -468,5 +475,100 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
         _allThemes.value = ThemeManager.loadAllThemes(app)
         settings.setThemeId(imported.id)
         return true
+    }
+
+    fun setPlayerDesign(design: PlayerDesign) {
+        settings.setPlayerDesign(design)
+    }
+
+    fun setCrossfadeSec(sec: Int) {
+        settings.setCrossfadeSec(sec)
+    }
+
+    fun setLoudnessNorm(enabled: Boolean) {
+        settings.setLoudnessNorm(enabled)
+        EqAudioEngine.applyLoudnessNorm(enabled)
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        settings.setPlaybackSpeed(speed)
+        playback.setSpeed(speed)
+    }
+
+    suspend fun exportBackupJson(): String = BackupManager.exportJson(db, settings)
+
+    suspend fun importBackupJson(raw: String): Boolean = BackupManager.importJson(raw, db, settings)
+
+    private val _liveReciters = MutableStateFlow(QuranApiProvider.featuredReciters)
+    val liveReciters: StateFlow<List<FeaturedReciter>> = _liveReciters.asStateFlow()
+
+    private val _surahAyahs = MutableStateFlow<List<AyahEntry>>(emptyList())
+    val surahAyahs: StateFlow<List<AyahEntry>> = _surahAyahs.asStateFlow()
+
+    private val _ayahsLoading = MutableStateFlow(false)
+    val ayahsLoading: StateFlow<Boolean> = _ayahsLoading.asStateFlow()
+
+    private val _updateStatus = MutableStateFlow<String?>(null)
+    val updateStatus: StateFlow<String?> = _updateStatus.asStateFlow()
+
+    private val _updateDownloadUrl = MutableStateFlow<String?>(null)
+    val updateDownloadUrl: StateFlow<String?> = _updateDownloadUrl.asStateFlow()
+
+    fun refreshLiveReciters() {
+        viewModelScope.launch {
+            val isAr = settings.language.value == "ar"
+            _liveReciters.value = QuranApiProvider.fetchLiveReciters(isAr)
+        }
+    }
+
+    fun loadSurahAyahs(surahNumber: Int) {
+        _ayahsLoading.value = true
+        viewModelScope.launch {
+            _surahAyahs.value = QuranApiProvider.fetchSurahAyahs(surahNumber)
+            _ayahsLoading.value = false
+        }
+    }
+
+    fun checkGitHubUpdate() {
+        _updateStatus.value = "Checking..."
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val client = OkHttpClient()
+                val req = Request.Builder()
+                    .url("https://api.github.com/repos/arcalc/audcalc/releases/latest")
+                    .header("User-Agent", "audcalc/3.0.0")
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        _updateStatus.value = "HTTP ${resp.code}"
+                        return@launch
+                    }
+                    val root = JSONObject(resp.body?.string().orEmpty())
+                    val tag = root.optString("tag_name").trim()
+                    val assets = root.optJSONArray("assets")
+                    var apkUrl: String? = null
+                    if (assets != null) {
+                        for (i in 0 until assets.length()) {
+                            val a = assets.getJSONObject(i)
+                            val name = a.optString("name")
+                            if (name.endsWith(".apk", true)) {
+                                apkUrl = a.optString("browser_download_url")
+                                break
+                            }
+                        }
+                    }
+                    val cleanTag = tag.removePrefix("v")
+                    if (cleanTag.isNotBlank() && cleanTag != BuildConfig.VERSION_NAME) {
+                        _updateStatus.value = "New release available: $tag"
+                        _updateDownloadUrl.value = apkUrl ?: root.optString("html_url")
+                    } else {
+                        _updateStatus.value = "Up to date (v${BuildConfig.VERSION_NAME})"
+                        _updateDownloadUrl.value = null
+                    }
+                }
+            }.onFailure {
+                _updateStatus.value = "Check failed: ${it.localizedMessage}"
+            }
+        }
     }
 }

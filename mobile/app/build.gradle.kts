@@ -13,13 +13,14 @@ android {
         applicationId = "com.arcalc.audcalc"
         minSdk = 26
         targetSdk = 35
-        versionCode = 270
-        versionName = "2.7.0"
+        versionCode = 300
+        versionName = "3.0.0"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -57,12 +58,16 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Media3 / ExoPlayer + MediaSessionService + PiP video
+    // Media3 / ExoPlayer + MediaSessionService + PiP video + Android Auto MediaBrowser
     val media3Version = "1.4.1"
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
     implementation("androidx.media3:media3-ui:$media3Version")
     implementation("androidx.media3:media3-session:$media3Version")
+    implementation("androidx.media:media:1.7.0")
+
+    // Dynamic Cover-Art Color Extraction
+    implementation("androidx.palette:palette-ktx:1.0.0")
 
     // Room SQLite
     val roomVersion = "2.6.1"

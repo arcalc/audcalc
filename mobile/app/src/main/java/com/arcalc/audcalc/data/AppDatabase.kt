@@ -2,6 +2,8 @@ package com.arcalc.audcalc.data
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.arcalc.audcalc.model.Track
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
@@ -65,6 +67,14 @@ data class DownloadRecordEntity(
     val updatedAt: Long
 )
 
+@Entity(tableName = "playback_positions")
+data class PlaybackPositionEntity(
+    @PrimaryKey val uid: String,
+    val positionMs: Long,
+    val durationMs: Long,
+    val updatedAt: Long
+)
+
 @Dao
 interface AudcalcDao {
     // Favorites
@@ -86,6 +96,9 @@ interface AudcalcDao {
     // Playlists
     @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
     fun observePlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
+    suspend fun getPlaylistsSnapshot(): List<PlaylistEntity>
 
     @Query("SELECT name FROM playlists ORDER BY createdAt DESC LIMIT :limit")
     suspend fun getPlaylistNamesSnapshot(limit: Int): List<String>
@@ -162,6 +175,16 @@ interface AudcalcDao {
 
     @Query("DELETE FROM downloaded_files WHERE uid = :uid")
     suspend fun deleteDownloadedFile(uid: String)
+
+    // Smart Position Resume
+    @Query("SELECT * FROM playback_positions WHERE uid = :uid LIMIT 1")
+    suspend fun getPlaybackPosition(uid: String): PlaybackPositionEntity?
+
+    @Query("SELECT * FROM playback_positions ORDER BY updatedAt DESC LIMIT 500")
+    suspend fun getAllPlaybackPositions(): List<PlaybackPositionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPlaybackPosition(entity: PlaybackPositionEntity)
 }
 
 @Database(
@@ -172,9 +195,10 @@ interface AudcalcDao {
         HistoryEntity::class,
         SearchHistoryEntity::class,
         LyricsEntity::class,
-        DownloadRecordEntity::class
+        DownloadRecordEntity::class,
+        PlaybackPositionEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -184,12 +208,29 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `playback_positions` (
+                        `uid` TEXT NOT NULL,
+                        `positionMs` INTEGER NOT NULL,
+                        `durationMs` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`uid`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun get(context: Context): AppDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
                 "audcalc.db"
             )
+                .addMigrations(MIGRATION_1_2)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
                 .also { INSTANCE = it }

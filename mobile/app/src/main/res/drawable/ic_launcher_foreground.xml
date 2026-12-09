@@ -4,17 +4,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer antique gold ring -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#D4AF37"
-        android:strokeWidth="3.5"
-        android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z" />
-    <!-- Sound wave bars + play emblem -->
-    <path
-        android:fillColor="#FBF6DC"
-        android:pathData="M33,48 h4 v12 h-4 z M41,40 h4 v28 h-4 z M63,40 h4 v28 h-4 z M71,48 h4 v12 h-4 z" />
+        android:strokeAlpha="0.65"
+        android:strokeWidth="2.4"
+        android:pathData="M54,20 A34,34 0 1,1 53.99,20 Z" />
     <path
         android:fillColor="#D4AF37"
-        android:pathData="M49,40 L63,54 L49,68 Z" />
+        android:fillAlpha="0.88"
+        android:pathData="M29,48 a2,2 0 0,1 4,0 v12 a2,2 0 0,1 -4,0 z M37,40 a2,2 0 0,1 4,0 v28 a2,2 0 0,1 -4,0 z M67,40 a2,2 0 0,1 4,0 v28 a2,2 0 0,1 -4,0 z M75,48 a2,2 0 0,1 4,0 v12 a2,2 0 0,1 -4,0 z" />
+    <path
+        android:fillColor="#F4F1E8"
+        android:pathData="M47,39 L65,54 L47,69 Z" />
+    <path
+        android:fillColor="#E5C158"
+        android:pathData="M62,27 A5.5,5.5 0 1,0 68,36 A4.5,4.5 0 1,1 62,27 Z" />
 </vector>

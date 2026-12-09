@@ -37,7 +37,24 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode as AnimRepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.drawable.toBitmap
+import androidx.palette.graphics.Palette
+import coil.ImageLoader
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.request.SuccessResult
+import com.arcalc.audcalc.data.PlayerDesign
 import com.arcalc.audcalc.data.SpatialMode
 import com.arcalc.audcalc.model.RepeatMode
 import com.arcalc.audcalc.model.Track
@@ -337,6 +354,37 @@ fun MiniPlayerBar(
     }
 }
 
+@Composable
+fun rememberCoverAccentColor(coverUrl: String, fallback: Color, isDark: Boolean): Color {
+    val context = LocalContext.current
+    var accent by remember(coverUrl, fallback) { mutableStateOf(fallback) }
+    LaunchedEffect(coverUrl) {
+        if (coverUrl.isBlank()) {
+            accent = fallback
+            return@LaunchedEffect
+        }
+        val extracted = runCatching {
+            val loader = ImageLoader(context)
+            val req = ImageRequest.Builder(context).data(coverUrl).allowHardware(false).build()
+            val res = loader.execute(req)
+            val bmp = (res as? SuccessResult)?.drawable?.toBitmap() ?: return@runCatching null
+            val palette = Palette.from(bmp).generate()
+            val rgb = if (isDark) {
+                palette.getLightVibrantColor(palette.getVibrantColor(fallback.toArgb()))
+            } else {
+                palette.getDarkVibrantColor(palette.getVibrantColor(fallback.toArgb()))
+            }
+            val c = Color(rgb)
+            // Contrast protection against Light/Dark background
+            if (isDark && c.luminance() < 0.25f) fallback
+            else if (!isDark && c.luminance() > 0.65f) fallback
+            else c
+        }.getOrNull()
+        accent = extracted ?: fallback
+    }
+    return accent
+}
+
 @OptIn(UnstableApi::class)
 @Composable
 fun NowPlayingDialog(
@@ -365,6 +413,9 @@ fun NowPlayingDialog(
     val theme by vm.activeTheme.collectAsState()
     val spatialMode by vm.settings.spatialMode.collectAsState()
     val vintageRadio by vm.settings.vintageRadioMode.collectAsState()
+    val playerDesign by vm.settings.playerDesign.collectAsState()
+    val loopAMs by vm.playback.loopAMs.collectAsState()
+    val loopBMs by vm.playback.loopBMs.collectAsState()
     val hideVideos by vm.settings.hideVideos.collectAsState()
 
     var showLyrics by remember { mutableStateOf(false) }
@@ -446,7 +497,59 @@ fun NowPlayingDialog(
 
                 Spacer(Modifier.height(12.dp))
 
-                if (vintageRadio) {
+                val coverAccent = rememberCoverAccentColor(
+                    activeTrack.coverUrl,
+                    MaterialTheme.colorScheme.primary,
+                    theme.isDark
+                )
+
+                // 7 Selectable Now-Playing Designs Strip
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val designLabels = listOf(
+                        PlayerDesign.CLASSIC to (if (strings.isArabic) "كلاسيكي" else "Classic"),
+                        PlayerDesign.RING to (if (strings.isArabic) "حلقة" else "Ring"),
+                        PlayerDesign.FULL_ART to (if (strings.isArabic) "غلاف كامل" else "Full Art"),
+                        PlayerDesign.RECORD to (if (strings.isArabic) "أسطوانة" else "Record"),
+                        PlayerDesign.CASSETTE to (if (strings.isArabic) "كاسيت" else "Cassette"),
+                        PlayerDesign.VIDEO_ART to (if (strings.isArabic) "فيديو" else "Video Art"),
+                        PlayerDesign.VINTAGE_RADIO to (if (strings.isArabic) "راديو" else "Radio")
+                    )
+                    designLabels.forEach { (d, label) ->
+                        FilterChip(
+                            selected = playerDesign == d,
+                            onClick = {
+                                vm.setPlayerDesign(d)
+                                if (d == PlayerDesign.VIDEO_ART && !hideVideos) {
+                                    vm.playback.setVideoMode(true)
+                                } else if (d == PlayerDesign.VINTAGE_RADIO) {
+                                    vm.playback.setVideoMode(false)
+                                }
+                            },
+                            label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                val spinTransition = rememberInfiniteTransition(label = "discSpin")
+                val discAngle by spinTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 360f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(14000, easing = LinearEasing),
+                        repeatMode = AnimRepeatMode.Restart
+                    ),
+                    label = "discAngle"
+                )
+                val effectiveAngle = if (isPlaying) discAngle else 0f
+
+                if (vintageRadio || playerDesign == PlayerDesign.VINTAGE_RADIO) {
                     VintageRadioCabinet(
                         track = activeTrack,
                         isPlaying = isPlaying,
@@ -455,7 +558,7 @@ fun NowPlayingDialog(
                         onSeek = { vm.playback.seekTo(it) },
                         onTogglePlay = { vm.playback.togglePlayPause() }
                     )
-                } else if (videoMode && player != null) {
+                } else if ((videoMode || playerDesign == PlayerDesign.VIDEO_ART) && player != null && !hideVideos) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -477,42 +580,210 @@ fun NowPlayingDialog(
                         )
                     }
                 } else {
-                    // Contrast-protected artwork card for both Light and Dark themes
-                    Surface(
-                        modifier = Modifier.size(250.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-                        shadowElevation = 6.dp
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (activeTrack.coverUrl.isNotBlank()) {
-                                AsyncImage(
-                                    model = activeTrack.coverUrl,
-                                    contentDescription = activeTrack.title,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
+                    when (playerDesign) {
+                        PlayerDesign.RING -> {
+                            val progress = (pos.toFloat() / dur.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+                            Box(modifier = Modifier.size(256.dp), contentAlignment = Alignment.Center) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val stroke = 8.dp.toPx()
+                                    drawArc(
+                                        color = coverAccent.copy(alpha = 0.2f),
+                                        startAngle = 0f,
+                                        sweepAngle = 360f,
+                                        useCenter = false,
+                                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                    )
+                                    drawArc(
+                                        color = coverAccent,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * progress,
+                                        useCenter = false,
+                                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                    )
+                                }
+                                Surface(
+                                    modifier = Modifier.size(218.dp),
+                                    shape = CircleShape,
+                                    shadowElevation = 6.dp
+                                ) {
+                                    if (activeTrack.coverUrl.isNotBlank()) {
+                                        AsyncImage(
+                                            model = activeTrack.coverUrl,
+                                            contentDescription = activeTrack.title,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Box(Modifier.fillMaxSize().background(coverAccent.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.GraphicEq, null, Modifier.size(64.dp), tint = coverAccent)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        PlayerDesign.FULL_ART -> {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(310.dp),
+                                shape = RoundedCornerShape(22.dp),
+                                border = BorderStroke(1.5.dp, coverAccent.copy(alpha = 0.5f)),
+                                shadowElevation = 10.dp
+                            ) {
+                                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
+                                    if (activeTrack.coverUrl.isNotBlank()) {
+                                        AsyncImage(
+                                            model = activeTrack.coverUrl,
+                                            contentDescription = activeTrack.title,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Icon(Icons.Default.GraphicEq, null, Modifier.size(84.dp).align(Alignment.Center), tint = coverAccent)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(Brush.verticalGradient(listOf(Color.Transparent, coverAccent.copy(alpha = 0.32f))))
+                                    )
+                                }
+                            }
+                        }
+                        PlayerDesign.RECORD -> {
+                            Box(
+                                modifier = Modifier
+                                    .size(252.dp)
+                                    .rotate(effectiveAngle)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF151518)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    listOf(0.88f, 0.75f, 0.62f).forEach { r ->
+                                        drawCircle(
+                                            color = Color.White.copy(alpha = 0.08f),
+                                            radius = size.minDimension * 0.5f * r,
+                                            style = Stroke(width = 1.5f)
+                                        )
+                                    }
+                                }
+                                Surface(modifier = Modifier.size(112.dp), shape = CircleShape) {
+                                    if (activeTrack.coverUrl.isNotBlank()) {
+                                        AsyncImage(
+                                            model = activeTrack.coverUrl,
+                                            contentDescription = activeTrack.title,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Box(Modifier.fillMaxSize().background(coverAccent), contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.Album, null, Modifier.size(44.dp), tint = Color.White)
+                                        }
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.background)
                                 )
+                            }
+                        }
+                        PlayerDesign.CASSETTE -> {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(190.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color(0xFF23252A),
+                                border = BorderStroke(2.dp, coverAccent.copy(alpha = 0.7f)),
+                                shadowElevation = 8.dp
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(14.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Surface(
+                                        color = coverAccent.copy(alpha = 0.22f),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = activeTrack.title,
+                                            color = Color.White,
+                                            fontFamily = FontFamily.Monospace,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceEvenly,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        repeat(2) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(54.dp)
+                                                    .rotate(effectiveAngle)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFF101214)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.Default.Settings, null, tint = coverAccent, modifier = Modifier.size(30.dp))
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = "AUDCALC C-90 • ${formatTimeMs(pos)} / ${formatTimeMs(dur)}",
+                                        color = Color(0xFFCBD5E1),
+                                        fontFamily = FontFamily.Monospace,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                        }
+                        else -> {
+                            // CLASSIC & fallback
+                            Surface(
+                                modifier = Modifier.size(250.dp),
+                                shape = RoundedCornerShape(18.dp),
+                                border = BorderStroke(1.dp, coverAccent.copy(alpha = 0.55f)),
+                                shadowElevation = 6.dp
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.25f))
-                                            )
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (activeTrack.coverUrl.isNotBlank()) {
+                                        AsyncImage(
+                                            model = activeTrack.coverUrl,
+                                            contentDescription = activeTrack.title,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
                                         )
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Default.GraphicEq,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(72.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        colors = listOf(Color.Transparent, coverAccent.copy(alpha = 0.25f))
+                                                    )
+                                                )
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.Default.GraphicEq,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(72.dp),
+                                            tint = coverAccent
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -638,6 +909,24 @@ fun NowPlayingDialog(
                         onClick = { showSpeedDialog = true },
                         label = { Text("${strings.speed}: ${speed}x") },
                         leadingIcon = { Icon(Icons.Default.Speed, null, modifier = Modifier.size(18.dp)) }
+                    )
+                    AssistChip(
+                        onClick = {
+                            when {
+                                loopAMs == null -> vm.playback.setLoopA()
+                                loopBMs == null -> vm.playback.setLoopB()
+                                else -> vm.playback.clearLoopAB()
+                            }
+                        },
+                        label = {
+                            val abText = when {
+                                loopAMs == null -> "${strings.abLoop}: A"
+                                loopBMs == null -> "A=${formatTimeMs(loopAMs!!)} → Set B"
+                                else -> "A-B ${formatTimeMs(loopAMs!!)}-${formatTimeMs(loopBMs!!)} ✕"
+                            }
+                            Text(abText)
+                        },
+                        leadingIcon = { Icon(Icons.Default.Repeat, null, modifier = Modifier.size(18.dp)) }
                     )
                     AssistChip(
                         onClick = { showSleepDialog = true },

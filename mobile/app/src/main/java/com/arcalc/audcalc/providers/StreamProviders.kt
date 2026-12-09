@@ -334,21 +334,69 @@ class StreamProviders(
         }
     }
 
+    private data class InnertubeClientSpec(
+        val clientName: String,
+        val clientVersion: String,
+        val userAgent: String,
+        val extraFields: Map<String, Any> = emptyMap()
+    )
+
+    private val innertubeClients = listOf(
+        InnertubeClientSpec(
+            clientName = "IOS",
+            clientVersion = "19.29.1",
+            userAgent = "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X)",
+            extraFields = mapOf("deviceMake" to "Apple", "deviceModel" to "iPhone16,2", "osName" to "iOS", "osVersion" to "17.5.1")
+        ),
+        InnertubeClientSpec(
+            clientName = "ANDROID_VR",
+            clientVersion = "1.56.21",
+            userAgent = "com.google.android.apps.youtube.vr.oculus/1.56.21 (Linux; U; Android 12L; Quest 3 Build/SQ3A.220605.009.A1) gzip",
+            extraFields = mapOf("androidSdkVersion" to 32, "deviceMake" to "Oculus", "deviceModel" to "Quest 3")
+        ),
+        InnertubeClientSpec(
+            clientName = "TVHTML5",
+            clientVersion = "7.20240724.13.00",
+            userAgent = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version"
+        ),
+        InnertubeClientSpec(
+            clientName = "ANDROID",
+            clientVersion = "19.29.37",
+            userAgent = "com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip",
+            extraFields = mapOf("androidSdkVersion" to 34)
+        )
+    )
+
     private fun resolveInnertubePlayer(videoId: String, wantVideo: Boolean): StreamInfo? {
+        for (spec in innertubeClients) {
+            val info = runCatching { tryInnertubeClient(videoId, wantVideo, spec) }.getOrNull()
+            if (info != null && info.isValid) return info
+        }
+        // Fallback to healthy Piped / Invidious instances
+        resolveViaPiped(videoId, wantVideo)?.let { return it }
+        resolveViaInvidious(videoId, wantVideo)?.let { return it }
+        return null
+    }
+
+    private fun tryInnertubeClient(videoId: String, wantVideo: Boolean, spec: InnertubeClientSpec): StreamInfo? {
+        val clientObj = JSONObject().apply {
+            put("clientName", spec.clientName)
+            put("clientVersion", spec.clientVersion)
+            put("hl", "en")
+            put("gl", "US")
+            spec.extraFields.forEach { (k, v) -> put(k, v) }
+        }
         val payload = JSONObject().apply {
-            put("context", JSONObject().apply {
-                put("client", JSONObject().apply {
-                    put("clientName", "ANDROID")
-                    put("clientVersion", "19.29.37")
-                    put("androidSdkVersion", 34)
-                    put("hl", "en")
-                })
-            })
+            put("context", JSONObject().apply { put("client", clientObj) })
             put("videoId", videoId)
+            put("contentCheckOk", true)
+            put("racyCheckOk", true)
         }
         val req = Request.Builder()
             .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
-            .header("User-Agent", "com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip")
+            .header("User-Agent", spec.userAgent)
+            .header("Origin", "https://www.youtube.com")
+            .header("Referer", "https://www.youtube.com/watch?v=$videoId")
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
         val raw = http.newCall(req).execute().use { resp ->
@@ -356,13 +404,22 @@ class StreamProviders(
             resp.body?.string().orEmpty()
         }
         val root = JSONObject(raw)
+        val status = root.optJSONObject("playabilityStatus")?.optString("status").orEmpty()
+        if (status == "LOGIN_REQUIRED" || status == "UNPLAYABLE" || status == "ERROR") {
+            return null
+        }
         val details = root.optJSONObject("videoDetails")
         val isLive = details?.optBoolean("isLiveContent", false) == true
         val durMs = (details?.optLong("lengthSeconds", 0L) ?: 0L) * 1000L
         val streaming = root.optJSONObject("streamingData") ?: return null
+        val hdrs = mapOf(
+            "User-Agent" to spec.userAgent,
+            "Origin" to "https://www.youtube.com",
+            "Referer" to "https://www.youtube.com/watch?v=$videoId"
+        )
         val hlsUrl = streaming.optString("hlsManifestUrl")
         if (isLive && hlsUrl.isNotBlank()) {
-            return StreamInfo(videoUrl = hlsUrl, audioUrl = hlsUrl, durationMs = 0L, isLive = true)
+            return StreamInfo(videoUrl = hlsUrl, audioUrl = hlsUrl, headers = hdrs, durationMs = 0L, isLive = true)
         }
 
         val adaptive = streaming.optJSONArray("adaptiveFormats")
@@ -404,9 +461,123 @@ class StreamProviders(
         return StreamInfo(
             videoUrl = bestVideo,
             audioUrl = bestAudio.ifBlank { bestVideo },
+            headers = hdrs,
             durationMs = durMs,
             isLive = isLive
         )
+    }
+
+    private fun resolveViaPiped(videoId: String, wantVideo: Boolean): StreamInfo? {
+        val hosts = listOf("https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de")
+        for (host in hosts) {
+            val info = runCatching {
+                val req = Request.Builder()
+                    .url("$host/streams/$videoId")
+                    .header("User-Agent", ua)
+                    .build()
+                val raw = fastHttp.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@runCatching null
+                    resp.body?.string().orEmpty()
+                }
+                val root = JSONObject(raw)
+                val durMs = root.optLong("duration", 0L) * 1000L
+                val isLive = root.optBoolean("livestream", false)
+                val hls = root.optString("hls")
+                if (isLive && hls.isNotBlank()) {
+                    return@runCatching StreamInfo(videoUrl = hls, audioUrl = hls, headers = mapOf("User-Agent" to ua), durationMs = 0L, isLive = true)
+                }
+                var bestAudio = ""
+                var bestBr = -1
+                val audioStreams = root.optJSONArray("audioStreams")
+                if (audioStreams != null) {
+                    for (i in 0 until audioStreams.length()) {
+                        val s = audioStreams.getJSONObject(i)
+                        val u = s.optString("url")
+                        val br = s.optInt("bitrate", 0)
+                        if (u.isNotBlank() && br > bestBr) {
+                            bestBr = br
+                            bestAudio = u
+                        }
+                    }
+                }
+                var bestVideo = ""
+                if (wantVideo) {
+                    val videoStreams = root.optJSONArray("videoStreams")
+                    if (videoStreams != null) {
+                        for (i in 0 until videoStreams.length()) {
+                            val s = videoStreams.getJSONObject(i)
+                            if (s.optBoolean("videoOnly", false)) continue
+                            val u = s.optString("url")
+                            if (u.isNotBlank()) {
+                                bestVideo = u
+                                break
+                            }
+                        }
+                    }
+                }
+                if (bestAudio.isBlank() && bestVideo.isBlank()) null
+                else StreamInfo(
+                    videoUrl = bestVideo,
+                    audioUrl = bestAudio.ifBlank { bestVideo },
+                    headers = mapOf("User-Agent" to ua),
+                    durationMs = durMs,
+                    isLive = isLive
+                )
+            }.getOrNull()
+            if (info != null && info.isValid) return info
+        }
+        return null
+    }
+
+    private fun resolveViaInvidious(videoId: String, wantVideo: Boolean): StreamInfo? {
+        val hosts = listOf("https://inv.nadeko.net", "https://yewtu.be")
+        for (host in hosts) {
+            val info = runCatching {
+                val req = Request.Builder()
+                    .url("$host/api/v1/videos/$videoId")
+                    .header("User-Agent", ua)
+                    .build()
+                val raw = fastHttp.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@runCatching null
+                    resp.body?.string().orEmpty()
+                }
+                val root = JSONObject(raw)
+                val durMs = root.optLong("lengthSeconds", 0L) * 1000L
+                val isLive = root.optBoolean("liveNow", false)
+                val adaptive = root.optJSONArray("adaptiveFormats")
+                var bestAudio = ""
+                var bestBr = -1
+                if (adaptive != null) {
+                    for (i in 0 until adaptive.length()) {
+                        val f = adaptive.getJSONObject(i)
+                        val type = f.optString("type")
+                        val u = f.optString("url")
+                        val br = f.optInt("bitrate", 0)
+                        if (u.isNotBlank() && type.startsWith("audio/") && br > bestBr) {
+                            bestBr = br
+                            bestAudio = u
+                        }
+                    }
+                }
+                var bestVideo = ""
+                if (wantVideo) {
+                    val fmts = root.optJSONArray("formatStreams")
+                    if (fmts != null && fmts.length() > 0) {
+                        bestVideo = fmts.getJSONObject(0).optString("url")
+                    }
+                }
+                if (bestAudio.isBlank() && bestVideo.isBlank()) null
+                else StreamInfo(
+                    videoUrl = bestVideo,
+                    audioUrl = bestAudio.ifBlank { bestVideo },
+                    headers = mapOf("User-Agent" to ua),
+                    durationMs = durMs,
+                    isLive = isLive
+                )
+            }.getOrNull()
+            if (info != null && info.isValid) return info
+        }
+        return null
     }
 
     private fun ensureSoundCloudClientId(): String {

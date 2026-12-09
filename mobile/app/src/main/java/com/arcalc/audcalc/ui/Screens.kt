@@ -632,6 +632,42 @@ fun SettingsScreen(
 
     var spIdInput by remember(spId) { mutableStateOf(spId) }
     var spSecretInput by remember(spSecret) { mutableStateOf(spSecret) }
+    var showLicensesDialog by remember { mutableStateOf(false) }
+    val uiScope = rememberCoroutineScope()
+    val playerDesign by vm.settings.playerDesign.collectAsState()
+    val crossfadeSec by vm.settings.crossfadeSec.collectAsState()
+    val loudnessNorm by vm.settings.loudnessNorm.collectAsState()
+    val updateStatus by vm.updateStatus.collectAsState()
+    val updateDownloadUrl by vm.updateDownloadUrl.collectAsState()
+
+    val backupExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            uiScope.launch {
+                val json = vm.exportBackupJson()
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
+                }
+                Toast.makeText(context, strings.exportBackup, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val backupImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            uiScope.launch {
+                val json = runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull().orEmpty()
+                if (json.isNotBlank() && vm.importBackupJson(json)) {
+                    Toast.makeText(context, strings.importBackup, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 
     val themeImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -671,7 +707,7 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
-                            "audcalc Mobile v2.7.0",
+                            "audcalc Mobile v3.0.0",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,
@@ -882,6 +918,97 @@ fun SettingsScreen(
             }
         }
 
+        // Look & Feel Customizer: Now-Playing Design, Crossfade, Loudness Normalization
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(strings.playerDesign, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        PlayerDesign.CLASSIC to "Classic",
+                        PlayerDesign.RING to "Ring",
+                        PlayerDesign.FULL_ART to "Full Art",
+                        PlayerDesign.RECORD to "Record",
+                        PlayerDesign.CASSETTE to "Cassette",
+                        PlayerDesign.VIDEO_ART to "Video Art",
+                        PlayerDesign.VINTAGE_RADIO to "Radio"
+                    ).forEach { (design, label) ->
+                        FilterChip(
+                            selected = playerDesign == design,
+                            onClick = { vm.setPlayerDesign(design) },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                Text("${strings.crossfade}: ${crossfadeSec}s", style = MaterialTheme.typography.bodyMedium)
+                Slider(
+                    value = crossfadeSec.toFloat(),
+                    onValueChange = { vm.setCrossfadeSec(it.toInt()) },
+                    valueRange = 0f..12f,
+                    steps = 11
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(strings.loudnessNorm, style = MaterialTheme.typography.bodyMedium)
+                    Switch(
+                        checked = loudnessNorm,
+                        onCheckedChange = { vm.setLoudnessNorm(it) }
+                    )
+                }
+            }
+        }
+
+        // Backup & Restore (.audcalc-backup.json)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(strings.backupRestore, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { backupExportLauncher.launch("audcalc-v3.0.0.audcalc-backup.json") },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(strings.exportBackup, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        onClick = { backupImportLauncher.launch(arrayOf("application/json", "*/*")) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(strings.importBackup, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+
+        // In-App GitHub Release Updater & Open-Source Licenses
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { vm.checkGitHubUpdate() }, modifier = Modifier.weight(1f)) {
+                        Text(strings.checkUpdates, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(onClick = { showLicensesDialog = true }, modifier = Modifier.weight(1f)) {
+                        Text(strings.openSourceLicenses, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                updateStatus?.let { status ->
+                    Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+                updateDownloadUrl?.let { dlUrl ->
+                    TextButton(onClick = { uriHandler.openUri(dlUrl) }) {
+                        Text("Download APK / Open Release")
+                    }
+                }
+                Text(strings.privacyNotice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
         // Mandatory Music Filter Notice
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -895,5 +1022,34 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(72.dp))
+    }
+
+    if (showLicensesDialog) {
+        AlertDialog(
+            onDismissRequest = { showLicensesDialog = false },
+            title = { Text(strings.openSourceLicenses) },
+            text = {
+                Text(
+                    "• AndroidX Media3 (ExoPlayer / MediaSession) — Apache 2.0
+" +
+                    "• AndroidX Room & Palette — Apache 2.0
+" +
+                    "• Square OkHttp — Apache 2.0
+" +
+                    "• Coil Compose — Apache 2.0
+" +
+                    "• Qt6, libmpv & yt-dlp (Desktop) — LGPL / GPL / Unlicense
+
+" +
+                    strings.privacyNotice,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showLicensesDialog = false }) {
+                    Text(strings.close)
+                }
+            }
+        )
     }
 }

@@ -1,4 +1,4 @@
-# audcalc installer for Windows (PowerShell 5.1+ or 7+)
+# audcalc v3.0.0 installer for Windows (PowerShell 5.1+ or 7+)
 #
 #   irm https://raw.githubusercontent.com/arcalc/audcalc/main/install.ps1 | iex
 #

@@ -16,6 +16,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.arcalc.audcalc.data.AppDatabase
 import com.arcalc.audcalc.data.HistoryEntity
+import com.arcalc.audcalc.data.PlaybackPositionEntity
 import com.arcalc.audcalc.model.RepeatMode
 import com.arcalc.audcalc.model.Source
 import com.arcalc.audcalc.model.StreamInfo
@@ -76,6 +77,12 @@ class PlaybackController(
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+
+    private val _loopAMs = MutableStateFlow<Long?>(null)
+    val loopAMs: StateFlow<Long?> = _loopAMs.asStateFlow()
+
+    private val _loopBMs = MutableStateFlow<Long?>(null)
+    val loopBMs: StateFlow<Long?> = _loopBMs.asStateFlow()
 
     private var contextTracks: List<Track> = emptyList()
     private var contextIndex: Int = -1
@@ -210,16 +217,60 @@ class PlaybackController(
 
     private fun startPositionTicker() {
         scope.launch {
+            var tickCount = 0
             while (isActive) {
                 val p = _player.value
                 if (p != null && p.isPlaying) {
-                    _positionMs.value = p.currentPosition.coerceAtLeast(0L)
+                    val pos = p.currentPosition.coerceAtLeast(0L)
+                    _positionMs.value = pos
                     val dur = p.duration
                     if (dur > 0L) _durationMs.value = dur
+
+                    val a = _loopAMs.value
+                    val b = _loopBMs.value
+                    if (a != null && b != null && b > a && pos >= b) {
+                        p.seekTo(a)
+                        _positionMs.value = a
+                    }
+
+                    tickCount++
+                    if (tickCount % 10 == 0) {
+                        val track = _currentTrack.value
+                        if (track != null && (dur >= 180_000L || track.category.equals("Quran", ignoreCase = true))) {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    db.dao().upsertPlaybackPosition(
+                                        PlaybackPositionEntity(track.uid, pos, dur, System.currentTimeMillis())
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 delay(450L)
             }
         }
+    }
+
+    fun setLoopA() {
+        val pos = _positionMs.value.coerceAtLeast(0L)
+        val b = _loopBMs.value
+        if (b != null && pos >= b) _loopBMs.value = null
+        _loopAMs.value = pos
+    }
+
+    fun setLoopB() {
+        val pos = _positionMs.value.coerceAtLeast(0L)
+        val a = _loopAMs.value ?: 0L
+        if (pos > a + 500L) {
+            if (_loopAMs.value == null) _loopAMs.value = 0L
+            _loopBMs.value = pos
+        }
+    }
+
+    fun clearLoopAB() {
+        _loopAMs.value = null
+        _loopBMs.value = null
     }
 
     fun playTrack(
@@ -270,6 +321,8 @@ class PlaybackController(
         }
 
         _currentTrack.value = track
+        _loopAMs.value = null
+        _loopBMs.value = null
         _isLoading.value = true
         _error.value = null
         if (resumePositionMs == 0L) {
@@ -386,8 +439,15 @@ class PlaybackController(
         p.setMediaItem(item)
         p.setPlaybackSpeed(_speed.value)
         p.prepare()
-        if (resumePositionMs > 0L) {
-            p.seekTo(resumePositionMs)
+        var effectiveResume = resumePositionMs
+        if (effectiveResume <= 0L && (track.category.equals("Quran", ignoreCase = true) || track.durationMs >= 180_000L)) {
+            val saved = withContext(Dispatchers.IO) { runCatching { db.dao().getPlaybackPosition(track.uid) }.getOrNull() }
+            if (saved != null && saved.positionMs > 10_000L && (saved.durationMs <= 0L || saved.positionMs < (saved.durationMs * 0.92).toLong())) {
+                effectiveResume = saved.positionMs
+            }
+        }
+        if (effectiveResume > 0L) {
+            p.seekTo(effectiveResume)
         }
         p.play()
     }

@@ -3,6 +3,7 @@ package com.arcalc.audcalc.player
 import android.content.Intent
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
+import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
 import android.os.Build
@@ -10,6 +11,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -17,10 +19,17 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import com.arcalc.audcalc.data.AppDatabase
+import com.arcalc.audcalc.data.SettingsStore
 import com.arcalc.audcalc.data.SpatialMode
+import com.arcalc.audcalc.providers.QuranApiProvider
 import com.arcalc.audcalc.widget.MusicWidgetProvider
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.*
 import kotlin.math.PI
 import kotlin.math.cos
@@ -34,11 +43,13 @@ object EqAudioEngine {
     @Volatile private var currentGains: List<Double> = List(10) { 0.0 }
     @Volatile private var currentPreamp: Double = 0.0
     @Volatile private var currentSpatial: SpatialMode = SpatialMode.OFF
+    @Volatile private var currentLoudnessNorm: Boolean = true
 
     private var dynamicsProcessing: DynamicsProcessing? = null
     private var legacyEqualizer: Equalizer? = null
     private var virtualizer: Virtualizer? = null
     private var reverb: PresetReverb? = null
+    private var loudnessEnhancer: LoudnessEnhancer? = null
     private var eightDJob: Job? = null
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -47,6 +58,7 @@ object EqAudioEngine {
         if (sessionId == currentSessionId && (dynamicsProcessing != null || legacyEqualizer != null)) {
             apply(currentGains, currentPreamp)
             applySpatial(currentSpatial)
+            applyLoudnessNorm(currentLoudnessNorm)
             return
         }
         releaseEffectsOnly()
@@ -81,15 +93,32 @@ object EqAudioEngine {
         runCatching {
             reverb = PresetReverb(0, sessionId).apply { enabled = false }
         }
+        runCatching {
+            loudnessEnhancer = LoudnessEnhancer(sessionId).apply {
+                setTargetGain(320)
+                enabled = currentLoudnessNorm
+            }
+        }
 
         apply(currentGains, currentPreamp)
         applySpatial(currentSpatial)
+        applyLoudnessNorm(currentLoudnessNorm)
     }
 
     private fun initLegacyEqualizer(sessionId: Int) {
         runCatching {
             legacyEqualizer = Equalizer(0, sessionId).apply {
                 enabled = true
+            }
+        }
+    }
+
+    fun applyLoudnessNorm(enabled: Boolean) {
+        currentLoudnessNorm = enabled
+        runCatching {
+            loudnessEnhancer?.apply {
+                setTargetGain(if (enabled) 320 else 0)
+                this.enabled = enabled
             }
         }
     }
@@ -207,10 +236,12 @@ object EqAudioEngine {
         runCatching { legacyEqualizer?.release() }
         runCatching { virtualizer?.release() }
         runCatching { reverb?.release() }
+        runCatching { loudnessEnhancer?.release() }
         dynamicsProcessing = null
         legacyEqualizer = null
         virtualizer = null
         reverb = null
+        loudnessEnhancer = null
     }
 
     fun release() {
@@ -219,9 +250,10 @@ object EqAudioEngine {
     }
 }
 
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
-    private var mediaSession: MediaSession? = null
+    private var mediaLibrarySession: MediaLibrarySession? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     companion object {
         private const val DEFAULT_UA =
@@ -246,9 +278,86 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private val libraryCallback = object : MediaLibrarySession.Callback {
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val root = MediaItem.Builder()
+                .setMediaId("root")
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle("audcalc")
+                        .setIsBrowsable(true)
+                        .setIsPlayable(false)
+                        .build()
+                )
+                .build()
+            return Futures.immediateFuture(LibraryResult.ofItem(root, params))
+        }
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val items = when (parentId) {
+                "root" -> listOf(
+                    browsableItem("favorites", "Favorites"),
+                    browsableItem("quran_reciters", "Quran Reciters")
+                )
+                "quran_reciters" -> QuranApiProvider.featuredReciters.map { r ->
+                    browsableItem("reciter:${r.id}", r.nameEn, r.nameAr)
+                }
+                else -> if (parentId.startsWith("reciter:")) {
+                    val rid = parentId.removePrefix("reciter:")
+                    val reciter = QuranApiProvider.featuredReciters.firstOrNull { it.id == rid }
+                    if (reciter != null) {
+                        QuranApiProvider.all114Surahs.take(30).map { s ->
+                            val url = QuranApiProvider.surahAudioUrl(reciter.serverUrl, s.number)
+                            MediaItem.Builder()
+                                .setMediaId("quran_${rid}_${s.number}")
+                                .setUri(url)
+                                .setMediaMetadata(
+                                    MediaMetadata.Builder()
+                                        .setTitle("${s.number}. ${s.nameEn} (${s.nameAr})")
+                                        .setArtist(reciter.nameEn)
+                                        .setIsBrowsable(false)
+                                        .setIsPlayable(true)
+                                        .build()
+                                )
+                                .build()
+                        }
+                    } else emptyList()
+                } else emptyList()
+            }
+            return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
+        }
+
+        private fun browsableItem(id: String, title: String, subtitle: String? = null): MediaItem =
+            MediaItem.Builder()
+                .setMediaId(id)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(title)
+                        .setSubtitle(subtitle)
+                        .setIsBrowsable(true)
+                        .setIsPlayable(false)
+                        .build()
+                )
+                .build()
+    }
+
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        val settings = SettingsStore(this)
+        EqAudioEngine.applyLoudnessNorm(settings.loudnessNorm.value)
+
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(12_000, 50_000, 1_500, 3_000)
             .build()
@@ -290,26 +399,30 @@ class PlaybackService : MediaSessionService() {
             }
         })
 
-        mediaSession = MediaSession.Builder(this, player).build()
+        mediaLibrarySession = MediaLibrarySession.Builder(this, player, libraryCallback).build()
+        // Keep reference to AppDatabase warm for background queries if needed
+        runCatching { AppDatabase.get(this) }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
+        mediaLibrarySession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = mediaSession?.player
+        val player = mediaLibrarySession?.player
         if (player != null && !player.playWhenReady) {
             stopSelf()
         }
     }
 
     override fun onDestroy() {
+        serviceScope.cancel()
         EqAudioEngine.release()
         httpFactory = null
-        mediaSession?.run {
+        mediaLibrarySession?.run {
             player.release()
             release()
         }
-        mediaSession = null
+        mediaLibrarySession = null
         super.onDestroy()
     }
 }

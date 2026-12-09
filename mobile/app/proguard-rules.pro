@@ -1,7 +1,34 @@
+# audcalc v3.0.0 ProGuard / R8 Rules
 -keep class com.arcalc.audcalc.model.** { *; }
 -keep class com.arcalc.audcalc.data.** { *; }
 -keep class com.arcalc.audcalc.providers.** { *; }
+-keep class com.arcalc.audcalc.core.** { *; }
+-keep class com.arcalc.audcalc.player.** { *; }
+-keep class com.arcalc.audcalc.theme.** { *; }
+-keep class com.arcalc.audcalc.widget.** { *; }
+-keep class com.arcalc.audcalc.tile.** { *; }
+-keep class com.arcalc.audcalc.receiver.** { *; }
+-keep class com.arcalc.audcalc.service.** { *; }
+
 -keepclassmembers class * extends androidx.room.RoomDatabase {
     public <init>();
 }
+-keepclassmembers class * extends android.appwidget.AppWidgetProvider {
+    public <init>();
+}
+
+# OkHttp & Coroutines
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+
+# Media3 & Palette
 -dontwarn androidx.media3.**
+-keep class androidx.media3.** { *; }
+-keep class androidx.palette.** { *; }
+-keep class coil.** { *; }

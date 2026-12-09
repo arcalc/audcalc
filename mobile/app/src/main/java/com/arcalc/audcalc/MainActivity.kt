@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
         if (raw.isBlank()) return
         when (vm.handleSharedOrDeepLink(raw)) {
             "HOME_QURAN" -> pendingNavTarget.value = 0
-            "SEARCH" -> pendingNavTarget.value = 1
+            "SEARCH" -> pendingNavTarget.value = 2
         }
     }
 
@@ -222,7 +222,7 @@ private fun AudcalcRootScreen(
                             shape = MaterialTheme.shapes.small
                         ) {
                             Text(
-                                "v2.7.0",
+                                "v3.0.0",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -274,26 +274,32 @@ private fun AudcalcRootScreen(
                     NavigationBarItem(
                         selected = selectedNav == 1,
                         onClick = { selectedNav = 1 },
-                        icon = { Icon(Icons.Default.Search, null) },
-                        label = { Text(strings.searchTab, maxLines = 1) }
+                        icon = { Icon(Icons.Default.MenuBook, null) },
+                        label = { Text(strings.mushafTab, maxLines = 1, softWrap = false) }
                     )
                     NavigationBarItem(
                         selected = selectedNav == 2,
                         onClick = { selectedNav = 2 },
-                        icon = { Icon(Icons.Default.LibraryMusic, null) },
-                        label = { Text(strings.libraryTab, maxLines = 1) }
+                        icon = { Icon(Icons.Default.Search, null) },
+                        label = { Text(strings.searchTab, maxLines = 1, softWrap = false) }
                     )
                     NavigationBarItem(
                         selected = selectedNav == 3,
                         onClick = { selectedNav = 3 },
-                        icon = { Icon(Icons.Default.Download, null) },
-                        label = { Text(strings.downloadsTab, maxLines = 1) }
+                        icon = { Icon(Icons.Default.LibraryMusic, null) },
+                        label = { Text(strings.libraryTab, maxLines = 1, softWrap = false) }
                     )
                     NavigationBarItem(
                         selected = selectedNav == 4,
                         onClick = { selectedNav = 4 },
+                        icon = { Icon(Icons.Default.Download, null) },
+                        label = { Text(strings.downloadsTab, maxLines = 1, softWrap = false) }
+                    )
+                    NavigationBarItem(
+                        selected = selectedNav == 5,
+                        onClick = { selectedNav = 5 },
                         icon = { Icon(Icons.Default.Settings, null) },
-                        label = { Text(strings.settingsTab, maxLines = 1) }
+                        label = { Text(strings.settingsTab, maxLines = 1, softWrap = false) }
                     )
                 }
             }
@@ -306,10 +312,11 @@ private fun AudcalcRootScreen(
         ) {
             when (selectedNav) {
                 0 -> HomeScreen(vm, strings) { trackToSavePlaylist = it }
-                1 -> SearchScreen(vm, strings) { trackToSavePlaylist = it }
-                2 -> LibraryScreen(vm, strings) { trackToSavePlaylist = it }
-                3 -> DownloadsScreen(vm, strings)
-                4 -> SettingsScreen(vm, strings) { showEq = true }
+                1 -> MushafScreen(vm, strings)
+                2 -> SearchScreen(vm, strings) { trackToSavePlaylist = it }
+                3 -> LibraryScreen(vm, strings) { trackToSavePlaylist = it }
+                4 -> DownloadsScreen(vm, strings)
+                5 -> SettingsScreen(vm, strings) { showEq = true }
             }
         }
     }

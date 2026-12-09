@@ -16,6 +16,20 @@ enum class SpatialMode(val key: String) {
     }
 }
 
+enum class PlayerDesign(val key: String) {
+    CLASSIC("classic"),
+    RING("ring"),
+    FULL_ART("full_art"),
+    RECORD("record"),
+    CASSETTE("cassette"),
+    VIDEO_ART("video_art"),
+    VINTAGE_RADIO("vintage_radio");
+
+    companion object {
+        fun fromKey(k: String): PlayerDesign = entries.firstOrNull { it.key == k } ?: CLASSIC
+    }
+}
+
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("audcalc_prefs", Context.MODE_PRIVATE)
 
@@ -47,6 +61,23 @@ class SettingsStore(context: Context) {
 
     private val _vintageRadioMode = MutableStateFlow(prefs.getBoolean("vintage_radio", false))
     val vintageRadioMode: StateFlow<Boolean> = _vintageRadioMode.asStateFlow()
+
+    private val _playerDesign = MutableStateFlow(
+        PlayerDesign.fromKey(
+            prefs.getString("player_design", if (prefs.getBoolean("vintage_radio", false)) "vintage_radio" else "classic")
+                ?: "classic"
+        )
+    )
+    val playerDesign: StateFlow<PlayerDesign> = _playerDesign.asStateFlow()
+
+    private val _crossfadeSec = MutableStateFlow(prefs.getInt("crossfade_sec", 0).coerceIn(0, 12))
+    val crossfadeSec: StateFlow<Int> = _crossfadeSec.asStateFlow()
+
+    private val _loudnessNorm = MutableStateFlow(prefs.getBoolean("loudness_norm", true))
+    val loudnessNorm: StateFlow<Boolean> = _loudnessNorm.asStateFlow()
+
+    private val _playbackSpeed = MutableStateFlow(prefs.getFloat("playback_speed", 1.0f).coerceIn(0.5f, 2.0f))
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
 
     private val _hideVideos = MutableStateFlow(prefs.getBoolean("hide_videos", false))
     val hideVideos: StateFlow<Boolean> = _hideVideos.asStateFlow()
@@ -97,6 +128,38 @@ class SettingsStore(context: Context) {
     fun setVintageRadioMode(enabled: Boolean) {
         _vintageRadioMode.value = enabled
         prefs.edit().putBoolean("vintage_radio", enabled).apply()
+        if (enabled) {
+            setPlayerDesign(PlayerDesign.VINTAGE_RADIO)
+        } else if (_playerDesign.value == PlayerDesign.VINTAGE_RADIO) {
+            setPlayerDesign(PlayerDesign.CLASSIC)
+        }
+    }
+
+    fun setPlayerDesign(design: PlayerDesign) {
+        _playerDesign.value = design
+        val isVintage = design == PlayerDesign.VINTAGE_RADIO
+        _vintageRadioMode.value = isVintage
+        prefs.edit()
+            .putString("player_design", design.key)
+            .putBoolean("vintage_radio", isVintage)
+            .apply()
+    }
+
+    fun setCrossfadeSec(sec: Int) {
+        val clamped = sec.coerceIn(0, 12)
+        _crossfadeSec.value = clamped
+        prefs.edit().putInt("crossfade_sec", clamped).apply()
+    }
+
+    fun setLoudnessNorm(enabled: Boolean) {
+        _loudnessNorm.value = enabled
+        prefs.edit().putBoolean("loudness_norm", enabled).apply()
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.5f, 2.0f)
+        _playbackSpeed.value = clamped
+        prefs.edit().putFloat("playback_speed", clamped).apply()
     }
 
     fun setHideVideos(enabled: Boolean) {

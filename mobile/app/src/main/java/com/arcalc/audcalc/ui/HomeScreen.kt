@@ -80,13 +80,13 @@ fun HomeScreen(
                 val pages = if (strings.isArabic) {
                     listOf(
                         "كبار قراء القرآن" to "تشغيل فوري وسريع لسور القرآن بأصوات 12 قارئاً مع متابعة تلقائية.",
-                        "صوت ثلاثي الأبعاد وراديو كلاسيكي" to "استمتع بوضع Surround و8D أو واجهة الراديو الكلاسيكي من شاشة التشغيل.",
+                        "المصحف المرتّل و7 تصاميم للمشغّل" to "تصفح 114 سورة و30 جزءاً مع التفسير، و7 تصاميم للمشغّل وتلوين تلقائي من الغلاف.",
                         "حظر ذكي للموسيقى وبحث دون إنترنت" to "حظر شامل للموسيقى مع الحفاظ على القرآن والمحاضرات والبحث في الملفات المحفوظة."
                     )
                 } else {
                     listOf(
                         "Featured Quran Reciters" to "Instant Surah playback from 12 renowned reciters right on the Home screen.",
-                        "3D Spatial & Vintage Radio" to "Switch to Surround/8D audio or the retro Vintage Radio cabinet in Now Playing.",
+                        "Full Mushaf & 7 Player Designs" to "Browse 114 Surahs & 30 Juz' with Tafsir, plus 7 Now-Playing designs & Palette colors.",
                         "Smart Filter & Offline Search" to "Strong music blocking with Quran/podcast protection plus instant offline file search."
                     )
                 }
