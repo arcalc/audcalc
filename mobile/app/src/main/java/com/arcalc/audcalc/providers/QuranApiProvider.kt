@@ -33,7 +33,16 @@ data class FeaturedReciter(
     val riwayah: String,
     val style: String,
     val serverUrl: String
-)
+) {
+    fun toQuranReciter(): QuranReciter = QuranReciter(
+        id = id,
+        nameAr = nameAr,
+        nameEn = nameEn,
+        styleAr = riwayah,
+        styleEn = style,
+        serverBaseUrl = serverUrl
+    )
+}
 
 data class AyahEntry(
     val numberInSurah: Int,

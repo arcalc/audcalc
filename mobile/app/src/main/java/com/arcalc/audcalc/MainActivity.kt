@@ -33,6 +33,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import com.arcalc.audcalc.model.DownloadState
 import com.arcalc.audcalc.model.Track
 import com.arcalc.audcalc.theme.ThemeManager
 import com.arcalc.audcalc.ui.*
@@ -205,7 +206,7 @@ private fun AudcalcRootScreen(
     val dur by vm.playback.durationMs.collectAsState()
     val queue by vm.playback.queue.collectAsState()
     val downloads by vm.downloader.downloads.collectAsState()
-    val activeDownloadsCount = downloads.count { !it.isFinished && it.error == null }
+    val activeDownloadsCount = downloads.count { it.state == DownloadState.QUEUED || it.state == DownloadState.RUNNING }
     val playbackError by vm.playback.error.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val uiScope = rememberCoroutineScope()

@@ -158,6 +158,8 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun openReciter(reciter: FeaturedReciter) = openReciter(reciter.toQuranReciter())
+
     fun openReciter(reciter: QuranReciter) {
         _selectedReciter.value = reciter
         val isAr = settings.language.value == "ar"
@@ -265,7 +267,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                 val isAr = settings.language.value == "ar"
                 val quranMatches = withContext(Dispatchers.IO) {
                     val reciterPool = QuranApiProvider.featuredReciters.flatMap { r ->
-                        QuranCatalog.buildSurahTracks(r, isAr)
+                        QuranCatalog.buildSurahTracks(r.toQuranReciter(), isAr)
                     }
                     val direct = (reciterPool + QuranCatalog.fallbackTrending).filter { t ->
                         t.title.contains(q, ignoreCase = true) || t.artist.contains(q, ignoreCase = true)
