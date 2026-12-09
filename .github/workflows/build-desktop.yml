@@ -1,0 +1,33 @@
+name: Build audcalc Desktop
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/**'
+      - 'resources/**'
+      - 'CMakeLists.txt'
+      - 'VERSION'
+      - '.github/workflows/build-desktop.yml'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Qt6 & libmpv dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config \
+            qt6-base-dev qt6-multimedia-dev libqt6sql6-sqlite libmpv-dev \
+            libgl1-mesa-dev
+
+      - name: Configure & Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel

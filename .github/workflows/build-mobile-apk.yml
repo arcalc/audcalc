@@ -48,35 +48,35 @@ jobs:
           mkdir -p dist
           APKSIGNER="${ANDROID_HOME}/build-tools/35.0.0/apksigner"
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            cp app/build/outputs/apk/release/app-release.apk dist/audcalc-v2.7.0-android.apk
+            cp app/build/outputs/apk/release/app-release.apk dist/audcalc-v3.0.0-android.apk
           elif [ -f app/build/outputs/apk/release/app-release-unsigned.apk ]; then
-            cp app/build/outputs/apk/release/app-release-unsigned.apk dist/audcalc-v2.7.0-android.apk
+            cp app/build/outputs/apk/release/app-release-unsigned.apk dist/audcalc-v3.0.0-android.apk
           else
             echo "Release APK not found!"
             exit 1
           fi
 
-          if ! "$APKSIGNER" verify dist/audcalc-v2.7.0-android.apk >/dev/null 2>&1; then
+          if ! "$APKSIGNER" verify dist/audcalc-v3.0.0-android.apk >/dev/null 2>&1; then
             keytool -genkeypair -v -keystore /tmp/audcalc-release.keystore \
               -storepass audcalc123 -keypass audcalc123 \
               -alias audcalc -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=audcalc, OU=Mobile, O=arcalc, C=EG"
             "$APKSIGNER" sign --ks /tmp/audcalc-release.keystore \
               --ks-pass pass:audcalc123 --key-pass pass:audcalc123 \
-              --ks-key-alias audcalc dist/audcalc-v2.7.0-android.apk
+              --ks-key-alias audcalc dist/audcalc-v3.0.0-android.apk
           fi
-          "$APKSIGNER" verify dist/audcalc-v2.7.0-android.apk
+          "$APKSIGNER" verify dist/audcalc-v3.0.0-android.apk
           ls -lh dist/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: audcalc-v2.7.0-android-apk
-          path: mobile/dist/audcalc-v2.7.0-android.apk
+          name: audcalc-v3.0.0-android-apk
+          path: mobile/dist/audcalc-v3.0.0-android.apk
           retention-days: 90
 
       - name: Attach APK to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: mobile/dist/audcalc-v2.7.0-android.apk
+          files: mobile/dist/audcalc-v3.0.0-android.apk
