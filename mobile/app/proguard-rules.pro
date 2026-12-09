@@ -32,3 +32,14 @@
 -keep class androidx.media3.** { *; }
 -keep class androidx.palette.** { *; }
 -keep class coil.** { *; }
+
+# NewPipeExtractor & Rhino JS
+-keep class org.schabi.newpipe.extractor.** { *; }
+-keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.classfile.ClassFileWriter
+-dontwarn org.mozilla.javascript.tools.**
+-dontwarn org.jsoup.**
+
+# youtubedl-android
+-keep class com.yausername.** { *; }
+-dontwarn com.yausername.**

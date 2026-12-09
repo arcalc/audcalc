@@ -36,10 +36,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.arcalc.audcalc.data.*
-import com.arcalc.audcalc.model.*
+import com.arcalc.audcalc.data.PlaylistEntity
+import com.arcalc.audcalc.data.PlaylistSerializer
+import com.arcalc.audcalc.data.SpatialMode
+import com.arcalc.audcalc.model.DownloadState
+import com.arcalc.audcalc.model.Source
+import com.arcalc.audcalc.model.Track
 import com.arcalc.audcalc.theme.ThemeManager
-import kotlinx.coroutines.launch
 
 @Composable
 fun SearchScreen(
@@ -48,7 +51,7 @@ fun SearchScreen(
     onSaveToPlaylist: (Track) -> Unit
 ) {
     val query by vm.searchQuery.collectAsState()
-    val selectedSource by vm.selectedSource.collectAsState()
+    val selectedFilter by vm.selectedFilter.collectAsState()
     val isSearching by vm.isSearching.collectAsState()
     val results by vm.searchResults.collectAsState()
     val notice by vm.searchNotice.collectAsState()
@@ -104,16 +107,19 @@ fun SearchScreen(
                 .padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(
-                selected = selectedSource == null,
-                onClick = { vm.selectSourceFilter(null) },
-                label = { Text(strings.allSources) }
+            val filters = listOf(
+                SearchFilter.ALL to strings.allSources,
+                SearchFilter.QURAN to strings.quranFilter,
+                SearchFilter.YOUTUBE to Source.YouTube.displayName,
+                SearchFilter.SOUNDCLOUD to Source.SoundCloud.displayName,
+                SearchFilter.SPOTIFY to Source.Spotify.displayName,
+                SearchFilter.LOCAL to strings.localFilter
             )
-            listOf(Source.YouTube, Source.SoundCloud, Source.Spotify).forEach { src ->
+            filters.forEach { (filter, label) ->
                 FilterChip(
-                    selected = selectedSource == src,
-                    onClick = { vm.selectSourceFilter(src) },
-                    label = { Text(src.displayName) }
+                    selected = selectedFilter == filter,
+                    onClick = { vm.selectSearchFilter(filter) },
+                    label = { Text(label, maxLines = 1, softWrap = false) }
                 )
             }
         }
@@ -244,11 +250,12 @@ fun SearchScreen(
 fun LibraryScreen(
     vm: AudcalcViewModel,
     strings: AppStrings,
+    initialTab: Int = 0,
     onSaveToPlaylist: (Track) -> Unit
 ) {
     val context = LocalContext.current
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
     val favorites by vm.favorites.collectAsState()
     val favUids by vm.favoriteUids.collectAsState()
     val playlists by vm.playlists.collectAsState()
@@ -288,7 +295,7 @@ fun LibraryScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        val tabs = listOf(strings.favorites, strings.playlists, strings.recentlyPlayed, strings.localMedia)
+        val tabs = listOf(strings.favorites, strings.playlists, strings.recentlyPlayed, strings.localMedia, strings.downloadsTab)
         ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 12.dp) {
             tabs.forEachIndexed { index, title ->
                 Tab(
@@ -455,6 +462,7 @@ fun LibraryScreen(
                     )
                 }
             }
+            4 -> DownloadsScreen(vm, strings)
         }
     }
 

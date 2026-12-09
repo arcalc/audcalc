@@ -693,10 +693,10 @@ fun NowPlayingDialog(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(190.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF23252A),
-                                border = BorderStroke(2.dp, coverAccent.copy(alpha = 0.7f)),
+                                    .height(206.dp),
+                                shape = RoundedCornerShape(18.dp),
+                                color = Color(0xFF1E2026),
+                                border = BorderStroke(2.dp, coverAccent.copy(alpha = 0.78f)),
                                 shadowElevation = 8.dp
                             ) {
                                 Column(
@@ -706,33 +706,67 @@ fun NowPlayingDialog(
                                 ) {
                                     Surface(
                                         color = coverAccent.copy(alpha = 0.22f),
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = RoundedCornerShape(10.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Text(
-                                            text = activeTrack.title,
-                                            color = Color.White,
-                                            fontFamily = FontFamily.Monospace,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (activeTrack.coverUrl.isNotBlank()) {
+                                                AsyncImage(
+                                                    model = activeTrack.coverUrl,
+                                                    contentDescription = activeTrack.title,
+                                                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                                Spacer(Modifier.width(8.dp))
+                                            }
+                                            Text(
+                                                text = activeTrack.title,
+                                                color = Color.White,
+                                                fontFamily = FontFamily.Monospace,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
                                     }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceEvenly,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Surface(
+                                        color = Color(0xFF0E1014),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
                                     ) {
-                                        repeat(2) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(54.dp)
-                                                    .rotate(effectiveAngle)
-                                                    .clip(CircleShape)
-                                                    .background(Color(0xFF101214)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(Icons.Default.Settings, null, tint = coverAccent, modifier = Modifier.size(30.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceEvenly,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            repeat(2) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(52.dp)
+                                                        .rotate(effectiveAngle)
+                                                        .clip(CircleShape)
+                                                        .background(Color(0xFF1F242D)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                                        drawCircle(color = coverAccent, radius = size.minDimension * 0.42f, style = Stroke(width = 3f))
+                                                        for (spoke in 0 until 6) {
+                                                            val rad = Math.toRadians((spoke * 60).toDouble())
+                                                            val r1 = size.minDimension * 0.16f
+                                                            val r2 = size.minDimension * 0.38f
+                                                            drawLine(
+                                                                color = Color.White.copy(alpha = 0.85f),
+                                                                start = Offset(center.x + (kotlin.math.cos(rad) * r1).toFloat(), center.y + (kotlin.math.sin(rad) * r1).toFloat()),
+                                                                end = Offset(center.x + (kotlin.math.cos(rad) * r2).toFloat(), center.y + (kotlin.math.sin(rad) * r2).toFloat()),
+                                                                strokeWidth = 2.5f
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -789,7 +823,7 @@ fun NowPlayingDialog(
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(12.dp))
 
                 Text(
                     text = activeTrack.title,
@@ -808,7 +842,7 @@ fun NowPlayingDialog(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(8.dp))
 
                 if (!vintageRadio) {
                     val safeDur = dur.coerceAtLeast(1L)
@@ -873,26 +907,60 @@ fun NowPlayingDialog(
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
 
+                // Balanced 5-icon quick-action bar (fits 100% inside screen width without clipping)
+                val isFav = favUids.contains(activeTrack.uid)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = {
+                        val allStyles = PlayerDesign.entries
+                        val next = allStyles[(allStyles.indexOf(playerDesign) + 1) % allStyles.size]
+                        vm.settings.setPlayerDesign(next)
+                    }) {
+                        Icon(Icons.Default.Style, contentDescription = strings.playerDesign, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = onOpenQueue) {
+                        Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = strings.queueTitle, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = onOpenEq) {
+                        Icon(
+                            Icons.Default.Tune,
+                            contentDescription = strings.equalizer,
+                            tint = if (spatialMode != SpatialMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = {
+                        showLyrics = !showLyrics
+                        if (showLyrics && lyricsRaw.isBlank()) vm.loadLyricsForCurrentTrack()
+                    }) {
+                        Icon(
+                            Icons.Default.Subtitles,
+                            contentDescription = strings.lyrics,
+                            tint = if (showLyrics) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { vm.toggleFavorite(activeTrack) }) {
+                        Icon(
+                            if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = if (isFav) strings.removeFromFavorites else strings.addToFavorites,
+                            tint = if (isFav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                // Compact pill row: 3D Sound / Speed / A-B Loop / Sleep Timer
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val isFav = favUids.contains(activeTrack.uid)
-                    AssistChip(
-                        onClick = { vm.toggleFavorite(activeTrack) },
-                        label = { Text(if (isFav) strings.removeFromFavorites else strings.addToFavorites) },
-                        leadingIcon = {
-                            Icon(
-                                if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    )
                     AssistChip(
                         onClick = { showSpatialDialog = true },
                         label = {
@@ -901,14 +969,14 @@ fun NowPlayingDialog(
                                 SpatialMode.SURROUND -> strings.spatialSurround
                                 SpatialMode.EIGHT_D -> strings.spatial8D
                             }
-                            Text("${strings.spatialSound}: $label")
+                            Text("${strings.spatialSound}: $label", maxLines = 1)
                         },
-                        leadingIcon = { Icon(Icons.Default.SurroundSound, null, modifier = Modifier.size(18.dp)) }
+                        leadingIcon = { Icon(Icons.Default.SurroundSound, null, modifier = Modifier.size(16.dp)) }
                     )
                     AssistChip(
                         onClick = { showSpeedDialog = true },
-                        label = { Text("${strings.speed}: ${speed}x") },
-                        leadingIcon = { Icon(Icons.Default.Speed, null, modifier = Modifier.size(18.dp)) }
+                        label = { Text("${speed}x", maxLines = 1) },
+                        leadingIcon = { Icon(Icons.Default.Speed, null, modifier = Modifier.size(16.dp)) }
                     )
                     AssistChip(
                         onClick = {
@@ -920,36 +988,24 @@ fun NowPlayingDialog(
                         },
                         label = {
                             val abText = when {
-                                loopAMs == null -> "${strings.abLoop}: A"
-                                loopBMs == null -> "A=${formatTimeMs(loopAMs!!)} → Set B"
+                                loopAMs == null -> strings.abLoop
+                                loopBMs == null -> "A=${formatTimeMs(loopAMs!!)} → B"
                                 else -> "A-B ${formatTimeMs(loopAMs!!)}-${formatTimeMs(loopBMs!!)} ✕"
                             }
-                            Text(abText)
+                            Text(abText, maxLines = 1)
                         },
-                        leadingIcon = { Icon(Icons.Default.Repeat, null, modifier = Modifier.size(18.dp)) }
+                        leadingIcon = { Icon(Icons.Default.Repeat, null, modifier = Modifier.size(16.dp)) }
                     )
                     AssistChip(
                         onClick = { showSleepDialog = true },
                         label = {
                             Text(
-                                if (sleepSec != null) "${strings.sleepTimer}: ${(sleepSec!! / 60) + 1}m"
-                                else strings.sleepTimer
+                                if (sleepSec != null) "${(sleepSec!! / 60) + 1}m"
+                                else strings.sleepTimer,
+                                maxLines = 1
                             )
                         },
-                        leadingIcon = { Icon(Icons.Default.Bedtime, null, modifier = Modifier.size(18.dp)) }
-                    )
-                    AssistChip(
-                        onClick = onOpenEq,
-                        label = { Text(strings.equalizer) },
-                        leadingIcon = { Icon(Icons.Default.Tune, null, modifier = Modifier.size(18.dp)) }
-                    )
-                    AssistChip(
-                        onClick = {
-                            showLyrics = !showLyrics
-                            if (showLyrics && lyricsRaw.isBlank()) vm.loadLyricsForCurrentTrack()
-                        },
-                        label = { Text(strings.lyrics) },
-                        leadingIcon = { Icon(Icons.Default.Subtitles, null, modifier = Modifier.size(18.dp)) }
+                        leadingIcon = { Icon(Icons.Default.Bedtime, null, modifier = Modifier.size(16.dp)) }
                     )
                 }
 

@@ -7,7 +7,12 @@ import android.net.NetworkCapabilities
 import java.util.Locale
 import android.provider.MediaStore
 import android.util.Base64
+import com.arcalc.audcalc.AudcalcApp
 import com.arcalc.audcalc.data.SettingsStore
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.StreamExtractor
 import com.arcalc.audcalc.model.Source
 import com.arcalc.audcalc.model.StreamInfo
 import com.arcalc.audcalc.model.Track
@@ -114,8 +119,18 @@ class StreamProviders(
             )
         }
         when (track.source) {
-            Source.YouTube, Source.YouTubeMusic -> resolveInnertubePlayer(track.id, wantVideo)
-            Source.SoundCloud -> resolveSoundCloudStream(track.webUrl)
+            Source.YouTube, Source.YouTubeMusic -> {
+                val ytUrl = track.webUrl.ifBlank { "https://www.youtube.com/watch?v=${track.id}" }
+                resolveViaNewPipe(ytUrl, isYouTube = true, wantVideo = wantVideo)
+                    ?: resolveInnertubePlayer(track.id, wantVideo)
+                    ?: resolveViaYoutubeDl(ytUrl, wantVideo)
+            }
+            Source.SoundCloud -> {
+                val scUrl = track.webUrl.ifBlank { rawUrl }
+                resolveSoundCloudStream(scUrl)
+                    ?: resolveViaNewPipe(scUrl, isYouTube = false, wantVideo = false)
+                    ?: resolveViaYoutubeDl(scUrl, wantVideo = false)
+            }
             Source.Spotify -> resolveSpotifyBridge(track, wantVideo)
             Source.Local -> null
         }
@@ -367,6 +382,102 @@ class StreamProviders(
         )
     )
 
+
+    private val unhealthyHosts = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val pipedInstances = listOf(
+        "https://pipedapi.kavin.rocks",
+        "https://pipedapi.adminforge.de",
+        "https://pipedapi.tokhmi.xyz"
+    )
+    private val invidiousInstances = listOf(
+        "https://inv.nadeko.net",
+        "https://yewtu.be",
+        "https://invidious.fdn.fr"
+    )
+
+    private fun pipedPoolOrder(): List<String> {
+        val now = System.currentTimeMillis()
+        return pipedInstances.sortedBy { unhealthyHosts[it]?.takeIf { ts -> now - ts < 180_000L } ?: 0L }
+    }
+
+    private fun invidiousPoolOrder(): List<String> {
+        val now = System.currentTimeMillis()
+        return invidiousInstances.sortedBy { unhealthyHosts[it]?.takeIf { ts -> now - ts < 180_000L } ?: 0L }
+    }
+
+    private fun resolveViaNewPipe(url: String, isYouTube: Boolean, wantVideo: Boolean): StreamInfo? {
+        if (url.isBlank()) return null
+        return runCatching {
+            val service = if (isYouTube) ServiceList.YouTube else ServiceList.SoundCloud
+            val extractor: StreamExtractor = service.getStreamExtractor(url)
+            extractor.fetchPage()
+
+            val isLive = extractor.streamType == org.schabi.newpipe.extractor.stream.StreamType.LIVE_STREAM ||
+                extractor.streamType == org.schabi.newpipe.extractor.stream.StreamType.AUDIO_LIVE_STREAM
+            val hls = runCatching { extractor.hlsUrl }.getOrDefault("")
+            if (isLive && hls.isNotBlank()) {
+                return@runCatching StreamInfo(
+                    videoUrl = hls,
+                    audioUrl = hls,
+                    headers = mapOf("User-Agent" to ua),
+                    durationMs = 0L,
+                    isLive = true
+                )
+            }
+
+            val bestAudio = extractor.audioStreams
+                .filter { !it.isUrl.not() && it.content.isNotBlank() }
+                .maxByOrNull { it.averageBitrate }
+                ?.content
+                .orEmpty()
+
+            var bestVideo = ""
+            if (wantVideo) {
+                bestVideo = extractor.videoStreams
+                    .filter { it.isUrl && it.content.isNotBlank() && it.height in 1..1080 }
+                    .maxByOrNull { it.height }
+                    ?.content
+                    .orEmpty()
+            }
+
+            if (bestAudio.isBlank() && bestVideo.isBlank()) return@runCatching null
+            val durMs = (extractor.length.coerceAtLeast(0L)) * 1000L
+            StreamInfo(
+                videoUrl = bestVideo,
+                audioUrl = bestAudio.ifBlank { bestVideo },
+                headers = mapOf("User-Agent" to ua),
+                durationMs = durMs,
+                isLive = isLive
+            )
+        }.getOrNull()?.takeIf { it.isValid }
+    }
+
+    private fun resolveViaYoutubeDl(url: String, wantVideo: Boolean): StreamInfo? {
+        if (url.isBlank() || !AudcalcApp.isYoutubeDlReady) return null
+        return runCatching {
+            val req = YoutubeDLRequest(url).apply {
+                addOption("-f", if (wantVideo) "best[height<=1080]/bestaudio/best" else "bestaudio/best")
+                addOption("--no-playlist")
+                addOption("--no-warnings")
+            }
+            val info = YoutubeDL.getInstance().getInfo(req)
+            val streamUrl = info.url.orEmpty()
+            if (streamUrl.isBlank()) return@runCatching null
+            val hdrs = HashMap<String, String>()
+            info.httpHeaders?.forEach { (k, v) ->
+                if (!k.isNullOrBlank() && !v.isNullOrBlank()) hdrs[k] = v
+            }
+            if (!hdrs.containsKey("User-Agent")) hdrs["User-Agent"] = ua
+            StreamInfo(
+                videoUrl = if (wantVideo) streamUrl else "",
+                audioUrl = streamUrl,
+                headers = hdrs,
+                durationMs = (info.duration.coerceAtLeast(0)) * 1000L,
+                isLive = false
+            )
+        }.getOrNull()?.takeIf { it.isValid }
+    }
+
     private fun resolveInnertubePlayer(videoId: String, wantVideo: Boolean): StreamInfo? {
         for (spec in innertubeClients) {
             val info = runCatching { tryInnertubeClient(videoId, wantVideo, spec) }.getOrNull()
@@ -468,7 +579,7 @@ class StreamProviders(
     }
 
     private fun resolveViaPiped(videoId: String, wantVideo: Boolean): StreamInfo? {
-        val hosts = listOf("https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de")
+        val hosts = pipedPoolOrder()
         for (host in hosts) {
             val info = runCatching {
                 val req = Request.Builder()
@@ -530,7 +641,7 @@ class StreamProviders(
     }
 
     private fun resolveViaInvidious(videoId: String, wantVideo: Boolean): StreamInfo? {
-        val hosts = listOf("https://inv.nadeko.net", "https://yewtu.be")
+        val hosts = invidiousPoolOrder()
         for (host in hosts) {
             val info = runCatching {
                 val req = Request.Builder()
@@ -754,7 +865,17 @@ class StreamProviders(
     }
 
     private fun resolveSpotifyBridge(track: Track, wantVideo: Boolean): StreamInfo? {
-        val q = "${track.artist} ${track.title}".trim()
+        var q = "${track.artist} ${track.title}".trim()
+        if (q.isBlank() && track.webUrl.contains("open.spotify.com")) {
+            runCatching {
+                val enc = URLEncoder.encode(track.webUrl, "UTF-8")
+                val raw = fastHttp.newCall(
+                    Request.Builder().url("https://open.spotify.com/oembed?url=$enc").build()
+                ).execute().use { if (it.isSuccessful) it.body?.string().orEmpty() else "" }
+                if (raw.isNotBlank()) q = JSONObject(raw).optString("title").trim()
+            }
+        }
+        if (q.isBlank()) return null
         val candidates = searchInnertube(q, isMusic = !wantVideo, limit = 6) +
             searchInnertube(q, isMusic = false, limit = 6)
         val best = candidates.maxByOrNull { c ->
@@ -763,7 +884,10 @@ class StreamProviders(
             val durScore = if (track.durationMs > 0 && durDiff < 8000) 0.4 else 0.1
             titleMatch + durScore
         } ?: return null
-        return resolveInnertubePlayer(best.id, wantVideo)
+        val ytUrl = best.webUrl.ifBlank { "https://www.youtube.com/watch?v=${best.id}" }
+        return resolveViaNewPipe(ytUrl, isYouTube = true, wantVideo = wantVideo)
+            ?: resolveInnertubePlayer(best.id, wantVideo)
+            ?: resolveViaYoutubeDl(ytUrl, wantVideo)
     }
 
     private fun runsText(obj: JSONObject?): String {

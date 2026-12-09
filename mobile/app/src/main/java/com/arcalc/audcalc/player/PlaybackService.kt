@@ -1,6 +1,7 @@
 package com.arcalc.audcalc.player
 
 import android.content.Intent
+import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
@@ -47,6 +48,7 @@ object EqAudioEngine {
 
     private var dynamicsProcessing: DynamicsProcessing? = null
     private var legacyEqualizer: Equalizer? = null
+    private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var reverb: PresetReverb? = null
     private var loudnessEnhancer: LoudnessEnhancer? = null
@@ -87,6 +89,9 @@ object EqAudioEngine {
         }
 
         runCatching {
+            bassBoost = BassBoost(0, sessionId).apply { enabled = false }
+        }
+        runCatching {
             @Suppress("DEPRECATION")
             virtualizer = Virtualizer(0, sessionId).apply { enabled = false }
         }
@@ -126,6 +131,15 @@ object EqAudioEngine {
     fun apply(gains: List<Double>, preampDb: Double) {
         currentGains = List(10) { i -> (gains.getOrNull(i) ?: 0.0).coerceIn(-12.0, 12.0) }
         currentPreamp = preampDb.coerceIn(-12.0, 12.0)
+
+        val lowAvg = ((currentGains[0] + currentGains[1]) / 2.0).coerceAtLeast(0.0)
+        runCatching {
+            bassBoost?.apply {
+                val strength = ((lowAvg / 12.0) * 900.0).roundToInt().coerceIn(0, 1000).toShort()
+                if (strengthSupported) setStrength(strength)
+                enabled = strength > 0
+            }
+        }
 
         val dp = dynamicsProcessing
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && dp != null) {
@@ -234,11 +248,13 @@ object EqAudioEngine {
         eightDJob = null
         runCatching { dynamicsProcessing?.release() }
         runCatching { legacyEqualizer?.release() }
+        runCatching { bassBoost?.release() }
         runCatching { virtualizer?.release() }
         runCatching { reverb?.release() }
         runCatching { loudnessEnhancer?.release() }
         dynamicsProcessing = null
         legacyEqualizer = null
+        bassBoost = null
         virtualizer = null
         reverb = null
         loudnessEnhancer = null

@@ -7,10 +7,15 @@ import com.arcalc.audcalc.data.SettingsStore
 import com.arcalc.audcalc.downloader.DownloadManager
 import com.arcalc.audcalc.player.EqAudioEngine
 import com.arcalc.audcalc.player.PlaybackController
+import com.arcalc.audcalc.providers.NewPipeOkHttpDownloader
 import com.arcalc.audcalc.providers.StreamProviders
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.schabi.newpipe.extractor.NewPipe
 import java.io.PrintWriter
 import java.io.StringWriter
 import kotlin.system.exitProcess
@@ -28,9 +33,23 @@ class AudcalcApp : Application() {
     lateinit var downloader: DownloadManager
         private set
 
+    companion object {
+        @Volatile
+        var isYoutubeDlReady: Boolean = false
+            private set
+
+        @Volatile
+        var isFfmpegReady: Boolean = false
+            private set
+    }
+
     override fun onCreate() {
         super.onCreate()
         installCrashHandler()
+
+        runCatching {
+            NewPipe.init(NewPipeOkHttpDownloader())
+        }
 
         settings = SettingsStore(this)
         database = AppDatabase.get(this)
@@ -40,6 +59,17 @@ class AudcalcApp : Application() {
 
         EqAudioEngine.apply(settings.eqGains.value, settings.eqPreamp.value)
         EqAudioEngine.applySpatial(settings.spatialMode.value)
+
+        appScope.launch(Dispatchers.IO) {
+            runCatching {
+                YoutubeDL.getInstance().init(this@AudcalcApp)
+                isYoutubeDlReady = true
+            }
+            runCatching {
+                FFmpeg.getInstance().init(this@AudcalcApp)
+                isFfmpegReady = true
+            }
+        }
     }
 
     private fun installCrashHandler() {

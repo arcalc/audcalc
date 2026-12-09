@@ -180,6 +180,7 @@ private fun AudcalcRootScreen(
     onEnterPip: () -> Unit
 ) {
     var selectedNav by rememberSaveable { mutableIntStateOf(0) }
+    var libraryInitialTab by rememberSaveable { mutableIntStateOf(0) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showEq by rememberSaveable { mutableStateOf(false) }
@@ -187,7 +188,12 @@ private fun AudcalcRootScreen(
 
     LaunchedEffect(externalNavTab) {
         if (externalNavTab != null) {
-            selectedNav = externalNavTab
+            if (externalNavTab == 4) {
+                libraryInitialTab = 4
+                selectedNav = 3
+            } else {
+                selectedNav = externalNavTab.coerceIn(0, 4)
+            }
             onExternalNavHandled()
         }
     }
@@ -198,6 +204,8 @@ private fun AudcalcRootScreen(
     val pos by vm.playback.positionMs.collectAsState()
     val dur by vm.playback.durationMs.collectAsState()
     val queue by vm.playback.queue.collectAsState()
+    val downloads by vm.downloader.downloads.collectAsState()
+    val activeDownloadsCount = downloads.count { !it.isFinished && it.error == null }
     val playbackError by vm.playback.error.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val uiScope = rememberCoroutineScope()
@@ -231,6 +239,20 @@ private fun AudcalcRootScreen(
                     }
                 },
                 actions = {
+                    BadgedBox(
+                        badge = {
+                            if (activeDownloadsCount > 0) {
+                                Badge { Text(activeDownloadsCount.toString()) }
+                            }
+                        }
+                    ) {
+                        IconButton(onClick = {
+                            libraryInitialTab = 4
+                            selectedNav = 3
+                        }) {
+                            Icon(Icons.Default.Download, contentDescription = strings.downloadsTab)
+                        }
+                    }
                     IconButton(onClick = { showEq = true }) {
                         Icon(Icons.Default.Tune, contentDescription = strings.equalizer)
                     }
@@ -269,7 +291,7 @@ private fun AudcalcRootScreen(
                         selected = selectedNav == 0,
                         onClick = { selectedNav = 0 },
                         icon = { Icon(Icons.Default.Home, null) },
-                        label = { Text(strings.homeTab, maxLines = 1) }
+                        label = { Text(strings.homeTab, maxLines = 1, softWrap = false) }
                     )
                     NavigationBarItem(
                         selected = selectedNav == 1,
@@ -285,19 +307,16 @@ private fun AudcalcRootScreen(
                     )
                     NavigationBarItem(
                         selected = selectedNav == 3,
-                        onClick = { selectedNav = 3 },
+                        onClick = {
+                            libraryInitialTab = 0
+                            selectedNav = 3
+                        },
                         icon = { Icon(Icons.Default.LibraryMusic, null) },
                         label = { Text(strings.libraryTab, maxLines = 1, softWrap = false) }
                     )
                     NavigationBarItem(
                         selected = selectedNav == 4,
                         onClick = { selectedNav = 4 },
-                        icon = { Icon(Icons.Default.Download, null) },
-                        label = { Text(strings.downloadsTab, maxLines = 1, softWrap = false) }
-                    )
-                    NavigationBarItem(
-                        selected = selectedNav == 5,
-                        onClick = { selectedNav = 5 },
                         icon = { Icon(Icons.Default.Settings, null) },
                         label = { Text(strings.settingsTab, maxLines = 1, softWrap = false) }
                     )
@@ -314,9 +333,8 @@ private fun AudcalcRootScreen(
                 0 -> HomeScreen(vm, strings) { track -> trackToSavePlaylist = track }
                 1 -> MushafScreen(vm, strings)
                 2 -> SearchScreen(vm, strings) { track -> trackToSavePlaylist = track }
-                3 -> LibraryScreen(vm, strings) { track -> trackToSavePlaylist = track }
-                4 -> DownloadsScreen(vm, strings)
-                5 -> SettingsScreen(vm, strings) { showEq = true }
+                3 -> LibraryScreen(vm, strings, initialTab = libraryInitialTab) { track -> trackToSavePlaylist = track }
+                4 -> SettingsScreen(vm, strings) { showEq = true }
             }
         }
     }

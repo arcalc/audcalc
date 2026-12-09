@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+enum class SearchFilter { ALL, QURAN, YOUTUBE, SOUNDCLOUD, SPOTIFY, LOCAL }
+
 object EqPresets {
     val presets: Map<String, List<Double>> = linkedMapOf(
         "Flat" to listOf(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
@@ -66,14 +68,31 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
+    private val _selectedFilter = MutableStateFlow(SearchFilter.ALL)
+    val selectedFilter: StateFlow<SearchFilter> = _selectedFilter.asStateFlow()
+
     private val _selectedSource = MutableStateFlow<Source?>(null) // null = All
     val selectedSource: StateFlow<Source?> = _selectedSource.asStateFlow()
 
     private val _isSearching = MutableStateFlow(false)
     val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
 
-    private val _searchResults = MutableStateFlow<List<Track>>(emptyList())
-    val searchResults: StateFlow<List<Track>> = _searchResults.asStateFlow()
+    private val _allSearchResults = MutableStateFlow<List<Track>>(emptyList())
+    val searchResults: StateFlow<List<Track>> = combine(_allSearchResults, _selectedFilter) { all, filter ->
+        when (filter) {
+            SearchFilter.ALL -> all
+            SearchFilter.QURAN -> all.filter {
+                it.category.equals("Quran", ignoreCase = true) ||
+                    it.id.startsWith("quran_") ||
+                    it.title.contains("سورة") ||
+                    it.title.contains("Surah", ignoreCase = true)
+            }
+            SearchFilter.YOUTUBE -> all.filter { it.source == Source.YouTube || it.source == Source.YouTubeMusic }
+            SearchFilter.SOUNDCLOUD -> all.filter { it.source == Source.SoundCloud }
+            SearchFilter.SPOTIFY -> all.filter { it.source == Source.Spotify }
+            SearchFilter.LOCAL -> all.filter { it.source == Source.Local }
+        }
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     private val _searchNotice = MutableStateFlow<String?>(null)
     val searchNotice: StateFlow<String?> = _searchNotice.asStateFlow()
@@ -175,8 +194,29 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
         _searchQuery.value = text
     }
 
+    fun selectSearchFilter(filter: SearchFilter) {
+        _selectedFilter.value = filter
+        _selectedSource.value = when (filter) {
+            SearchFilter.YOUTUBE -> Source.YouTube
+            SearchFilter.SOUNDCLOUD -> Source.SoundCloud
+            SearchFilter.SPOTIFY -> Source.Spotify
+            SearchFilter.LOCAL -> Source.Local
+            else -> null
+        }
+        if (_searchQuery.value.isNotBlank()) {
+            executeSearch(_searchQuery.value)
+        }
+    }
+
     fun selectSourceFilter(source: Source?) {
-        _selectedSource.value = source
+        val mapped = when (source) {
+            Source.YouTube, Source.YouTubeMusic -> SearchFilter.YOUTUBE
+            Source.SoundCloud -> SearchFilter.SOUNDCLOUD
+            Source.Spotify -> SearchFilter.SPOTIFY
+            Source.Local -> SearchFilter.LOCAL
+            null -> SearchFilter.ALL
+        }
+        selectSearchFilter(mapped)
     }
 
     fun executeSearch(explicitQuery: String = _searchQuery.value) {
@@ -187,7 +227,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
         searchJob?.cancel()
         if (ContentFilter.isMusicQuery(q)) {
             _isSearching.value = false
-            _searchResults.value = emptyList()
+            _allSearchResults.value = emptyList()
             _searchNotice.value = "MUSIC_BLOCKED"
             return
         }
@@ -209,18 +249,52 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                 db.dao().trimSearchHistory()
             }
 
-            if (!providers.isNetworkAvailable()) {
-                _searchNotice.value = "OFFLINE_SEARCH"
-                val offlineMatches = searchOfflineCatalog(q)
-                _searchResults.value = offlineMatches
+            val activeFilter = _selectedFilter.value
+            if (activeFilter == SearchFilter.LOCAL) {
+                val localMatches = withContext(Dispatchers.IO) {
+                    val scanned = providers.scanLocalMedia()
+                    _localTracks.value = scanned
+                    scanned.filter { it.title.contains(q, ignoreCase = true) || it.artist.contains(q, ignoreCase = true) }
+                }
+                _allSearchResults.value = localMatches
                 _isSearching.value = false
                 return@launch
             }
 
-            val sources = _selectedSource.value?.let { listOf(it) }
-                ?: listOf(Source.YouTube, Source.SoundCloud, Source.Spotify)
+            if (activeFilter == SearchFilter.QURAN) {
+                val isAr = settings.language.value == "ar"
+                val quranMatches = withContext(Dispatchers.IO) {
+                    val reciterPool = QuranApiProvider.featuredReciters.flatMap { r ->
+                        QuranCatalog.buildSurahTracks(r, isAr)
+                    }
+                    val direct = (reciterPool + QuranCatalog.fallbackTrending).filter { t ->
+                        t.title.contains(q, ignoreCase = true) || t.artist.contains(q, ignoreCase = true)
+                    }.distinctBy { it.uid }
+                    if (direct.isNotEmpty() || !providers.isNetworkAvailable()) direct
+                    else providers.search("قرآن $q", listOf(Source.YouTube), limitPerSource = 12)
+                        .map { it.copy(category = "Quran") }
+                }
+                _allSearchResults.value = quranMatches
+                _isSearching.value = false
+                return@launch
+            }
+
+            if (!providers.isNetworkAvailable()) {
+                _searchNotice.value = "OFFLINE_SEARCH"
+                val offlineMatches = searchOfflineCatalog(q)
+                _allSearchResults.value = offlineMatches
+                _isSearching.value = false
+                return@launch
+            }
+
+            val sources = when (activeFilter) {
+                SearchFilter.YOUTUBE -> listOf(Source.YouTube, Source.YouTubeMusic)
+                SearchFilter.SOUNDCLOUD -> listOf(Source.SoundCloud)
+                SearchFilter.SPOTIFY -> listOf(Source.Spotify)
+                else -> listOf(Source.YouTube, Source.SoundCloud, Source.Spotify)
+            }
             val rawResults = providers.search(q, sources, limitPerSource = 14)
-            _searchResults.value = if (settings.hideVideos.value) {
+            _allSearchResults.value = if (settings.hideVideos.value) {
                 rawResults.map { it.copy(hasVideo = false) }
             } else {
                 rawResults
