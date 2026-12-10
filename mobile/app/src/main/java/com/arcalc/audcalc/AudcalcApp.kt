@@ -7,6 +7,7 @@ import com.arcalc.audcalc.data.SettingsStore
 import com.arcalc.audcalc.downloader.DownloadManager
 import com.arcalc.audcalc.player.EqAudioEngine
 import com.arcalc.audcalc.player.PlaybackController
+import com.arcalc.audcalc.providers.ContentFilter
 import com.arcalc.audcalc.providers.NewPipeOkHttpDownloader
 import com.arcalc.audcalc.providers.StreamProviders
 import com.yausername.ffmpeg.FFmpeg
@@ -47,6 +48,8 @@ class AudcalcApp : Application() {
         super.onCreate()
         installCrashHandler()
 
+        ContentFilter.loadCachedBlocklist(this)
+
         runCatching {
             NewPipe.init(NewPipeOkHttpDownloader())
         }
@@ -61,6 +64,9 @@ class AudcalcApp : Application() {
         EqAudioEngine.applySpatial(settings.spatialMode.value)
 
         appScope.launch(Dispatchers.IO) {
+            runCatching {
+                ContentFilter.syncRemoteBlocklist(this@AudcalcApp)
+            }
             runCatching {
                 YoutubeDL.getInstance().init(this@AudcalcApp)
                 isYoutubeDlReady = true

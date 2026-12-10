@@ -75,6 +75,8 @@ data class AppStrings(
     val searchingProviderFormat: String,
     val noResultsOnProviderFormat: String,
     val searchAllSources: String,
+    val autoPlayOn: String,
+    val autoPlayOff: String,
     val localOfflineBadge: String,
     val preamp: String,
     val reset: String,
@@ -83,7 +85,14 @@ data class AppStrings(
     val ok: String,
     val nothingPlaying: String,
     val rateAppTitle: String,
-    val rateAppBody: String
+    val rateAppBody: String,
+    val autoPlayFirstResult: String,
+    val autoPlayFirstResultDesc: String,
+    val contentFiltering: String,
+    val blocklistStatusFormat: String,
+    val syncBlocklistNow: String,
+    val syncingBlocklist: String,
+    val addedToPlayNext: String
 )
 
 fun stringsFor(lang: String): AppStrings = if (lang == "ar") {
@@ -162,6 +171,8 @@ fun stringsFor(lang: String): AppStrings = if (lang == "ar") {
         searchingProviderFormat = "جاري البحث في %s...",
         noResultsOnProviderFormat = "لم يتم العثور على نتائج في %s",
         searchAllSources = "البحث في جميع المصادر",
+        autoPlayOn = "تشغيل تلقائي: مفعّل",
+        autoPlayOff = "تشغيل تلقائي: متوقف",
         localOfflineBadge = "محلي / دون إنترنت",
         preamp = "مُضخّم أولي",
         reset = "إعادة ضبط",
@@ -170,7 +181,14 @@ fun stringsFor(lang: String): AppStrings = if (lang == "ar") {
         ok = "موافق",
         nothingPlaying = "لا يوجد تشغيل حالياً",
         rateAppTitle = "هل أعجبك audcalc؟",
-        rateAppBody = "ادعم المشروع بنجمة على GitHub أو شاركه مع غيرك."
+        rateAppBody = "ادعم المشروع بنجمة على GitHub أو شاركه مع غيرك.",
+        autoPlayFirstResult = "تشغيل أول نتيجة بحث تلقائياً",
+        autoPlayFirstResultDesc = "تشغيل النتيجة الأولى النظيفة فوراً وإضافة الباقي لقائمة الانتظار",
+        contentFiltering = "تصفية المحتوى",
+        blocklistStatusFormat = "الإصدار %s • %d قناة محظورة",
+        syncBlocklistNow = "مزامنة قائمة الحظر الآن",
+        syncingBlocklist = "جاري المزامنة...",
+        addedToPlayNext = "تمت الإضافة للتشغيل تالياً"
     )
 } else {
     AppStrings(
@@ -248,6 +266,8 @@ fun stringsFor(lang: String): AppStrings = if (lang == "ar") {
         searchingProviderFormat = "Searching %s...",
         noResultsOnProviderFormat = "No results found on %s",
         searchAllSources = "Search All Sources",
+        autoPlayOn = "Auto-Play: ON",
+        autoPlayOff = "Auto-Play: OFF",
         localOfflineBadge = "Local / Offline",
         preamp = "Preamp",
         reset = "Reset",
@@ -256,6 +276,13 @@ fun stringsFor(lang: String): AppStrings = if (lang == "ar") {
         ok = "OK",
         nothingPlaying = "Nothing playing",
         rateAppTitle = "Enjoying audcalc?",
-        rateAppBody = "Support the project with a star on GitHub or share it with others."
+        rateAppBody = "Support the project with a star on GitHub or share it with others.",
+        autoPlayFirstResult = "Auto-play first search result",
+        autoPlayFirstResultDesc = "Immediately play the #1 clean result on search and queue the rest",
+        contentFiltering = "Content Filtering",
+        blocklistStatusFormat = "v%s • %d blocked channels",
+        syncBlocklistNow = "Sync Blocklist Now",
+        syncingBlocklist = "Syncing...",
+        addedToPlayNext = "Added to Play Next"
     )
 }

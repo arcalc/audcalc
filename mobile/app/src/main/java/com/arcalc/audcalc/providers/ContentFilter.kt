@@ -1,14 +1,61 @@
 package com.arcalc.audcalc.providers
 
+import android.content.Context
 import com.arcalc.audcalc.model.Source
 import com.arcalc.audcalc.model.Track
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+data class BlocklistStatus(
+    val version: String = "3.0.0 (built-in)",
+    val channelCount: Int = 33,
+    val keywordCount: Int = 90,
+    val isSyncing: Boolean = false,
+    val lastError: String = ""
+)
 
 object ContentFilter {
 
+    private const val REMOTE_BLOCKLIST_URL =
+        "https://raw.githubusercontent.com/arcalc/audcalc/main/blocklist/blocked_channels.json"
+    private const val CACHE_FILE = "blocked_channels_cache.json"
+    private const val PREFS_NAME = "audcalc_blocklist"
+    private const val KEY_ETAG = "etag"
+
     private val opts = setOf(RegexOption.IGNORE_CASE)
 
+    private val syncHttp = OkHttpClient.Builder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    private val _status = MutableStateFlow(BlocklistStatus())
+    val status: StateFlow<BlocklistStatus> = _status.asStateFlow()
+
+    @Volatile private var dynamicKeywords: Set<String> = emptySet()
+    @Volatile private var dynamicChannels: Set<String> = emptySet()
+
+    private val builtInChannels = setOf(
+        "rotana", "mazzika", "nogoum fm", "nogoumfm", "melody hits", "100copies",
+        "mahraganat", "amr diab", "tamer hosny", "cairokee", "wegz", "marwan pablo",
+        "hassan shakosh", "hamo bika", "essam sasa", "omar kamal", "mohamed ramadan",
+        "sherine", "elissa", "nancy ajram", "vevo", "sony music", "universal music",
+        "warner music", "atlantic records", "spinnin' records", "spinninrecords",
+        "monstercat", "nocopyrightsounds", "t-series", "tseries", "zee music",
+        "hybe labels", "hybelabels", "smtown", "yg entertainment", "jyp entertainment"
+    )
+
     private val musicWords = Regex(
-        """\b(?:music|musique|musica|música|musik|muziek|müzik|muzik|song|songs|album|single)\b|موسيق|أغنية|أغاني|اغنية|اغاني|музык|संगीत|音楽|音乐|音樂|음악""",
+        """\b(?:music|musique|musica|música|musik|muziek|müzik|muzik|song|songs|album|single|chanson|chansons|cancion|canciones|canción|lied|lieder|sarki|sarkilar|şarkı|şarkılar|gaana|gana|geet|lagu|konser|concierto|konzert)\b|موسيق|أغنية|أغاني|اغنية|اغاني|اغنيه|أغنيه|گانا|گیت|آهنگ|ترانه|موزیک|песня|песни|музык|संगीत|गीत|गाना|音楽|歌|音乐|音樂|歌曲|음악|노래""",
         opts
     )
 
@@ -17,26 +64,142 @@ object ContentFilter {
         opts
     )
 
-    private val mahraganat = Regex("""مهرجان(?:ات)?|موال|مواويل|mahragan(?:at)?|maww?al""", opts)
+    private val mahraganat = Regex(
+        """مهرجان(?:ات)?|موال|مواويل|\bmahragan(?:at)?\b|\bmaww?al\b|\bfestival\b""",
+        opts
+    )
 
     private val safeNonMusic = Regex(
-        """(?:القرآن\s*الكريم|قرآن|القرآن|تلاوة|تلاوات|سورة|المصحف|مرتل|مجود|تجويد)|(?:محاضرة|محاضرات|درس|دروس|خطبة|فتوى|حديث|تفسير|فقه|عقيدة|سيرة)|(?:بودكاست|كتاب\s+صوتي|كتب\s+صوتية|وثائقي|أخبار|شرح|دورة|أصوات\s+الطبيعة|ضوضاء\s+بيضاء)|\b(?:quran|qur'an|tilawah|surah|recitation|tajweed|lecture|sermon|khutbah|tafsir|hadith|islamic)\b|\b(?:podcast|audiobook|audio\s*book|news|documentary|tutorial|course|programming|linux|c\+\+|qt6?|nature\s+sounds|white\s+noise|rain\s+sounds)\b""",
+        """(?:القرآن\s*الكريم|قرآن|القرآن|تلاوة|تلاوات|سورة|المصحف|مرتل|مجود|تجويد|نشيد\s+إسلامي|انشودة\s+دينية)|(?:محاضرة|محاضرات|درس|دروس|خطبة|فتوى|حديث|تفسير|فقه|عقيدة|سيرة)|(?:بودكاست|كتاب\s+صوتي|كتب\s+صوتية|وثائقي|أخبار|شرح|دورة|أصوات\s+الطبيعة|ضوضاء\s+بيضاء)|\b(?:quran|qur'an|tilawah|surah|recitation|tajweed|nasheed|lecture|sermon|khutbah|tafsir|hadith|islamic)\b|\b(?:podcast|audiobook|audio\s*book|news|documentary|tutorial|course|programming|linux|c\+\+|qt6?|nature\s+sounds|white\s+noise|rain\s+sounds)\b""",
         opts
     )
 
     private val musicIndicators = Regex(
-        """\b(?:official\s+(?:music\s+)?video|official\s+audio|lyric(?:s)?\s+video|music\s+video|vevo|records|record\s+label)\b|\b(?:remix|instrumental|karaoke|type\s+beat|dj\s+mix|lo-?fi|chillhop|synthwave|beats)\b|\b(?:pop|rock|hip\s*hop|rap|edm|trap|jazz|classical|orchestra|symphony|sonata|concerto|soundtrack|ost|bgm)\b|\b(?:guitar|piano|drums|violin|oud|cello|sax(?:ophone)?|flute|trumpet|beat|cover\s+song|live\s+concert|feat\.?|ft\.?)\b|(?:عزف|بيانو|جيتار|عود|كمان|طبلة|إيقاع|ريمكس|طرب|فيديو\s*كليب|كليب|ألبوم\s+غنائي|توزيع\s+موسيقي|بدون\s+كلمات)""",
+        """\b(?:official\s+(?:music\s+)?video|official\s+audio|lyric(?:s)?\s+video|music\s+video|vevo|records|record\s+label|clip\s+officiel|musikvideo)\b|\b(?:remix|instrumental|karaoke|type\s+beat|dj\s+mix|dj|lo-?fi|chillhop|synthwave|beat|beats)\b|\b(?:pop|rock|hip\s*hop|hip-hop|rap|edm|trap|jazz|classical|orchestra|symphony|sonata|concerto|soundtrack|ost|bgm|dangdut|koplo|schlager)\b|\b(?:guitar|piano|drums|violin|oud|cello|sax(?:ophone)?|flute|trumpet|cover\s+song|live\s+concert|concert|feat\.?|ft\.?)\b|(?:عزف|بيانو|جيتار|عود|كمان|طبلة|إيقاع|ريمكس|طرب|فيديو\s*كليب|كليب|ألبوم\s+غنائي|توزيع\s+موسيقي|بدون\s+كلمات|دندنة|دي\s*جي|كاريوكي|концерт|콘서트|演唱会)""",
         opts
     )
+
+    fun loadCachedBlocklist(context: Context) {
+        runCatching {
+            val file = File(context.filesDir, CACHE_FILE)
+            if (file.exists()) {
+                parseAndApplyJson(file.readText())
+            } else {
+                _status.value = _status.value.copy(
+                    channelCount = builtInChannels.size
+                )
+            }
+        }
+    }
+
+    suspend fun syncRemoteBlocklist(context: Context, force: Boolean = false): Boolean =
+        withContext(Dispatchers.IO) {
+            _status.value = _status.value.copy(isSyncing = true, lastError = "")
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val etag = if (force) "" else prefs.getString(KEY_ETAG, "").orEmpty()
+
+            val ok = runCatching {
+                val reqBuilder = Request.Builder()
+                    .url(REMOTE_BLOCKLIST_URL)
+                    .header("User-Agent", "audcalc/3.0.0")
+                if (etag.isNotBlank()) {
+                    reqBuilder.header("If-None-Match", etag)
+                }
+                syncHttp.newCall(reqBuilder.build()).execute().use { resp ->
+                    if (resp.code == 304) {
+                        return@runCatching true
+                    }
+                    if (!resp.isSuccessful) {
+                        _status.value = _status.value.copy(lastError = "HTTP ${resp.code}")
+                        return@runCatching false
+                    }
+                    val body = resp.body?.string().orEmpty()
+                    if (body.isBlank()) return@runCatching false
+                    parseAndApplyJson(body)
+                    File(context.filesDir, CACHE_FILE).writeText(body)
+                    val newEtag = resp.header("ETag").orEmpty()
+                    if (newEtag.isNotBlank()) {
+                        prefs.edit().putString(KEY_ETAG, newEtag).apply()
+                    }
+                    true
+                }
+            }.onFailure {
+                _status.value = _status.value.copy(lastError = it.localizedMessage ?: "Sync failed")
+            }.getOrDefault(false)
+
+            _status.value = _status.value.copy(isSyncing = false)
+            ok
+        }
+
+    private fun parseAndApplyJson(raw: String) {
+        val root = JSONObject(raw)
+        val version = root.optString("version", "3.0.0")
+        val kwSet = HashSet<String>()
+        val kwObj = root.optJSONObject("blocked_keywords_multilingual")
+        if (kwObj != null) {
+            val langs = kwObj.keys()
+            while (langs.hasNext()) {
+                val arr = kwObj.optJSONArray(langs.next()) ?: continue
+                for (i in 0 until arr.length()) {
+                    val kw = arr.optString(i).trim().lowercase()
+                    if (kw.length >= 2) kwSet.add(kw)
+                }
+            }
+        }
+        val chSet = HashSet<String>()
+        val chArr = root.optJSONArray("blocked_channels")
+        if (chArr != null) {
+            for (i in 0 until chArr.length()) {
+                val o = chArr.optJSONObject(i) ?: continue
+                val name = o.optString("name").trim().lowercase()
+                val handle = o.optString("handle").trim().lowercase()
+                val cid = o.optString("channel_id").trim().lowercase()
+                if (name.isNotBlank()) chSet.add(name)
+                if (handle.isNotBlank()) chSet.add(handle)
+                if (cid.isNotBlank()) chSet.add(cid)
+            }
+        }
+        dynamicKeywords = kwSet
+        dynamicChannels = chSet
+        _status.value = _status.value.copy(
+            version = version,
+            channelCount = (builtInChannels + chSet).size,
+            keywordCount = kwSet.size.coerceAtLeast(90),
+            lastError = ""
+        )
+    }
+
+    private fun matchesBlockedChannel(artistOrChannel: String): Boolean {
+        val norm = artistOrChannel.trim().lowercase()
+        if (norm.isEmpty()) return false
+        val allChannels = builtInChannels + dynamicChannels
+        return allChannels.any { ch -> norm == ch || norm.contains(ch) }
+    }
+
+    private fun matchesDynamicKeyword(text: String): Boolean {
+        val kws = dynamicKeywords
+        if (kws.isEmpty()) return false
+        val lower = text.lowercase()
+        return kws.any { kw ->
+            if (kw.all { it.isLetterOrDigit() && it.code < 128 }) {
+                Regex("""\b${Regex.escape(kw)}\b""", opts).containsMatchIn(lower)
+            } else {
+                lower.contains(kw)
+            }
+        }
+    }
 
     fun isMusicQuery(query: String): Boolean {
         val q = query.trim()
         if (q.isEmpty()) return false
         if (withoutMusic.containsMatchIn(q)) return false
+        if (safeNonMusic.containsMatchIn(q) && !mahraganat.containsMatchIn(q) && !musicWords.containsMatchIn(q)) {
+            return false
+        }
         if (mahraganat.containsMatchIn(q)) return true
         if (musicWords.containsMatchIn(q)) return true
-        if (safeNonMusic.containsMatchIn(q)) return false
         if (musicIndicators.containsMatchIn(q)) return true
+        if (matchesDynamicKeyword(q)) return true
         return false
     }
 
@@ -46,15 +209,20 @@ object ContentFilter {
         if (withoutMusic.containsMatchIn(combined)) return false
         if (mahraganat.containsMatchIn(combined)) return true
         if (safeNonMusic.containsMatchIn(track.title) || safeNonMusic.containsMatchIn(track.category)) {
-            if (!musicIndicators.containsMatchIn(track.title) && !musicWords.containsMatchIn(track.title)) {
+            if (!musicIndicators.containsMatchIn(track.title) &&
+                !musicWords.containsMatchIn(track.title) &&
+                !mahraganat.containsMatchIn(track.title)
+            ) {
                 return false
             }
         }
+        if (matchesBlockedChannel(track.artist)) return true
         if (musicWords.containsMatchIn(track.title) || musicWords.containsMatchIn(track.category)) return true
         if (track.category.equals("Music", ignoreCase = true)) return true
         if (track.artist.endsWith(" - Topic", ignoreCase = true)) return true
         if (track.artist.contains("VEVO", ignoreCase = true)) return true
         if (musicIndicators.containsMatchIn(combined)) return true
+        if (matchesDynamicKeyword("${track.title} ${track.album} ${track.category}")) return true
         if (track.source == Source.YouTubeMusic) return true
         return false
     }

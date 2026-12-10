@@ -79,6 +79,13 @@ class PlaybackController(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    fun clearNotice() {
+        _notice.value = null
+    }
+
     private val _loopAMs = MutableStateFlow<Long?>(null)
     val loopAMs: StateFlow<Long?> = _loopAMs.asStateFlow()
 
@@ -497,6 +504,25 @@ class PlaybackController(
         _player.value?.play()
     }
 
+    fun stopAndDismiss() {
+        resolveJob?.cancel()
+        prefetchJob?.cancel()
+        stallWatchdogJob?.cancel()
+        _player.value?.let { p ->
+            p.pause()
+            p.stop()
+            p.clearMediaItems()
+        }
+        _currentTrack.value = null
+        _isPlaying.value = false
+        _isLoading.value = false
+        _positionMs.value = 0L
+        _durationMs.value = 0L
+        _loopAMs.value = null
+        _loopBMs.value = null
+        _error.value = null
+    }
+
     fun seekTo(ms: Long) {
         val p = _player.value ?: return
         val clamped = ms.coerceAtLeast(0L)
@@ -606,6 +632,7 @@ class PlaybackController(
         val updated = _queue.value.toMutableList()
         updated.add(0, track)
         _queue.value = updated
+        _notice.value = "PLAY_NEXT"
     }
 
     fun addToQueue(track: Track) {

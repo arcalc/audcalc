@@ -1,0 +1,92 @@
+{
+  "version": "3.0.0",
+  "updated_at": "2026-12-10T15:35:00Z",
+  "source_url": "https://raw.githubusercontent.com/arcalc/audcalc/main/blocklist/blocked_channels.json",
+  "blocked_keywords_multilingual": {
+    "ar": [
+      "أغنية", "أغاني", "اغنية", "اغاني", "اغنيه", "أغنيه",
+      "مهرجان", "مهرجانات", "موال", "مواويل", "طرب", "كليب",
+      "فيديو كليب", "ألبوم غنائي", "توزيع موسيقي", "موسيقى", "موسيقي",
+      "عزف", "بيانو", "جيتار", "عود", "كمان", "طبلة", "إيقاع",
+      "دندنة", "ريمكس", "دي جي", "كاريوكي", "مدبلج"
+    ],
+    "en": [
+      "song", "songs", "music", "single", "festival", "mahragan", "mahraganat",
+      "remix", "dj", "dj mix", "karaoke", "instrumental", "beat", "beats",
+      "type beat", "concert", "live concert", "official music video", "music video",
+      "lyric video", "lyrics video", "vevo", "record label", "records",
+      "lo-fi", "chillhop", "synthwave", "pop", "rock", "hip hop", "hip-hop",
+      "rap", "edm", "trap", "jazz", "classical", "orchestra", "symphony",
+      "sonata", "concerto", "soundtrack", "ost", "bgm", "guitar", "piano",
+      "drums", "violin", "cello", "saxophone", "flute", "trumpet", "cover song"
+    ],
+    "fr": [
+      "chanson", "chansons", "musique", "festival", "clip officiel", "paroles"
+    ],
+    "es": [
+      "canción", "canciones", "cancion", "canciones", "música", "musica", "concierto", "festival"
+    ],
+    "de": [
+      "lied", "lieder", "musik", "musikvideo", "schlager", "konzert"
+    ],
+    "tr": [
+      "şarkı", "şarkılar", "sarki", "sarkilar", "müzik", "muzik", "konser", "klip"
+    ],
+    "hi_ur": [
+      "gaana", "gana", "geet", "گانا", "گیت", "موسیقی", "संगीत", "गीत", "गाना"
+    ],
+    "fa": [
+      "آهنگ", "ترانه", "موزیک", "کنسرت"
+    ],
+    "id_ms": [
+      "lagu", "musik", "konser", "dangdut", "koplo"
+    ],
+    "ru": [
+      "песня", "песни", "музыка", "клип", "концерт"
+    ],
+    "ko": [
+      "음악", "노래", "뮤직비디오", "콘서트"
+    ],
+    "ja": [
+      "音楽", "歌", "ミュージックビデオ"
+    ],
+    "zh": [
+      "音乐", "音樂", "歌曲", "演唱会"
+    ]
+  },
+  "blocked_channels": [
+    { "name": "Rotana", "handle": "@Rotana", "channel_id": "UC_rotana_official", "category": "Arabic Music Label" },
+    { "name": "Mazzika", "handle": "@Mazzika", "channel_id": "UC_mazzika_official", "category": "Arabic Music Label" },
+    { "name": "Nogoum FM", "handle": "@NogoumFM", "channel_id": "UC_nogoumfm", "category": "Arabic Music Radio" },
+    { "name": "Melody Hits", "handle": "@MelodyHits", "channel_id": "UC_melody_hits", "category": "Arabic Music Label" },
+    { "name": "100Copies Music", "handle": "@100CopiesMusic", "channel_id": "UC_100copies", "category": "Arabic Music Label" },
+    { "name": "Mahraganat Official", "handle": "@Mahraganat", "channel_id": "UC_mahraganat", "category": "Mahraganat" },
+    { "name": "Amr Diab", "handle": "@AmrDiab", "channel_id": "UC_amrdiab", "category": "Arabic Singer" },
+    { "name": "Tamer Hosny", "handle": "@TamerHosny", "channel_id": "UC_tamerhosny", "category": "Arabic Singer" },
+    { "name": "Cairokee", "handle": "@Cairokee", "channel_id": "UC_cairokee", "category": "Arabic Band" },
+    { "name": "Wegz", "handle": "@Wegz", "channel_id": "UC_wegz", "category": "Arabic Rap" },
+    { "name": "Marwan Pablo", "handle": "@MarwanPablo", "channel_id": "UC_marwanpablo", "category": "Arabic Rap" },
+    { "name": "Hassan Shakosh", "handle": "@HassanShakosh", "channel_id": "UC_hassanshakosh", "category": "Mahraganat" },
+    { "name": "Hamo Bika", "handle": "@HamoBika", "channel_id": "UC_hamobika", "category": "Mahraganat" },
+    { "name": "Essam Sasa", "handle": "@EssamSasa", "channel_id": "UC_essamsasa", "category": "Mahraganat" },
+    { "name": "Omar Kamal", "handle": "@OmarKamal", "channel_id": "UC_omarkamal", "category": "Mahraganat" },
+    { "name": "Mohamed Ramadan", "handle": "@MohamedRamadan", "channel_id": "UC_mohamedramadan", "category": "Arabic Singer" },
+    { "name": "Sherine", "handle": "@Sherine", "channel_id": "UC_sherine", "category": "Arabic Singer" },
+    { "name": "Elissa", "handle": "@Elissa", "channel_id": "UC_elissa", "category": "Arabic Singer" },
+    { "name": "Nancy Ajram", "handle": "@NancyAjram", "channel_id": "UC_nancyajram", "category": "Arabic Singer" },
+    { "name": "VEVO", "handle": "@VEVO", "channel_id": "UC_vevo", "category": "International Music Label" },
+    { "name": "Sony Music Entertainment", "handle": "@SonyMusic", "channel_id": "UC_sonymusic", "category": "International Music Label" },
+    { "name": "Universal Music Group", "handle": "@UniversalMusicGroup", "channel_id": "UC_universalmusic", "category": "International Music Label" },
+    { "name": "Warner Music Group", "handle": "@WarnerMusic", "channel_id": "UC_warnermusic", "category": "International Music Label" },
+    { "name": "Atlantic Records", "handle": "@AtlanticRecords", "channel_id": "UC_atlanticrecords", "category": "International Music Label" },
+    { "name": "Spinnin' Records", "handle": "@SpinninRecords", "channel_id": "UC_spinninrecords", "category": "EDM Label" },
+    { "name": "Monstercat", "handle": "@Monstercat", "channel_id": "UC_monstercat", "category": "EDM Label" },
+    { "name": "NoCopyrightSounds", "handle": "@NoCopyrightSounds", "channel_id": "UC_Aa8_u0J_o_NCS", "category": "EDM Label" },
+    { "name": "T-Series", "handle": "@tseries", "channel_id": "UCq-Fj5jknLsUf-MWSy4_brA", "category": "Indian Music Label" },
+    { "name": "Zee Music Company", "handle": "@zeemusiccompany", "channel_id": "UCFFbwnve3yF62-tVXkTyHqg", "category": "Indian Music Label" },
+    { "name": "HYBE LABELS", "handle": "@HYBELABELS", "channel_id": "UC3IZKseVpdzPSBaWxBxundA", "category": "K-Pop Label" },
+    { "name": "SMTOWN", "handle": "@SMTOWN", "channel_id": "UCEf_Bc-KVd7onSeifS3py9g", "category": "K-Pop Label" },
+    { "name": "YG Entertainment", "handle": "@YGEntertainment", "channel_id": "UCQi67q4kGdmnJaHzXSlc2ug", "category": "K-Pop Label" },
+    { "name": "JYP Entertainment", "handle": "@JYPEntertainment", "channel_id": "UCaO6TYtlC8U5ttz62hTrZgg", "category": "K-Pop Label" }
+  ]
+}

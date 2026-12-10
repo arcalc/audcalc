@@ -11,6 +11,7 @@
 #include "core/ToolsManager.hpp"
 #include "core/Track.hpp"
 #include "core/Translator.hpp"
+#include "providers/ContentFilter.hpp"
 #include "ui/MainWindow.hpp"
 
 #ifndef AUDCALC_VERSION
@@ -75,6 +76,8 @@ int main(int argc, char* argv[])
                              themes.applyTheme(themeId, true);
                          }
                      });
+
+    audcalc::filter::syncRemoteBlocklistAsync();
 
     audcalc::MainWindow window;
     window.show();

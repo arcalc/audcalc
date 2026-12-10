@@ -27,7 +27,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.delay
+import kotlin.math.abs
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,8 +97,48 @@ fun TrackItemCard(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var downloadDialog by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val swipeState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.StartToEnd) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onPlayNext()
+            }
+            false
+        }
+    )
 
-    Card(
+    SwipeToDismissBox(
+        state = swipeState,
+        enableDismissFromStartToEnd = true,
+        enableDismissFromEndToStart = false,
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Default.PlaylistPlay,
+                        contentDescription = strings.playNext,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = strings.playNext,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    ) {
+        Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -221,6 +274,7 @@ fun TrackItemCard(
                 }
             }
         }
+        }
     }
 
     if (downloadDialog) {
@@ -263,15 +317,63 @@ fun MiniPlayerBar(
     queueCount: Int,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
+    onPrevious: () -> Unit = {},
+    onDismissStop: () -> Unit = {},
     onOpenNowPlaying: () -> Unit,
     onOpenQueue: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+
     Surface(
         tonalElevation = 6.dp,
         shadowElevation = 6.dp,
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                translationX = (dragX * 0.45f).coerceIn(-120f, 120f)
+                translationY = (dragY * 0.45f).coerceIn(-80f, 80f)
+            }
+            .pointerInput(track.uid) {
+                detectDragGestures(
+                    onDragStart = {
+                        dragX = 0f
+                        dragY = 0f
+                    },
+                    onDragCancel = {
+                        dragX = 0f
+                        dragY = 0f
+                    },
+                    onDragEnd = {
+                        when {
+                            dragY < -65f && abs(dragY) > abs(dragX) -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenNowPlaying()
+                            }
+                            dragY > 65f && abs(dragY) > abs(dragX) -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onDismissStop()
+                            }
+                            dragX < -90f && abs(dragX) >= abs(dragY) -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onNext()
+                            }
+                            dragX > 90f && abs(dragX) >= abs(dragY) -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onPrevious()
+                            }
+                        }
+                        dragX = 0f
+                        dragY = 0f
+                    }
+                ) { change, dragAmount ->
+                    change.consume()
+                    dragX += dragAmount.x
+                    dragY += dragAmount.y
+                }
+            }
             .clickable { onOpenNowPlaying() }
     ) {
         Column {
@@ -422,8 +524,17 @@ fun NowPlayingDialog(
     var showSleepDialog by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showSpatialDialog by remember { mutableStateOf(false) }
+    var stageGestureOverlay by remember { mutableStateOf<String?>(null) }
+    val haptic = LocalHapticFeedback.current
 
     val activeTrack = track ?: return
+
+    LaunchedEffect(stageGestureOverlay) {
+        if (stageGestureOverlay != null) {
+            delay(750L)
+            stageGestureOverlay = null
+        }
+    }
 
     LaunchedEffect(activeTrack.uid) {
         vm.resetLyricsState()
@@ -447,7 +558,21 @@ fun NowPlayingDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            var totalY = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { totalY = 0f },
+                                onDragEnd = {
+                                    if (totalY > 90f) onDismiss()
+                                    totalY = 0f
+                                },
+                                onDragCancel = { totalY = 0f }
+                            ) { _, dragAmount ->
+                                totalY += dragAmount
+                            }
+                        },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -548,7 +673,62 @@ fun NowPlayingDialog(
                     label = "discAngle"
                 )
                 val effectiveAngle = if (isPlaying) discAngle else 0f
+                val isVintageActive = vintageRadio || playerDesign == PlayerDesign.VINTAGE_RADIO
 
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(activeTrack.uid, isVintageActive) {
+                            if (!isVintageActive) {
+                                var totalX = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { totalX = 0f },
+                                    onDragCancel = { totalX = 0f },
+                                    onDragEnd = {
+                                        if (totalX < -90f) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            vm.playback.playNextInList()
+                                        } else if (totalX > 90f) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            vm.playback.playPreviousInList()
+                                        }
+                                        totalX = 0f
+                                    }
+                                ) { _, dragAmount ->
+                                    totalX += dragAmount
+                                }
+                            }
+                        }
+                        .pointerInput(activeTrack.uid) {
+                            detectTapGestures(
+                                onDoubleTap = { offset ->
+                                    val w = size.width.toFloat().coerceAtLeast(1f)
+                                    val curPos = vm.playback.positionMs.value
+                                    val curDur = vm.playback.durationMs.value
+                                    val curPlaying = vm.playback.isPlaying.value
+                                    when {
+                                        offset.x < w * 0.33f -> {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            vm.playback.seekTo((curPos - 10_000L).coerceAtLeast(0L))
+                                            stageGestureOverlay = "-10s"
+                                        }
+                                        offset.x > w * 0.67f -> {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            val maxDur = if (curDur > 0L) curDur else Long.MAX_VALUE
+                                            vm.playback.seekTo((curPos + 10_000L).coerceAtMost(maxDur))
+                                            stageGestureOverlay = "+10s"
+                                        }
+                                        else -> {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            vm.playback.togglePlayPause()
+                                            stageGestureOverlay = if (curPlaying) "II" else "▶"
+                                        }
+                                    }
+                                }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
                 if (vintageRadio || playerDesign == PlayerDesign.VINTAGE_RADIO) {
                     VintageRadioCabinet(
                         track = activeTrack,
@@ -821,6 +1001,25 @@ fun NowPlayingDialog(
                             }
                         }
                     }
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = stageGestureOverlay != null,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.72f),
+                        shape = RoundedCornerShape(24.dp)
+                    ) {
+                        Text(
+                            text = stageGestureOverlay.orEmpty(),
+                            color = Color.White,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                        )
+                    }
+                }
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -1318,7 +1517,7 @@ fun QueueDialog(
                     itemsIndexed(queue, key = { idx, t -> "${t.uid}_$idx" }) { index, track ->
                         val dismissState = rememberSwipeToDismissBoxState(
                             confirmValueChange = { value ->
-                                if (value != SwipeToDismissBoxValue.Settled) {
+                                if (value == SwipeToDismissBoxValue.EndToStart) {
                                     vm.playback.removeFromQueue(index)
                                     onQueueItemRemovedWithUndo()
                                     true
@@ -1329,7 +1528,23 @@ fun QueueDialog(
                         )
                         SwipeToDismissBox(
                             state = dismissState,
-                            backgroundContent = {}
+                            enableDismissFromStartToEnd = false,
+                            enableDismissFromEndToStart = true,
+                            backgroundContent = {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(MaterialTheme.colorScheme.errorContainer)
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.CenterEnd
+                                ) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            }
                         ) {
                             Row(
                                 modifier = Modifier

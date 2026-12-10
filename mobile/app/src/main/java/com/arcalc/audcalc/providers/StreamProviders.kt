@@ -12,6 +12,8 @@ import com.arcalc.audcalc.data.SettingsStore
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.StreamExtractor
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import com.arcalc.audcalc.model.Source
@@ -482,6 +484,27 @@ class StreamProviders(
         }.getOrDefault(emptyList())
     }
 
+    private fun isDubbedNewPipeAudio(stream: AudioStream): Boolean {
+        val type = runCatching { stream.audioTrackType }.getOrNull()
+        if (type == AudioTrackType.DUBBED || type == AudioTrackType.DESCRIPTIVE) return true
+        val id = runCatching { stream.audioTrackId }.getOrNull().orEmpty().lowercase()
+        val name = runCatching { stream.audioTrackName }.getOrNull().orEmpty().lowercase()
+        return id.contains("dubbed") ||
+            name.contains("dubbed") ||
+            name.contains("auto-dubbed") ||
+            name.contains("translated") ||
+            name.contains("مدبلج")
+    }
+
+    private fun isDubbedText(text: String): Boolean {
+        val low = text.lowercase()
+        return low.contains("dubbed") ||
+            low.contains("auto-dubbed") ||
+            low.contains("translated") ||
+            low.contains("مدبلج") ||
+            low.contains("descriptive")
+    }
+
     private fun resolveViaNewPipe(url: String, isYouTube: Boolean, wantVideo: Boolean): StreamInfo? {
         if (url.isBlank()) return null
         val hdrs = if (isYouTube) {
@@ -511,8 +534,15 @@ class StreamProviders(
                 )
             }
 
-            val bestAudio = extractor.audioStreams
+            val validAudio = extractor.audioStreams
                 .filter { it.isUrl && it.content.isNotBlank() }
+            val nonDubbedAudio = validAudio.filterNot { isDubbedNewPipeAudio(it) }
+            val originalAudio = nonDubbedAudio.filter { stream ->
+                val t = runCatching { stream.audioTrackType }.getOrNull()
+                val tid = runCatching { stream.audioTrackId }.getOrNull()
+                t == AudioTrackType.ORIGINAL || tid.isNullOrBlank()
+            }
+            val bestAudio = (originalAudio.ifEmpty { nonDubbedAudio }.ifEmpty { validAudio })
                 .maxByOrNull { it.averageBitrate }
                 ?.content
                 .orEmpty()
@@ -543,7 +573,15 @@ class StreamProviders(
         if (url.isBlank() || !AudcalcApp.isYoutubeDlReady) return null
         return runCatching {
             val req = YoutubeDLRequest(url).apply {
-                addOption("-f", if (wantVideo) "best[height<=1080]/bestaudio/best" else "bestaudio/best")
+                addOption("--extractor-args", "youtube:player_client=ios,android_vr,web")
+                addOption(
+                    "-f",
+                    if (wantVideo) {
+                        "best[height<=1080][format_note!*=dubbed][format_note!*=Dubbed]/best[height<=1080]/bestaudio[format_note!*=dubbed][format_note!*=Dubbed]/bestaudio/best"
+                    } else {
+                        "bestaudio[format_note!*=dubbed][format_note!*=Dubbed]/bestaudio/best"
+                    }
+                )
                 addOption("--no-playlist")
                 addOption("--no-warnings")
             }
@@ -631,6 +669,8 @@ class StreamProviders(
         var bestVideo = ""
         var bestVideoH = -1
 
+        var fallbackAudio = ""
+        var fallbackAudioBr = -1
         if (adaptive != null) {
             for (i in 0 until adaptive.length()) {
                 val f = adaptive.getJSONObject(i)
@@ -638,9 +678,23 @@ class StreamProviders(
                 if (u.isBlank()) continue
                 val mime = f.optString("mimeType")
                 val br = f.optInt("bitrate", 0)
-                if (mime.startsWith("audio/") && br > bestAudioBr) {
-                    bestAudioBr = br
-                    bestAudio = u
+                if (mime.startsWith("audio/")) {
+                    val audioTrack = f.optJSONObject("audioTrack")
+                    val trackName = audioTrack?.optString("displayName").orEmpty()
+                    val trackId = audioTrack?.optString("id").orEmpty()
+                    val isDefault = audioTrack?.optBoolean("audioIsDefault", true) ?: true
+                    if (isDubbedText(trackName) || isDubbedText(trackId)) continue
+                    if (!isDefault) {
+                        if (br > fallbackAudioBr) {
+                            fallbackAudioBr = br
+                            fallbackAudio = u
+                        }
+                        continue
+                    }
+                    if (br > bestAudioBr) {
+                        bestAudioBr = br
+                        bestAudio = u
+                    }
                 } else if (wantVideo && mime.startsWith("video/")) {
                     val h = f.optInt("height", 0)
                     if (h in 1..1080 && h > bestVideoH) {
@@ -659,6 +713,7 @@ class StreamProviders(
                 if (wantVideo && bestVideo.isBlank()) bestVideo = u
             }
         }
+        if (bestAudio.isBlank()) bestAudio = fallbackAudio
         if (bestAudio.isBlank() && bestVideo.isBlank()) return null
         return StreamInfo(
             videoUrl = bestVideo,
@@ -691,17 +746,35 @@ class StreamProviders(
                 var bestAudio = ""
                 var bestBr = -1
                 val audioStreams = root.optJSONArray("audioStreams")
+                var fallbackPipedAudio = ""
+                var fallbackPipedBr = -1
                 if (audioStreams != null) {
                     for (i in 0 until audioStreams.length()) {
                         val s = audioStreams.getJSONObject(i)
                         val u = s.optString("url")
                         val br = s.optInt("bitrate", 0)
-                        if (u.isNotBlank() && br > bestBr) {
-                            bestBr = br
-                            bestAudio = u
+                        if (u.isBlank()) continue
+                        val tType = s.optString("audioTrackType")
+                        val tName = s.optString("audioTrackName")
+                        val tId = s.optString("audioTrackId")
+                        if (tType.equals("DUBBED", true) || tType.equals("DESCRIPTIVE", true) ||
+                            isDubbedText(tName) || isDubbedText(tId)
+                        ) {
+                            continue
+                        }
+                        val isOrig = tType.equals("ORIGINAL", true) || (tType.isBlank() && tId.isBlank())
+                        if (isOrig) {
+                            if (br > bestBr) {
+                                bestBr = br
+                                bestAudio = u
+                            }
+                        } else if (br > fallbackPipedBr) {
+                            fallbackPipedBr = br
+                            fallbackPipedAudio = u
                         }
                     }
                 }
+                if (bestAudio.isBlank()) bestAudio = fallbackPipedAudio
                 var bestVideo = ""
                 if (wantVideo) {
                     val videoStreams = root.optJSONArray("videoStreams")
@@ -749,18 +822,37 @@ class StreamProviders(
                 val adaptive = root.optJSONArray("adaptiveFormats")
                 var bestAudio = ""
                 var bestBr = -1
+                var fallbackInvAudio = ""
+                var fallbackInvBr = -1
                 if (adaptive != null) {
                     for (i in 0 until adaptive.length()) {
                         val f = adaptive.getJSONObject(i)
                         val type = f.optString("type")
                         val u = f.optString("url")
                         val br = f.optInt("bitrate", 0)
-                        if (u.isNotBlank() && type.startsWith("audio/") && br > bestBr) {
-                            bestBr = br
-                            bestAudio = u
+                        if (u.isBlank() || !type.startsWith("audio/")) continue
+                        val atObj = f.optJSONObject("audioTrack")
+                        val tName = atObj?.optString("displayName") ?: f.optString("audioTrackName")
+                        val tId = atObj?.optString("id") ?: f.optString("audioTrackId")
+                        val tType = f.optString("audioTrackType")
+                        val isDef = atObj?.optBoolean("audioIsDefault", true) ?: true
+                        if (tType.equals("DUBBED", true) || tType.equals("DESCRIPTIVE", true) ||
+                            isDubbedText(tName) || isDubbedText(tId)
+                        ) {
+                            continue
+                        }
+                        if (isDef) {
+                            if (br > bestBr) {
+                                bestBr = br
+                                bestAudio = u
+                            }
+                        } else if (br > fallbackInvBr) {
+                            fallbackInvBr = br
+                            fallbackInvAudio = u
                         }
                     }
                 }
+                if (bestAudio.isBlank()) bestAudio = fallbackInvAudio
                 var bestVideo = ""
                 if (wantVideo) {
                     val fmts = root.optJSONArray("formatStreams")

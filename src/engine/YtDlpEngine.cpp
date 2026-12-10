@@ -237,12 +237,12 @@ QString YtDlpEngine::errorText(const RunResult& r)
 QString YtDlpEngine::audioFormatFor(const QString& quality)
 {
     if (quality == QLatin1String("medium")) {
-        return QStringLiteral("bestaudio[abr<=128]/bestaudio/best");
+        return QStringLiteral("bestaudio[abr<=128][format_note!*=dubbed][format_note!*=Dubbed]/bestaudio[abr<=128]/bestaudio[format_note!*=dubbed][format_note!*=Dubbed]/bestaudio/best");
     }
     if (quality == QLatin1String("high")) {
-        return QStringLiteral("bestaudio[abr<=160]/bestaudio/best");
+        return QStringLiteral("bestaudio[abr<=160][format_note!*=dubbed][format_note!*=Dubbed]/bestaudio[abr<=160]/bestaudio[format_note!*=dubbed][format_note!*=Dubbed]/bestaudio/best");
     }
-    return QStringLiteral("bestaudio/best");
+    return QStringLiteral("bestaudio[format_note!*=dubbed][format_note!*=Dubbed]/bestaudio/best");
 }
 
 QString YtDlpEngine::videoFormatFor(const QString& quality)
@@ -457,7 +457,7 @@ quint64 YtDlpEngine::resolveStream(const Track& track, bool wantVideo, StreamCal
         QStringLiteral("--no-warnings"),
         QStringLiteral("--no-playlist"),
         QStringLiteral("--socket-timeout"), QStringLiteral("20"),
-        QStringLiteral("--extractor-args"), QStringLiteral("youtube:player_client=android,ios,web"),
+        QStringLiteral("--extractor-args"), QStringLiteral("youtube:player_client=ios,android_vr,web"),
         QStringLiteral("-f"), format,
         track.webUrl.toString(QUrl::FullyEncoded),
     };
@@ -551,6 +551,7 @@ quint64 YtDlpEngine::downloadTrack(const Track& track, const QString& formatKey,
         QStringLiteral("--no-playlist"),
         QStringLiteral("--newline"),
         QStringLiteral("--no-warnings"),
+        QStringLiteral("--extractor-args"), QStringLiteral("youtube:player_client=ios,android_vr,web"),
         QStringLiteral("--windows-filenames"),
         QStringLiteral("--embed-metadata"),
         QStringLiteral("--embed-thumbnail"),
@@ -577,10 +578,10 @@ quint64 YtDlpEngine::downloadTrack(const Track& track, const QString& formatKey,
         const int height = arg.toInt(&ok);
         if (ok && height > 0) {
             args << QStringLiteral("-f")
-                 << QStringLiteral("bv*[height<=%1]+ba/b[height<=%1]/b").arg(height)
+                 << QStringLiteral("bv*[height<=%1]+ba[format_note!*=dubbed][format_note!*=Dubbed]/bv*[height<=%1]+ba/b[height<=%1]/b").arg(height)
                  << QStringLiteral("--merge-output-format") << QStringLiteral("mp4");
         } else {
-            args << QStringLiteral("-f") << QStringLiteral("bv*+ba/b");
+            args << QStringLiteral("-f") << QStringLiteral("bv*+ba[format_note!*=dubbed][format_note!*=Dubbed]/bv*+ba/b");
         }
     }
 

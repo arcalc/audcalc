@@ -17,6 +17,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.*
@@ -180,7 +182,7 @@ private fun AudcalcRootScreen(
     onExternalNavHandled: () -> Unit,
     onEnterPip: () -> Unit
 ) {
-    var selectedNav by rememberSaveable { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 5 })
     var libraryInitialTab by rememberSaveable { mutableIntStateOf(0) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
@@ -191,9 +193,9 @@ private fun AudcalcRootScreen(
         if (externalNavTab != null) {
             if (externalNavTab == 4) {
                 libraryInitialTab = 4
-                selectedNav = 3
+                pagerState.animateScrollToPage(3)
             } else {
-                selectedNav = externalNavTab.coerceIn(0, 4)
+                pagerState.animateScrollToPage(externalNavTab.coerceIn(0, 4))
             }
             onExternalNavHandled()
         }
@@ -208,6 +210,7 @@ private fun AudcalcRootScreen(
     val downloads by vm.downloader.downloads.collectAsState()
     val activeDownloadsCount = downloads.count { it.state == DownloadState.QUEUED || it.state == DownloadState.RUNNING }
     val playbackError by vm.playback.error.collectAsState()
+    val playbackNotice by vm.playback.notice.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val uiScope = rememberCoroutineScope()
 
@@ -216,6 +219,14 @@ private fun AudcalcRootScreen(
         val msg = if (err == "MUSIC_BLOCKED") strings.musicBlockedNotice else err
         snackbarHostState.showSnackbar(msg)
         vm.playback.clearError()
+    }
+
+    LaunchedEffect(playbackNotice) {
+        val n = playbackNotice ?: return@LaunchedEffect
+        if (n == "PLAY_NEXT") {
+            snackbarHostState.showSnackbar(strings.addedToPlayNext)
+        }
+        vm.playback.clearNotice()
     }
 
     Scaffold(
@@ -249,7 +260,7 @@ private fun AudcalcRootScreen(
                     ) {
                         IconButton(onClick = {
                             libraryInitialTab = 4
-                            selectedNav = 3
+                            uiScope.launch { pagerState.animateScrollToPage(3) }
                         }) {
                             Icon(Icons.Default.Download, contentDescription = strings.downloadsTab)
                         }
@@ -283,41 +294,44 @@ private fun AudcalcRootScreen(
                         queueCount = queue.size,
                         onTogglePlay = { vm.playback.togglePlayPause() },
                         onNext = { vm.playback.playNextInList() },
+                        onPrevious = { vm.playback.playPreviousInList() },
+                        onDismissStop = { vm.playback.stopAndDismiss() },
                         onOpenNowPlaying = { showNowPlaying = true },
                         onOpenQueue = { showQueue = true }
                     )
                 }
                 NavigationBar {
+                    val currentPage = pagerState.currentPage
                     NavigationBarItem(
-                        selected = selectedNav == 0,
-                        onClick = { selectedNav = 0 },
+                        selected = currentPage == 0,
+                        onClick = { uiScope.launch { pagerState.animateScrollToPage(0) } },
                         icon = { Icon(Icons.Default.Home, null) },
                         label = { Text(strings.homeTab, maxLines = 1, softWrap = false) }
                     )
                     NavigationBarItem(
-                        selected = selectedNav == 1,
-                        onClick = { selectedNav = 1 },
+                        selected = currentPage == 1,
+                        onClick = { uiScope.launch { pagerState.animateScrollToPage(1) } },
                         icon = { Icon(Icons.Default.MenuBook, null) },
                         label = { Text(strings.mushafTab, maxLines = 1, softWrap = false) }
                     )
                     NavigationBarItem(
-                        selected = selectedNav == 2,
-                        onClick = { selectedNav = 2 },
+                        selected = currentPage == 2,
+                        onClick = { uiScope.launch { pagerState.animateScrollToPage(2) } },
                         icon = { Icon(Icons.Default.Search, null) },
                         label = { Text(strings.searchTab, maxLines = 1, softWrap = false) }
                     )
                     NavigationBarItem(
-                        selected = selectedNav == 3,
+                        selected = currentPage == 3,
                         onClick = {
                             libraryInitialTab = 0
-                            selectedNav = 3
+                            uiScope.launch { pagerState.animateScrollToPage(3) }
                         },
                         icon = { Icon(Icons.Default.LibraryMusic, null) },
                         label = { Text(strings.libraryTab, maxLines = 1, softWrap = false) }
                     )
                     NavigationBarItem(
-                        selected = selectedNav == 4,
-                        onClick = { selectedNav = 4 },
+                        selected = currentPage == 4,
+                        onClick = { uiScope.launch { pagerState.animateScrollToPage(4) } },
                         icon = { Icon(Icons.Default.Settings, null) },
                         label = { Text(strings.settingsTab, maxLines = 1, softWrap = false) }
                     )
@@ -325,13 +339,20 @@ private fun AudcalcRootScreen(
             }
         }
     ) { padding ->
-        Box(
+        HorizontalPager(
+            state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-        ) {
-            when (selectedNav) {
-                0 -> HomeScreen(vm, strings) { track -> trackToSavePlaylist = track }
+                .padding(padding),
+            beyondViewportPageCount = 1
+        ) { page ->
+            when (page) {
+                0 -> HomeScreen(
+                    vm = vm,
+                    strings = strings,
+                    onNavigateToSearch = { uiScope.launch { pagerState.animateScrollToPage(2) } },
+                    onSaveToPlaylist = { track -> trackToSavePlaylist = track }
+                )
                 1 -> MushafScreen(vm, strings)
                 2 -> SearchScreen(vm, strings) { track -> trackToSavePlaylist = track }
                 3 -> LibraryScreen(vm, strings, initialTab = libraryInitialTab) { track -> trackToSavePlaylist = track }

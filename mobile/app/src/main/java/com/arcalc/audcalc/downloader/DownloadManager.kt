@@ -163,6 +163,15 @@ class DownloadManager(
 
                 if (isHls && AudcalcApp.isYoutubeDlReady) {
                     val dlReq = YoutubeDLRequest(streamUrl).apply {
+                        addOption("--extractor-args", "youtube:player_client=ios,android_vr,web")
+                        addOption(
+                            "-f",
+                            if (wantVideo) {
+                                "best[height<=1080][format_note!*=dubbed][format_note!*=Dubbed]/best[height<=1080]/bestaudio[format_note!*=dubbed][format_note!*=Dubbed]/bestaudio/best"
+                            } else {
+                                "bestaudio[format_note!*=dubbed][format_note!*=Dubbed]/bestaudio/best"
+                            }
+                        )
                         addOption("-o", outFile.absolutePath)
                         addOption("--no-playlist")
                         addOption("--no-warnings")

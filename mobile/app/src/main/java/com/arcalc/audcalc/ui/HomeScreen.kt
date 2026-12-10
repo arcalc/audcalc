@@ -20,7 +20,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,6 +36,7 @@ import com.arcalc.audcalc.providers.QuranReciter
 fun HomeScreen(
     vm: AudcalcViewModel,
     strings: AppStrings,
+    onNavigateToSearch: () -> Unit = {},
     onSaveToPlaylist: (Track) -> Unit
 ) {
     val selectedReciter by vm.selectedReciter.collectAsState()
@@ -42,7 +47,9 @@ fun HomeScreen(
     val isPlaying by vm.playback.isPlaying.collectAsState()
     val favUids by vm.favoriteUids.collectAsState()
     val ratingDismissed by vm.ratingPromptDismissedThisLaunch.collectAsState()
+    val searchQuery by vm.searchQuery.collectAsState()
     val uriHandler = LocalUriHandler.current
+    val focusManager = LocalFocusManager.current
 
     var showWhatsNew by remember { mutableStateOf(vm.shouldShowWhatsNew()) }
 
@@ -71,10 +78,52 @@ fun HomeScreen(
         return
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 84.dp)
-    ) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { vm.updateSearchQueryText(it) },
+                placeholder = { Text(strings.searchPlaceholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    focusManager.clearFocus()
+                    vm.executeSearch()
+                    onNavigateToSearch()
+                }),
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { vm.updateSearchQueryText("") }) {
+                            Icon(Icons.Default.Clear, contentDescription = null)
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = {
+                    focusManager.clearFocus()
+                    vm.executeSearch()
+                    onNavigateToSearch()
+                },
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)
+            ) {
+                Icon(Icons.Default.Search, contentDescription = strings.searchButton)
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 84.dp)
+        ) {
         if (showWhatsNew) {
             item {
                 val pages = if (strings.isArabic) {
@@ -272,6 +321,7 @@ fun HomeScreen(
             )
         }
     }
+}
 }
 
 @Composable

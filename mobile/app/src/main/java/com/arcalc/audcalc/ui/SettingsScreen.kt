@@ -69,6 +69,9 @@ fun SettingsScreen(
     val playerDesign by vm.settings.playerDesign.collectAsState()
     val crossfadeSec by vm.settings.crossfadeSec.collectAsState()
     val loudnessNorm by vm.settings.loudnessNorm.collectAsState()
+    val autoPlayOnSearch by vm.settings.autoPlayOnSearch.collectAsState()
+    val blocklistStatus by vm.blocklistStatus.collectAsState()
+    val isSyncingBlocklist by vm.isSyncingBlocklist.collectAsState()
     val updateStatus by vm.updateStatus.collectAsState()
     val updateDownloadUrl by vm.updateDownloadUrl.collectAsState()
 
@@ -394,6 +397,24 @@ fun SettingsScreen(
                         onCheckedChange = { vm.setLoudnessNorm(it) }
                     )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(strings.autoPlayFirstResult, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            strings.autoPlayFirstResultDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = autoPlayOnSearch,
+                        onCheckedChange = { vm.setAutoPlayOnSearch(it) }
+                    )
+                }
             }
         }
 
@@ -441,15 +462,32 @@ fun SettingsScreen(
             }
         }
 
-        // Mandatory Music Filter Notice
+        // Content Filtering & Live GitHub Blocklist Sync
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
-            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Shield, null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Shield, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(10.dp))
+                    Text(strings.contentFiltering, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    strings.blocklistStatusFormat.format(blocklistStatus.version, blocklistStatus.blockedChannelCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
                 Text(strings.musicBlockedNotice, style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(
+                    onClick = { vm.syncBlocklistNow() },
+                    enabled = !isSyncingBlocklist,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (isSyncingBlocklist) strings.syncingBlocklist else strings.syncBlocklistNow)
+                }
             }
         }
 

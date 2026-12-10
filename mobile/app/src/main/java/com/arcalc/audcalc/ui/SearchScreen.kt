@@ -39,6 +39,7 @@ fun SearchScreen(
     val history by vm.searchHistory.collectAsState()
     val currentTrack by vm.playback.currentTrack.collectAsState()
     val favUids by vm.favoriteUids.collectAsState()
+    val autoPlayOnSearch by vm.settings.autoPlayOnSearch.collectAsState()
     val focusManager = LocalFocusManager.current
 
     val providerLabel = when (selectedFilter) {
@@ -119,6 +120,25 @@ fun SearchScreen(
                     }
                 )
             }
+            FilterChip(
+                selected = autoPlayOnSearch,
+                onClick = { vm.setAutoPlayOnSearch(!autoPlayOnSearch) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (autoPlayOnSearch) Icons.Default.PlayCircle else Icons.Default.PauseCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        text = if (autoPlayOnSearch) strings.autoPlayOn else strings.autoPlayOff,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            )
         }
 
         if (notice == "MUSIC_BLOCKED") {

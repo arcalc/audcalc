@@ -105,6 +105,23 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
     private val _searchNotice = MutableStateFlow<String?>(null)
     val searchNotice: StateFlow<String?> = _searchNotice.asStateFlow()
 
+    val blocklistStatus: StateFlow<ContentFilter.BlocklistStatus> = ContentFilter.status
+    private val _isSyncingBlocklist = MutableStateFlow(false)
+    val isSyncingBlocklist: StateFlow<Boolean> = _isSyncingBlocklist.asStateFlow()
+
+    fun syncBlocklistNow() {
+        if (_isSyncingBlocklist.value) return
+        _isSyncingBlocklist.value = true
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { ContentFilter.syncRemoteBlocklist(app, force = true) }
+            _isSyncingBlocklist.value = false
+        }
+    }
+
+    fun setAutoPlayOnSearch(enabled: Boolean) {
+        settings.setAutoPlayOnSearch(enabled)
+    }
+
     private var searchJob: Job? = null
 
     val searchHistory: StateFlow<List<SearchHistoryEntity>> = db.dao()
@@ -295,6 +312,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                 searchedFiltersForQuery.add(SearchFilter.LOCAL)
                 mergeSearchResults(localMatches)
                 _isSearching.value = false
+                maybeAutoPlayFirstResult(localMatches)
                 return@launch
             }
 
@@ -314,6 +332,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                 searchedFiltersForQuery.add(SearchFilter.QURAN)
                 mergeSearchResults(quranMatches)
                 _isSearching.value = false
+                maybeAutoPlayFirstResult(quranMatches)
                 return@launch
             }
 
@@ -322,6 +341,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                 val offlineMatches = searchOfflineCatalog(q)
                 _allSearchResults.value = offlineMatches
                 _isSearching.value = false
+                maybeAutoPlayFirstResult(offlineMatches)
                 return@launch
             }
 
@@ -340,7 +360,15 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
             searchedFiltersForQuery.add(activeFilter)
             mergeSearchResults(normalized)
             _isSearching.value = false
+            maybeAutoPlayFirstResult(normalized)
         }
+    }
+
+    private fun maybeAutoPlayFirstResult(candidates: List<Track>) {
+        if (!settings.autoPlayOnSearch.value) return
+        val clean = candidates.filterNot { ContentFilter.isMusicTrack(it, allowLocalBypass = (it.source == Source.Local)) }
+        val first = clean.firstOrNull() ?: return
+        playWithMatchedQueue(first, clean, 0)
     }
 
     private fun mergeSearchResults(incoming: List<Track>) {
