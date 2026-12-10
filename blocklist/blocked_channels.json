@@ -1,92 +1,367 @@
 {
-  "version": "3.0.0",
-  "updated_at": "2026-12-10T15:35:00Z",
+  "version": "3.1.0",
+  "updated_at": "2026-12-10T19:37:00Z",
   "source_url": "https://raw.githubusercontent.com/arcalc/audcalc/main/blocklist/blocked_channels.json",
+  "matching_priority_rules": {
+    "normalize_arabic": true,
+    "match_order": [
+      "channel_id",
+      "handle",
+      "conditional_quran_only_artists",
+      "artist_full_phrase_and_aliases",
+      "safe_whitelist_keywords",
+      "blocked_keywords_multilingual"
+    ],
+    "never_block_single_first_names": [
+      "عبد الباسط", "سعد", "مسلم", "رمضان", "طه", "يوسف", "فارس", "الحذيفي",
+      "محمود", "مصطفى", "خالد", "حسن", "عمر", "منصور", "بدر", "بلال",
+      "ياسر", "ناصر", "ماهر", "علي", "أحمد", "محمد", "حسين", "كريم", "طارق", "رامي"
+    ]
+  },
+  "safe_whitelist_keywords": {
+    "ar": [
+      "القرآن الكريم", "القران الكريم", "تلاوة", "تلاوه", "يرتل", "ترتيل", "تجويد",
+      "المصحف المرتل", "المصحف المجود", "ما تيسر من", "قراءة خاشعة", "تلاوة خاشعة",
+      "آية الكرسي", "ايه الكرسي", "جزء عم", "برواية حفص", "برواية ورش",
+      "بدون موسيقى", "بدون موسيقي", "دون موسيقى", "دون موسيقي", "بلا موسيقى",
+      "بدون إيقاع", "بدون ايقاع", "دون إيقاع", "دف فقط", "مؤثرات صوتية فقط",
+      "خطبة", "محاضرة", "درس ديني", "الرقية الشرعية", "أذكار الصباح", "أذكار المساء",
+      "صحيح مسلم", "حصن المسلم"
+    ],
+    "en": [
+      "quran", "qur'an", "quran recitation", "surah", "surat", "tilawah", "tilawat",
+      "recitation", "tajweed", "mushaf", "juz", "ayah", "ayat", "hafs", "warsh",
+      "without music", "no music", "non-music", "non music", "vocals only",
+      "acapella", "a cappella", "voice only", "islamic lecture", "khutbah",
+      "nasheed no music", "adhkar", "ruqyah", "sahih muslim", "hisn al-muslim"
+    ],
+    "other": [
+      "sans musique", "sin música", "sin musica", "ohne musik", "без музыки", "müziksiz", "muziksiz"
+    ]
+  },
   "blocked_keywords_multilingual": {
     "ar": [
       "أغنية", "أغاني", "اغنية", "اغاني", "اغنيه", "أغنيه",
       "مهرجان", "مهرجانات", "موال", "مواويل", "طرب", "كليب",
       "فيديو كليب", "ألبوم غنائي", "توزيع موسيقي", "موسيقى", "موسيقي",
-      "عزف", "بيانو", "جيتار", "عود", "كمان", "طبلة", "إيقاع",
-      "دندنة", "ريمكس", "دي جي", "كاريوكي", "مدبلج"
+      "عزف", "تقاسيم", "بيانو", "جيتار", "عود", "كمان", "ناي", "قانون", "طبلة", "إيقاع",
+      "دندنة", "ريمكس", "دي جي", "كاريوكي", "مدبلج",
+      "موسيقى تصويرية", "تتر مسلسل", "حفلة غنائية", "حفل غنائي", "جلسة طرب", "ألحان", "زفة"
     ],
     "en": [
-      "song", "songs", "music", "single", "festival", "mahragan", "mahraganat",
-      "remix", "dj", "dj mix", "karaoke", "instrumental", "beat", "beats",
-      "type beat", "concert", "live concert", "official music video", "music video",
-      "lyric video", "lyrics video", "vevo", "record label", "records",
-      "lo-fi", "chillhop", "synthwave", "pop", "rock", "hip hop", "hip-hop",
+      "song", "songs", "music", "single", "festival", "mahragan", "mahraganat", "mawwal", "mawal",
+      "remix", "dj", "dj mix", "karaoke", "off vocal", "backing track", "instrumental",
+      "beat", "beats", "type beat", "concert", "live concert", "official music video",
+      "music video", "lyric video", "lyrics video", "vevo", "record label", "records",
+      "lo-fi", "lofi", "chillhop", "synthwave", "pop", "rock", "hip hop", "hip-hop",
       "rap", "edm", "trap", "jazz", "classical", "orchestra", "symphony",
-      "sonata", "concerto", "soundtrack", "ost", "bgm", "guitar", "piano",
-      "drums", "violin", "cello", "saxophone", "flute", "trumpet", "cover song"
+      "sonata", "concerto", "soundtrack", "ost", "bgm", "anime ost", "game ost",
+      "guitar", "piano", "drums", "violin", "cello", "saxophone", "flute", "trumpet", "oud",
+      "cover song", "slowed", "nightcore", "mashup", "acoustic cover"
     ],
     "fr": [
-      "chanson", "chansons", "musique", "festival", "clip officiel", "paroles"
+      "chanson", "chansons", "musique", "festival", "clip officiel", "paroles", "orchestre", "instrumental"
     ],
     "es": [
-      "canción", "canciones", "cancion", "canciones", "música", "musica", "concierto", "festival"
+      "canción", "canciones", "cancion", "música", "musica", "concierto", "festival", "videoclip", "letra"
     ],
     "de": [
-      "lied", "lieder", "musik", "musikvideo", "schlager", "konzert"
+      "lied", "lieder", "musik", "musikvideo", "schlager", "konzert", "orchester"
     ],
     "tr": [
-      "şarkı", "şarkılar", "sarki", "sarkilar", "müzik", "muzik", "konser", "klip"
+      "şarkı", "şarkılar", "sarki", "sarkilar", "müzik", "muzik", "konser", "klip", "arabesk", "türkü"
     ],
     "hi_ur": [
-      "gaana", "gana", "geet", "گانا", "گیت", "موسیقی", "संगीत", "गीत", "गाना"
+      "gaana", "gana", "geet", "ghazal", "qawwali", "bollywood song", "گانا", "گیت", "موسیقی", "संगीत", "गीत", "गाना"
     ],
     "fa": [
-      "آهنگ", "ترانه", "موزیک", "کنسرت"
+      "آهنگ", "ترانه", "موزیک", "کنسرت", "موزیک ویدیو", "پاپ"
     ],
     "id_ms": [
-      "lagu", "musik", "konser", "dangdut", "koplo"
+      "lagu", "musik", "konser", "dangdut", "koplo", "lirik"
     ],
     "ru": [
-      "песня", "песни", "музыка", "клип", "концерт"
+      "песня", "песни", "музыка", "клип", "концерт", "минус", "караоке"
     ],
     "ko": [
-      "음악", "노래", "뮤직비디오", "콘서트"
+      "음악", "노래", "뮤직비디오", "콘서트", "k-pop", "kpop", "케이팝"
     ],
     "ja": [
-      "音楽", "歌", "ミュージックビデオ"
+      "音楽", "歌", "ミュージックビデオ", "アニメ音楽", "アニソン", "カラオケ"
     ],
     "zh": [
-      "音乐", "音樂", "歌曲", "演唱会"
+      "音乐", "音樂", "歌曲", "演唱会", "純音樂", "纯音乐"
     ]
   },
+  "conditional_quran_only_artists": [
+    {
+      "id": "adham_nabulsi",
+      "name_ar": "أدهم نابلسي",
+      "name_en": "Adham Nabulsi",
+      "aliases": ["أدهم النابلسي", "ادهم نابلسي", "ادهم النابلسي"],
+      "status": "retired_from_singing_recites_quran",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["قرآن", "القرآن", "تلاوة", "يرتل", "ترتيل", "تجويد", "سورة", "آية", "إجازة", "quran", "surah", "surat", "tilawah", "recitation"],
+      "negative_music_hints": ["أغنية", "اغنية", "كليب", "ألبوم", "اكس فاكتور", "إكس فاكتور", "قصتنا خلصت", "قصة اعتزال", "مقابلة", "ردود", "حفلة", "song", "music", "x factor", "interview", "clip"]
+    },
+    {
+      "id": "ali_kaddoura",
+      "name_ar": "علي قدورة",
+      "name_en": "Ali Kaddoura",
+      "aliases": ["علي قدوره", "على قدورة", "على قدوره"],
+      "status": "retired_from_mahraganat_recites_quran",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["قرآن", "القرآن", "تلاوة", "يرتل", "ترتيل", "سورة", "آيات", "quran", "surah", "recitation"],
+      "negative_music_hints": ["مهرجان", "مهرجانات", "أغنية", "اغنية", "كليب", "حمو بيكا", "شاكوش", "سليم", "mahragan", "song", "music"]
+    },
+    {
+      "id": "fares_hamida",
+      "name_ar": "فارس حميدة",
+      "name_en": "Fares Hamida",
+      "aliases": ["فارس حميده"],
+      "status": "retired_from_mahraganat_recites_quran",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["قرآن", "القرآن", "تلاوة", "يرتل", "ترتيل", "سورة", "آل عمران", "المجد", "quran", "surah", "recitation"],
+      "negative_music_hints": ["مهرجان", "مهرجانات", "مفيش صاحب", "شبيك لبيك", "ولاد سليم", "أنشودة", "انشودة", "العليل", "أغنية", "توزيع", "بودكاست", "mahragan", "song", "music"]
+    },
+    {
+      "id": "al_mukhtar_jadouan",
+      "name_ar": "المختار جدوان",
+      "name_en": "Al-Mukhtar Jadouan",
+      "aliases": ["جدوان", "المختار الجدوان"],
+      "status": "retired_from_singing_recites_quran",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["قرآن", "القرآن", "تلاوة", "سورة", "أذان", "اذان", "quran", "surah", "adhan"],
+      "negative_music_hints": ["أغنية", "شعبي", "طرب", "حفلة", "سهرة", "song", "music"]
+    },
+    {
+      "id": "khaled_el_fayed",
+      "name_ar": "خالد الفايد",
+      "name_en": "Khaled El Fayed",
+      "aliases": ["خالد فايد"],
+      "status": "retired_from_singing_recites_quran",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["قرآن", "القرآن", "تلاوة", "ترتيل", "سورة", "quran", "surah", "recitation"],
+      "negative_music_hints": ["ذا فويس", "the voice", "أغنية", "اغنية", "كليب", "حفلة", "song", "music"]
+    },
+    {
+      "id": "yusuf_islam",
+      "name_ar": "يوسف إسلام",
+      "name_en": "Yusuf Islam",
+      "aliases": ["يوسف اسلام", "Cat Stevens", "كات ستيفنز"],
+      "status": "converted_and_retired_from_pop_has_quran_recitation",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["قرآن", "القرآن", "تلاوة", "سورة", "أذان", "quran", "surah", "al-fatiha", "al-ikhlas", "recitation", "adhan", "call to prayer"],
+      "negative_music_hints": ["cat stevens", "peace train", "album", "guitar", "rock", "pop", "hall of fame", "song", "music", "أغنية", "جيتار"]
+    },
+    {
+      "id": "junaid_jamshed",
+      "name_ar": "جنيد جمشيد",
+      "name_en": "Junaid Jamshed",
+      "aliases": ["Junaid Jamshed Quran"],
+      "status": "conditional_test_profile_needs_external_source_review",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["قرآن", "تلاوة", "سورة", "quran", "surah", "tilawat", "recitation"],
+      "negative_music_hints": ["vital signs", "dil dil pakistan", "pop", "rock", "song", "music", "album", "أغنية"]
+    },
+    {
+      "id": "hussein_al_ahmad",
+      "name_ar": "حسين الأحمد",
+      "name_en": "Hussein Al-Ahmad",
+      "aliases": ["حسين الاحمد"],
+      "status": "retired_from_singing_2006",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["قرآن", "القرآن", "تلاوة", "ترتيل", "سورة", "quran", "surah"],
+      "negative_music_hints": ["أغنية", "اغنية", "ألبوم", "جلسة", "عود", "حفلة", "song", "music"]
+    },
+    {
+      "id": "mohamed_el_mazem",
+      "name_ar": "محمد المازم",
+      "name_en": "Mohamed El Mazem",
+      "aliases": ["محمد المازم الإنشاد"],
+      "status": "retired_from_emotional_singing_2007",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["قرآن", "القرآن", "تلاوة", "سورة", "quran", "surah"],
+      "negative_music_hints": ["أغنية", "اغنية", "كليب", "عاطفية", "ألبوم", "يا هلا", "أنشودة", "البداية", "song", "music"]
+    },
+    {
+      "id": "cheb_rizki",
+      "name_ar": "الشاب رزقي",
+      "name_en": "Cheb Rizki",
+      "aliases": ["الشاب رزقى"],
+      "status": "retired_from_singing_2011",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["قرآن", "القرآن", "تلاوة", "سورة", "quran", "surah"],
+      "negative_music_hints": ["أغنية", "راي", "سهرة", "أنا الغلطان", "علاش الحب", "rai", "song", "music"]
+    },
+    {
+      "id": "abdelhadi_belkhayat",
+      "name_ar": "عبد الهادي بلخياط",
+      "name_en": "Abdelhadi Belkhayat",
+      "aliases": ["عبدالهادي بلخياط"],
+      "status": "retired_from_singing",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["قرآن", "القرآن", "تلاوة", "سورة", "أذان", "quran", "surah"],
+      "negative_music_hints": ["أغنية", "طرب", "حفل", "song", "music"]
+    },
+    {
+      "id": "cheb_bilal_maghribi",
+      "name_ar": "الشاب بلال المغربي",
+      "name_en": "Cheb Bilal Al-Maghribi",
+      "aliases": ["بلال المغربي"],
+      "status": "retired_from_singing_2014_distinct_from_algerian_cheb_bilal",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["قرآن", "القرآن", "تلاوة", "سورة", "quran", "surah"],
+      "negative_music_hints": ["راي", "أغنية", "موسيقى", "حفلة", "rai", "song", "music"]
+    },
+    {
+      "id": "loon",
+      "name_ar": "لون",
+      "name_en": "Loon",
+      "aliases": ["Rapper Loon"],
+      "status": "retired_from_rap_converted_to_islam",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": ["quran", "surah", "recitation", "قرآن", "تلاوة"],
+      "negative_music_hints": ["rap", "hip hop", "diddy", "usher", "album", "song", "music"]
+    }
+  ],
   "blocked_channels": [
-    { "name": "Rotana", "handle": "@Rotana", "channel_id": "UC_rotana_official", "category": "Arabic Music Label" },
-    { "name": "Mazzika", "handle": "@Mazzika", "channel_id": "UC_mazzika_official", "category": "Arabic Music Label" },
-    { "name": "Nogoum FM", "handle": "@NogoumFM", "channel_id": "UC_nogoumfm", "category": "Arabic Music Radio" },
-    { "name": "Melody Hits", "handle": "@MelodyHits", "channel_id": "UC_melody_hits", "category": "Arabic Music Label" },
-    { "name": "100Copies Music", "handle": "@100CopiesMusic", "channel_id": "UC_100copies", "category": "Arabic Music Label" },
-    { "name": "Mahraganat Official", "handle": "@Mahraganat", "channel_id": "UC_mahraganat", "category": "Mahraganat" },
-    { "name": "Amr Diab", "handle": "@AmrDiab", "channel_id": "UC_amrdiab", "category": "Arabic Singer" },
-    { "name": "Tamer Hosny", "handle": "@TamerHosny", "channel_id": "UC_tamerhosny", "category": "Arabic Singer" },
-    { "name": "Cairokee", "handle": "@Cairokee", "channel_id": "UC_cairokee", "category": "Arabic Band" },
-    { "name": "Wegz", "handle": "@Wegz", "channel_id": "UC_wegz", "category": "Arabic Rap" },
-    { "name": "Marwan Pablo", "handle": "@MarwanPablo", "channel_id": "UC_marwanpablo", "category": "Arabic Rap" },
-    { "name": "Hassan Shakosh", "handle": "@HassanShakosh", "channel_id": "UC_hassanshakosh", "category": "Mahraganat" },
-    { "name": "Hamo Bika", "handle": "@HamoBika", "channel_id": "UC_hamobika", "category": "Mahraganat" },
-    { "name": "Essam Sasa", "handle": "@EssamSasa", "channel_id": "UC_essamsasa", "category": "Mahraganat" },
-    { "name": "Omar Kamal", "handle": "@OmarKamal", "channel_id": "UC_omarkamal", "category": "Mahraganat" },
-    { "name": "Mohamed Ramadan", "handle": "@MohamedRamadan", "channel_id": "UC_mohamedramadan", "category": "Arabic Singer" },
-    { "name": "Sherine", "handle": "@Sherine", "channel_id": "UC_sherine", "category": "Arabic Singer" },
-    { "name": "Elissa", "handle": "@Elissa", "channel_id": "UC_elissa", "category": "Arabic Singer" },
-    { "name": "Nancy Ajram", "handle": "@NancyAjram", "channel_id": "UC_nancyajram", "category": "Arabic Singer" },
-    { "name": "VEVO", "handle": "@VEVO", "channel_id": "UC_vevo", "category": "International Music Label" },
-    { "name": "Sony Music Entertainment", "handle": "@SonyMusic", "channel_id": "UC_sonymusic", "category": "International Music Label" },
-    { "name": "Universal Music Group", "handle": "@UniversalMusicGroup", "channel_id": "UC_universalmusic", "category": "International Music Label" },
-    { "name": "Warner Music Group", "handle": "@WarnerMusic", "channel_id": "UC_warnermusic", "category": "International Music Label" },
-    { "name": "Atlantic Records", "handle": "@AtlanticRecords", "channel_id": "UC_atlanticrecords", "category": "International Music Label" },
-    { "name": "Spinnin' Records", "handle": "@SpinninRecords", "channel_id": "UC_spinninrecords", "category": "EDM Label" },
-    { "name": "Monstercat", "handle": "@Monstercat", "channel_id": "UC_monstercat", "category": "EDM Label" },
-    { "name": "NoCopyrightSounds", "handle": "@NoCopyrightSounds", "channel_id": "UC_Aa8_u0J_o_NCS", "category": "EDM Label" },
-    { "name": "T-Series", "handle": "@tseries", "channel_id": "UCq-Fj5jknLsUf-MWSy4_brA", "category": "Indian Music Label" },
-    { "name": "Zee Music Company", "handle": "@zeemusiccompany", "channel_id": "UCFFbwnve3yF62-tVXkTyHqg", "category": "Indian Music Label" },
-    { "name": "HYBE LABELS", "handle": "@HYBELABELS", "channel_id": "UC3IZKseVpdzPSBaWxBxundA", "category": "K-Pop Label" },
-    { "name": "SMTOWN", "handle": "@SMTOWN", "channel_id": "UCEf_Bc-KVd7onSeifS3py9g", "category": "K-Pop Label" },
-    { "name": "YG Entertainment", "handle": "@YGEntertainment", "channel_id": "UCQi67q4kGdmnJaHzXSlc2ug", "category": "K-Pop Label" },
-    { "name": "JYP Entertainment", "handle": "@JYPEntertainment", "channel_id": "UCaO6TYtlC8U5ttz62hTrZgg", "category": "K-Pop Label" }
+    { "name": "Rotana Music Group", "name_ar": "روتانا للصوتيات والمرئيات", "name_en": "Rotana Music Group", "aliases": ["روتانا", "Rotana", "روتانا موسيقى"], "handle": "@Rotana", "channel_id": "UCNhqvQMXIgRfjAGmxQqdNRw", "category": "Arabic Music Label", "region": "Pan-Arab", "match_mode": "always_block" },
+    { "name": "Rotana Khalijia", "name_ar": "روتانا خليجية", "name_en": "Rotana Khalijia", "aliases": ["روتانا خليجية"], "handle": "", "channel_id": "UCsVQJ4sjopcYEQHxWnS2Spg", "category": "Arabic Entertainment/Music TV", "region": "SA", "match_mode": "always_block" },
+    { "name": "Rotana Classic", "name_ar": "روتانا كلاسيك", "name_en": "Rotana Classic", "aliases": ["Rotana Classic"], "handle": "", "channel_id": "UCJY3eGNWSFRi5YnQiUyIgRA", "category": "Arabic Classic Music/Film TV", "region": "Pan-Arab", "match_mode": "always_block" },
+    { "name": "Rotana Cinema", "name_ar": "روتانا سينما", "name_en": "Rotana Cinema", "aliases": ["Channel Rotana Cinema"], "handle": "", "channel_id": "UC39t9YJ_RzgKmmAkq19lhYw", "category": "Arabic Cinema/Music Promo TV", "region": "Pan-Arab", "match_mode": "always_block" },
+    { "name": "Rotana Drama", "name_ar": "روتانا دراما", "name_en": "Rotana Drama", "aliases": ["Rotana Masriya"], "handle": "", "channel_id": "UCnja1uqe1p4sBN0bXmbrcWQ", "category": "Arabic Drama/Music Promo TV", "region": "EG/Pan-Arab", "match_mode": "always_block" },
+    { "name": "Amr Diab", "name_ar": "عمرو دياب", "name_en": "Amr Diab", "aliases": ["عمرو دياب"], "handle": "@AmrDiab", "channel_id": "UCpui0-2JqcAcII4ybpB1q3w", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Tamer Hosny", "name_ar": "تامر حسني", "name_en": "Tamer Hosny", "aliases": ["تامر حسنى"], "handle": "@TamerHosny", "channel_id": "UC0PClesNONq7W_h1Mvj1z2g", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Nancy Ajram", "name_ar": "نانسي عجرم", "name_en": "Nancy Ajram", "aliases": ["نانسي عجرم"], "handle": "@nancyajram", "channel_id": "UChnf7fs7mlfbzsJpwWnJBYA", "category": "Arabic Singer", "region": "LB", "match_mode": "always_block" },
+    { "name": "Elissa", "name_ar": "إليسا", "name_en": "Elissa", "aliases": ["اليسا", "إليسار زكريا خوري", "Elissar Zakaria Khoury"], "handle": "@Elissa", "channel_id": "UCwVXB9hCnLiarr3pZLmnr2w", "category": "Arabic Singer", "region": "LB", "match_mode": "always_block" },
+    { "name": "Sherine Abdel-Wahab", "name_ar": "شيرين عبد الوهاب", "name_en": "Sherine Abdel-Wahab", "aliases": ["شيرين", "Sherine"], "handle": "@Sherine", "channel_id": "UC4FPEho0zT1W9gftBydPWIw", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Saad Lamjarred", "name_ar": "سعد لمجرد", "name_en": "Saad Lamjarred", "aliases": ["سعد لمجرد"], "handle": "@SaadLamjarred", "channel_id": "UC9hJ5XcjHXYjwDOqrlQUuow", "category": "Arabic Singer", "region": "MA", "match_mode": "always_block" },
+    { "name": "Cairokee", "name_ar": "كايروكي", "name_en": "Cairokee", "aliases": ["كايروكي"], "handle": "@Cairokeeofficial", "channel_id": "UCp-brkrLhdNTkAVoR1qHm3A", "category": "Arabic Band", "region": "EG", "match_mode": "always_block" },
+    { "name": "Wegz", "name_ar": "ويجز", "name_en": "Wegz", "aliases": ["ويجز"], "handle": "@Wegz", "channel_id": "UC9gXps6xggAzxjjzquNXIaQ", "category": "Arabic Rap", "region": "EG", "match_mode": "always_block" },
+    { "name": "Mohamed Ramadan", "name_ar": "محمد رمضان", "name_en": "Mohamed Ramadan", "aliases": ["محمد رمضان"], "handle": "@MohamedRamadan", "channel_id": "UCJCj2HtcnbOyCj1rmKaxwJg", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Kadim Al Sahir", "name_ar": "كاظم الساهر", "name_en": "Kadim Al Sahir", "aliases": ["Kazem Al Saher", "Kadim Al Saher"], "handle": "@KadimAlSahir", "channel_id": "UCU-PNFiD-ro6F6kXhnE5IAg", "category": "Arabic Singer", "region": "IQ", "match_mode": "always_block" },
+    { "name": "Rashed Al-Majed", "name_ar": "راشد الماجد", "name_en": "Rashed Al-Majed", "aliases": ["راشد الماجد"], "handle": "@RashedAlMajed", "channel_id": "UCpbRCTCwZHVQMqNRKCa8Wqw", "category": "Arabic Singer", "region": "SA", "match_mode": "always_block" },
+    { "name": "Hussain Al Jassmi", "name_ar": "حسين الجسمي", "name_en": "Hussain Al Jassmi", "aliases": ["حسين الجسمى", "Hussein Al Jasmi"], "handle": "@HussainAlJassmi", "channel_id": "UC3WI3Ut8Hvc6kzlLcG0IJHw", "category": "Arabic Singer", "region": "AE", "match_mode": "always_block" },
+    { "name": "Majid Al Mohandis", "name_ar": "ماجد المهندس", "name_en": "Majid Al Mohandis", "aliases": ["Majed Al Mohandes"], "handle": "@MajidAlMohandis", "channel_id": "UC9FCkwbKLCLwjvoGRLg9mzQ", "category": "Arabic Singer", "region": "IQ/SA", "match_mode": "always_block" },
+    { "name": "Assala Nasri", "name_ar": "أصالة نصري", "name_en": "Assala Nasri", "aliases": ["اصالة نصري"], "handle": "@Assala", "channel_id": "UCkToh0AM-mn01WOT2TFR6JQ", "category": "Arabic Singer", "region": "SY", "match_mode": "always_block" },
+    { "name": "Ahlam", "name_ar": "أحلام الشامسي", "name_en": "Ahlam", "aliases": ["Ahlam Ali Al Shamsi"], "handle": "@Ahlam", "channel_id": "UCoRF9Eqslz82_7whXnbhzRQ", "category": "Arabic Singer", "region": "AE", "match_mode": "always_block" },
+    { "name": "George Wassouf", "name_ar": "جورج وسوف", "name_en": "George Wassouf", "aliases": ["Georg Wassouf"], "handle": "@GeorgeWassouf", "channel_id": "UCRpVH-l7I3j1bZHcrW1c-dg", "category": "Arabic Singer", "region": "SY", "match_mode": "always_block" },
+    { "name": "Cheb Khaled", "name_ar": "الشاب خالد", "name_en": "Cheb Khaled", "aliases": ["خالد حاج إبراهيم", "Khaled"], "handle": "@Khaled", "channel_id": "UCCcdzVT1LwAdD7pozFar8TA", "category": "Arabic Rai Singer", "region": "DZ", "match_mode": "always_block" },
+    { "name": "Samira Said", "name_ar": "سميرة سعيد", "name_en": "Samira Said", "aliases": ["سميرة سعيد"], "handle": "@SamiraSaid", "channel_id": "UCo3_H3VNVSvmixcNFRXY1Cg", "category": "Arabic Singer", "region": "MA/EG", "match_mode": "always_block" },
+    { "name": "Myriam Fares", "name_ar": "ميريام فارس", "name_en": "Myriam Fares", "aliases": ["ميريام فارس"], "handle": "@MyriamFares", "channel_id": "UCMiPhkcJiT4Z7qgsO3FXQFg", "category": "Arabic Singer", "region": "LB", "match_mode": "always_block" },
+    { "name": "Majida El Roumi", "name_ar": "ماجدة الرومي", "name_en": "Majida El Roumi", "aliases": ["ماجدة الرومي"], "handle": "@MajidaElRoumi", "channel_id": "UCNevrb_HdiyHAouOpZ37A0Q", "category": "Arabic Singer", "region": "LB", "match_mode": "always_block" },
+    { "name": "Haifa Wehbe", "name_ar": "هيفاء وهبي", "name_en": "Haifa Wehbe", "aliases": ["هيفاء وهبى"], "handle": "@HaifaWehbe", "channel_id": "UCUpLrHLtpJKplgkR__bZfMw", "category": "Arabic Singer", "region": "LB", "match_mode": "always_block" },
+    { "name": "Ragheb Alama", "name_ar": "راغب علامة", "name_en": "Ragheb Alama", "aliases": ["راغب علامه"], "handle": "@RaghebAlama", "channel_id": "UCvRoxL3xFaXyU6w9o0lxGPQ", "category": "Arabic Singer", "region": "LB", "match_mode": "always_block" },
+    { "name": "Ramy Sabry", "name_ar": "رامي صبري", "name_en": "Ramy Sabry", "aliases": ["Ramy Sabry"], "handle": "@RamySabry", "channel_id": "UCgco-cyIo51X1QWSVvb_bSw", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Tamer Ashour", "name_ar": "تامر عاشور", "name_en": "Tamer Ashour", "aliases": ["تامر عاشور"], "handle": "@TamerAshour", "channel_id": "UCwDDThx-5fL0-q2_mcULC1Q", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Ramy Gamal", "name_ar": "رامي جمال", "name_en": "Ramy Gamal", "aliases": ["رامي جمال"], "handle": "@RamyGamal", "channel_id": "UCBKWkKUSa249UIhWPLCXK_w", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Amani Swissi", "name_ar": "أماني السويسي", "name_en": "Amani Swissi", "aliases": ["أماني السويسي"], "handle": "", "channel_id": "UCKipgCI9o77r-fjYkxg3-pQ", "category": "Arabic Singer", "region": "TN", "match_mode": "always_block" },
+    { "name": "Sherine Wagdy", "name_ar": "شيرين وجدي", "name_en": "Sherine Wagdy", "aliases": ["شيرين وجدي"], "handle": "", "channel_id": "UCcI43C61Jq1Vc2LFm3lFi2A", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Haidy Moussa", "name_ar": "هايدي موسى", "name_en": "Haidy Moussa", "aliases": ["هايدي موسى"], "handle": "", "channel_id": "UCZ86AnSOGzZHurMrTOAZj7w", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Nourine Abou Seada", "name_ar": "نورين أبو سعدة", "name_en": "Nourine Abou Seada", "aliases": ["نورين أبو سعدة"], "handle": "", "channel_id": "UCTiV-88FjbWY_SAt2FPbPOQ", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "YouTube Music Hub", "name_ar": "مركز موسيقى يوتيوب", "name_en": "YouTube Music Hub", "aliases": ["YouTube Music"], "handle": "", "channel_id": "UC-9-kyTW8ZkZNDHQJ6FgpwQ", "category": "YouTube Music Hub", "region": "Global", "match_mode": "always_block" },
+    { "name": "Vevo", "name_ar": "فيفو", "name_en": "Vevo", "aliases": ["VEVO"], "handle": "@VEVO", "channel_id": "UC2pmfLm7iq6Ov1UwYrWYkZA", "category": "International Music Label", "region": "Global", "match_mode": "always_block" },
+    { "name": "113VEVO", "name_ar": "113 فيفو", "name_en": "113VEVO", "aliases": ["113VEVO"], "handle": "", "channel_id": "UCmzFt6Q9SBifmVbpHnyIZqQ", "category": "French Rap VEVO", "region": "FR", "match_mode": "always_block" },
+    { "name": "homemadekazokuVEVO", "name_ar": "هوم ميد كازوكو فيفو", "name_en": "homemadekazokuVEVO", "aliases": ["homemadekazokuVEVO"], "handle": "", "channel_id": "UChjlaM7NzrRgUWYGAHE4PGQ", "category": "Japanese Hip-Hop VEVO", "region": "JP", "match_mode": "always_block" },
+    { "name": "Sony Music Entertainment", "name_ar": "سوني ميوزك", "name_en": "Sony Music Entertainment", "aliases": ["Sony Music"], "handle": "@sonymusic", "channel_id": "UCxtB5XgpGdeDtmLLtC4oI3Q", "category": "International Music Label", "region": "Global", "match_mode": "always_block" },
+    { "name": "Universal Music Group", "name_ar": "يونيفرسال ميوزك", "name_en": "Universal Music Group", "aliases": ["UMG", "Universal Music"], "handle": "@UniversalMusicGroup", "channel_id": "UCU4qlPNKbtQxH3KEiy4_aIA", "category": "International Music Label", "region": "Global", "match_mode": "always_block" },
+    { "name": "Warner Records", "name_ar": "وارنر ريكوردز", "name_en": "Warner Records", "aliases": ["Warner Music Group", "Warner Music"], "handle": "@WarnerRecords", "channel_id": "UCDj64sior23IP_7xLe8R7sg", "category": "International Music Label", "region": "Global", "match_mode": "always_block" },
+    { "name": "Atlantic Records", "name_ar": "أتلانتيك ريكوردز", "name_en": "Atlantic Records", "aliases": ["Atlantic Records Group"], "handle": "@AtlanticRecords", "channel_id": "UCe4LM_eKc9ywRmVuBm5pjQg", "category": "International Music Label", "region": "US", "match_mode": "always_block" },
+    { "name": "Spinnin' Records", "name_ar": "سبينين ريكوردز", "name_en": "Spinnin' Records", "aliases": ["Spinnin Records"], "handle": "@SpinninRecords", "channel_id": "UCpDJl2EmP7Oh90Vylx0dZtA", "category": "EDM Label", "region": "NL", "match_mode": "always_block" },
+    { "name": "Monstercat: Uncaged", "name_ar": "مونستركات", "name_en": "Monstercat: Uncaged", "aliases": ["Monstercat"], "handle": "@MonstercatUncaged", "channel_id": "UCJ6td3C9QlPO9O_J5dF4ZzA", "category": "EDM Label", "region": "CA", "match_mode": "always_block" },
+    { "name": "Trap Nation", "name_ar": "تراب نيشن", "name_en": "Trap Nation", "aliases": ["Trap Nation"], "handle": "@TrapNation", "channel_id": "UCa10nxShhzNrCE1o2ZOPztg", "category": "EDM/Trap Promotion", "region": "US", "match_mode": "always_block" },
+    { "name": "Lofi Girl", "name_ar": "لوفي جيرل", "name_en": "Lofi Girl", "aliases": ["Lofi Girl"], "handle": "", "channel_id": "UCrOw0E3-URvN_y54hX9Jg6Q", "category": "Non-Singer Lo-fi Music Channel", "region": "FR", "match_mode": "always_block" },
+    { "name": "Two Steps from Hell", "name_ar": "تو ستيبس فروم هيل", "name_en": "Two Steps from Hell", "aliases": ["Two Steps From Hell"], "handle": "@TwoStepsFromHell", "channel_id": "UC3swwxiALG5c0Tvom83tPGg", "category": "Orchestral/Trailer Music", "region": "US", "match_mode": "always_block" },
+    { "name": "Hans Zimmer", "name_ar": "هانز زيمر", "name_en": "Hans Zimmer", "aliases": ["Hans Zimmer"], "handle": "@HansZimmer", "channel_id": "UCJeBQabyLa_FvMxb6G67lkw", "category": "Film Score Composer", "region": "DE/US", "match_mode": "always_block" },
+    { "name": "netd müzik", "name_ar": "نت د ميوزك التركية", "name_en": "netd müzik", "aliases": ["netd", "netdmuzik"], "handle": "@netdmuzik", "channel_id": "UCR5wZcXtOUka8jTA57flzMg", "category": "Turkish Music Network", "region": "TR", "match_mode": "always_block" },
+    { "name": "Radio Javan", "name_ar": "راديو جوان", "name_en": "Radio Javan", "aliases": ["RadioJavan"], "handle": "@RadioJavan", "channel_id": "UCVjt1H4u5z3Ya7_hxHGus6w", "category": "Persian Music Network", "region": "IR/US", "match_mode": "always_block" },
+    { "name": "T-Series", "name_ar": "تي سيريز", "name_en": "T-Series", "aliases": ["T-Series"], "handle": "@tseries", "channel_id": "UCq-Fj5jknLsUf-MWSy4_brA", "category": "Indian Music Label", "region": "IN", "match_mode": "always_block" },
+    { "name": "Zee Music Company", "name_ar": "زي ميوزك", "name_en": "Zee Music Company", "aliases": ["Zee Music Company"], "handle": "@zeemusiccompany", "channel_id": "UCFFbwnve3yF62-tVXkTyHqg", "category": "Indian Music Label", "region": "IN", "match_mode": "always_block" },
+    { "name": "YRF (Yash Raj Films)", "name_ar": "ياش راج فيلمز", "name_en": "YRF (Yash Raj Films)", "aliases": ["YRF"], "handle": "@yrf", "channel_id": "UCbTLwN10NoCU4WDzLf1JMOA", "category": "Indian Film & Music Label", "region": "IN", "match_mode": "always_block" },
+    { "name": "HYBE LABELS", "name_ar": "هايب لابلز", "name_en": "HYBE LABELS", "aliases": ["HYBE LABELS"], "handle": "@HYBELABELS", "channel_id": "UC3IZKseVpdzPSBaWxBxundA", "category": "K-Pop Label", "region": "KR", "match_mode": "always_block" },
+    { "name": "SMTOWN", "name_ar": "إس إم تاون", "name_en": "SMTOWN", "aliases": ["SMTOWN"], "handle": "@SMTOWN", "channel_id": "UCEf_Bc-KVd7onSeifS3py9g", "category": "K-Pop Label", "region": "KR", "match_mode": "always_block" },
+    { "name": "YG Entertainment", "name_ar": "واي جي إنترتينمنت", "name_en": "YG Entertainment", "aliases": ["YG Entertainment"], "handle": "@YGEntertainment", "channel_id": "UCQi67q4kGdmnJaHzXSlc2ug", "category": "K-Pop Label", "region": "KR", "match_mode": "always_block" },
+    { "name": "JYP Entertainment", "name_ar": "جي واي بي إنترتينمنت", "name_en": "JYP Entertainment", "aliases": ["JYP Entertainment"], "handle": "@JYPEntertainment", "channel_id": "UCaO6TYtlC8U5ttz62hTrZgg", "category": "K-Pop Label", "region": "KR", "match_mode": "always_block" },
+    { "name": "1theK", "name_ar": "وان ذا كيه", "name_en": "1theK", "aliases": ["원더케이"], "handle": "@1theK", "channel_id": "UCweOkPb1wVVH0Q0Tlj4a5Pw", "category": "K-Pop Distributor", "region": "KR", "match_mode": "always_block" },
+    { "name": "Taylor Swift", "name_ar": "تايلور سويفت", "name_en": "Taylor Swift", "aliases": ["Taylor Swift"], "handle": "@TaylorSwift", "channel_id": "UCqECaJ8Gagnn7YCbPEzWH6g", "category": "Global Pop Singer", "region": "US", "match_mode": "always_block" },
+    { "name": "Taylor Swift Vault", "name_ar": "تايلور سويفت (قناة ثانية)", "name_en": "Taylor Swift Vault", "aliases": ["Taylor Swift"], "handle": "", "channel_id": "UCANLZYMidaCbLQFWXBC95Jg", "category": "Global Pop Singer", "region": "US", "match_mode": "always_block" },
+    { "name": "The Weeknd", "name_ar": "ذا ويكند", "name_en": "The Weeknd", "aliases": ["The Weeknd"], "handle": "@TheWeeknd", "channel_id": "UC0WP5P-ufpRfjbNrmOWwLBQ", "category": "Global R&B/Pop Singer", "region": "CA", "match_mode": "always_block" },
+    { "name": "Adele", "name_ar": "أديل", "name_en": "Adele", "aliases": ["Adele"], "handle": "@Adele", "channel_id": "UCsRM0YB_dabtEPGPTKo-gcw", "category": "Global Pop Singer", "region": "UK", "match_mode": "always_block" },
+    { "name": "Eminem", "name_ar": "إيمينيم", "name_en": "Eminem", "aliases": ["Eminem"], "handle": "@eminem", "channel_id": "UCfM3zsQsOnfWNUppiycmBuw", "category": "Global Rapper", "region": "US", "match_mode": "always_block" },
+    { "name": "Drake", "name_ar": "دريك", "name_en": "Drake", "aliases": ["Drake"], "handle": "@DrakeOfficial", "channel_id": "UCByOQJjav0CUDwxCk-jVNRQ", "category": "Global Rapper", "region": "CA", "match_mode": "always_block" },
+    { "name": "Justin Bieber", "name_ar": "جاستن بيبر", "name_en": "Justin Bieber", "aliases": ["JustinBieberVEVO"], "handle": "@justinbieber", "channel_id": "UCHkj014U2CQ2Nv0UZeYpE_A", "category": "Global Pop Singer", "region": "CA", "match_mode": "always_block" },
+    { "name": "Ariana Grande", "name_ar": "أريانا غراندي", "name_en": "Ariana Grande", "aliases": ["Ariana Grande"], "handle": "@ArianaGrande", "channel_id": "UC9CoOnJkIBMdeijd9qYoT_g", "category": "Global Pop Singer", "region": "US", "match_mode": "always_block" },
+    { "name": "Ed Sheeran", "name_ar": "إد شيران", "name_en": "Ed Sheeran", "aliases": ["Ed Sheeran"], "handle": "@EdSheeran", "channel_id": "UC0C-w0YjGpqDXGB8IHb662A", "category": "Global Pop Singer", "region": "UK", "match_mode": "always_block" },
+    { "name": "Billie Eilish", "name_ar": "بيلي إيليش", "name_en": "Billie Eilish", "aliases": ["Billie Eilish"], "handle": "@BillieEilish", "channel_id": "UCiGm_E4ZwYSHV3bcW1pnSeQ", "category": "Global Pop Singer", "region": "US", "match_mode": "always_block" },
+    { "name": "Bad Bunny", "name_ar": "باد باني", "name_en": "Bad Bunny", "aliases": ["Bad Bunny"], "handle": "@BadBunnyPR", "channel_id": "UCmBA_wu8xGg1OfOkfW13Q0Q", "category": "Latin/Reggaeton Singer", "region": "PR", "match_mode": "always_block" },
+    { "name": "BLACKPINK", "name_ar": "بلاك بينك", "name_en": "BLACKPINK", "aliases": ["BLACKPINK"], "handle": "@BLACKPINK", "channel_id": "UCOmHUn--16B90oW2L6FRR3A", "category": "K-Pop Group", "region": "KR", "match_mode": "always_block" },
+    { "name": "JENNIE", "name_ar": "جيني (بلاك بينك)", "name_en": "JENNIE (BLACKPINK)", "aliases": ["제니(BLACKPINK)"], "handle": "", "channel_id": "UCNYi_zGmR519r5gYdOKLTjQ", "category": "K-Pop Singer", "region": "KR", "match_mode": "always_block" },
+    { "name": "BTS (BANGTANTV)", "name_ar": "بي تي إس", "name_en": "BTS (BANGTANTV)", "aliases": ["BANGTANTV", "BTS"], "handle": "@BTS", "channel_id": "UCLkAepWjdylmXSltofFvsYQ", "category": "K-Pop Group", "region": "KR", "match_mode": "always_block" },
+    { "name": "Alan Walker", "name_ar": "آلان ووكر", "name_en": "Alan Walker", "aliases": ["Alan Walker"], "handle": "@AlanWalkerMusic", "channel_id": "UCJrOtniJ0-NWz37R30urifQ", "category": "EDM DJ/Producer", "region": "NO", "match_mode": "always_block" },
+    { "name": "Marshmello", "name_ar": "مارشميلو", "name_en": "Marshmello", "aliases": ["Marshmello"], "handle": "@marshmello", "channel_id": "UCEdvpU2pFRCVqU6yIPyTpMQ", "category": "EDM DJ/Producer", "region": "US", "match_mode": "always_block" },
+    { "name": "Rihanna", "name_ar": "ريهانا", "name_en": "Rihanna", "aliases": ["rihanna"], "handle": "@rihanna", "channel_id": "UCcgqSM4YEo5vVQpqwN-MaNw", "category": "Global Pop Singer", "region": "BB", "match_mode": "always_block" },
+    { "name": "Imagine Dragons - Topic", "name_ar": "إيماجن دراغونز", "name_en": "Imagine Dragons - Topic", "aliases": ["Imagine Dragons"], "handle": "@ImagineDragons", "channel_id": "UC0aXrjVxG5pZr99v77wZdPQ", "category": "Rock Band (Topic)", "region": "US", "match_mode": "always_block" },
+    { "name": "Beyoncé", "name_ar": "بيونسيه", "name_en": "Beyoncé", "aliases": ["Beyoncé"], "handle": "@beyonce", "channel_id": "UCuHzBCaKmtaLcRAOoazhCPA", "category": "Global Pop/R&B Singer", "region": "US", "match_mode": "always_block" },
+    { "name": "Coldplay", "name_ar": "كولدبلاي", "name_en": "Coldplay", "aliases": ["Coldplay"], "handle": "@coldplay", "channel_id": "UCDPM_n1atn2ijUwHd0NNRQw", "category": "Rock/Pop Band", "region": "UK", "match_mode": "always_block" },
+    { "name": "Linkin Park", "name_ar": "لينكين بارك", "name_en": "Linkin Park", "aliases": ["Linkin Park"], "handle": "@LinkinPark", "channel_id": "UCZU9T1ceaOgwfLRq7OKFU4Q", "category": "Rock Band", "region": "US", "match_mode": "always_block" },
+    { "name": "Shakira", "name_ar": "شاكيرا", "name_en": "Shakira", "aliases": ["Shakira"], "handle": "@Shakira", "channel_id": "UCYLNGLIzMhRTi6ZOLjAPSmw", "category": "Latin/Global Pop Singer", "region": "CO", "match_mode": "always_block" },
+    { "name": "Topic", "name_ar": "توبيك (دي جي)", "name_en": "Topic", "aliases": ["Tobias Topic", "TopicMusicTV"], "handle": "@TopicMusicTV", "channel_id": "UCa11JO6WBzyxUV4fOPczfFw", "category": "EDM DJ/Producer", "region": "DE", "match_mode": "always_block" },
+    { "name": "Shreya Ghoshal", "name_ar": "شريا غوشال", "name_en": "Shreya Ghoshal", "aliases": ["Shreya Ghoshal"], "handle": "", "channel_id": "UCcL78rRNuUQ8t7Dx4CLmRqA", "category": "Indian Playback Singer", "region": "IN", "match_mode": "always_block" },
+    { "name": "Benson Boone", "name_ar": "بنسون بون", "name_en": "Benson Boone", "aliases": ["Benson Boone"], "handle": "", "channel_id": "UCvILah8hAWYhYOmAG3ZjvBA", "category": "Global Pop Singer", "region": "US", "match_mode": "always_block" },
+    { "name": "Mazzika", "name_ar": "مزيكا", "name_en": "Mazzika", "aliases": ["مزيكا"], "handle": "@Mazzika", "channel_id": "", "category": "Arabic Music Label", "region": "EG", "match_mode": "always_block" },
+    { "name": "Nogoum FM", "name_ar": "نجوم إف إم", "name_en": "Nogoum FM", "aliases": ["نجوم اف ام", "NogoumFM"], "handle": "@NogoumFM", "channel_id": "", "category": "Arabic Music Radio", "region": "EG", "match_mode": "always_block" },
+    { "name": "Melody Hits", "name_ar": "ميلودي هيتس", "name_en": "Melody Hits", "aliases": ["MelodyHits"], "handle": "@MelodyHits", "channel_id": "", "category": "Arabic Music Label", "region": "EG/Pan-Arab", "match_mode": "always_block" },
+    { "name": "100Copies Music", "name_ar": "100 كوبيز", "name_en": "100Copies Music", "aliases": ["100CopiesMusic"], "handle": "@100CopiesMusic", "channel_id": "", "category": "Arabic Music Label", "region": "EG", "match_mode": "always_block" },
+    { "name": "Mahraganat Official", "name_ar": "مهرجانات أوفيشال", "name_en": "Mahraganat Official", "aliases": ["Mahraganat"], "handle": "@Mahraganat", "channel_id": "", "category": "Mahraganat", "region": "EG", "match_mode": "always_block" },
+    { "name": "NoCopyrightSounds", "name_ar": "نوكوبيرايت ساوندز", "name_en": "NoCopyrightSounds", "aliases": ["NoCopyrightSounds"], "handle": "@nocopyrightsounds", "channel_id": "", "category": "EDM Label", "region": "UK", "match_mode": "always_block" },
+    { "name": "Fadl Shaker", "name_ar": "فضل شاكر", "name_en": "Fadl Shaker", "aliases": ["محمد فضل شاكر", "Mohamed Fadl Shaker"], "handle": "", "channel_id": "", "category": "Arabic Singer (Active 2026)", "region": "LB", "match_mode": "always_block" },
+    { "name": "Akon", "name_ar": "إيكون", "name_en": "Akon", "aliases": ["Akon"], "handle": "", "channel_id": "", "category": "Global Rapper/Singer (Active; Exception: @islamchanneltv Quran clip)", "region": "US/SN", "match_mode": "always_block" },
+    { "name": "Marwan Pablo", "name_ar": "مروان بابلو", "name_en": "Marwan Pablo", "aliases": ["مروان بابلو"], "handle": "@MarwanPablo", "channel_id": "", "category": "Arabic Rap", "region": "EG", "match_mode": "always_block" },
+    { "name": "Hassan Shakosh", "name_ar": "حسن شاكوش", "name_en": "Hassan Shakosh", "aliases": ["حسن شاكوش"], "handle": "@HassanShakosh", "channel_id": "", "category": "Mahraganat", "region": "EG", "match_mode": "always_block" },
+    { "name": "Hamo Bika", "name_ar": "حمو بيكا", "name_en": "Hamo Bika", "aliases": ["حمو بيكا"], "handle": "@HamoBika", "channel_id": "", "channel_id_note": "lookup_via_api", "category": "Mahraganat", "region": "EG", "match_mode": "always_block" },
+    { "name": "Essam Sasa", "name_ar": "عصام صاصا", "name_en": "Essam Sasa", "aliases": ["عصام صاصا"], "handle": "@EssamSasa", "channel_id": "", "category": "Mahraganat", "region": "EG", "match_mode": "always_block" },
+    { "name": "Omar Kamal", "name_ar": "عمر كمال", "name_en": "Omar Kamal", "aliases": ["عمر كمال"], "handle": "@OmarKamal", "channel_id": "", "category": "Mahraganat", "region": "EG", "match_mode": "always_block" },
+    { "name": "Ahmed Sheba", "name_ar": "أحمد شيبة", "name_en": "Ahmed Sheba", "aliases": ["أحمد شيبه"], "handle": "", "channel_id": "", "category": "Arabic Shaabi Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Abdel Baset Hamouda", "name_ar": "عبد الباسط حمودة", "name_en": "Abdel Baset Hamouda", "aliases": ["عبدالباسط حمودة"], "handle": "", "channel_id": "", "category": "Arabic Shaabi Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Mahmoud El Leithy", "name_ar": "محمود الليثي", "name_en": "Mahmoud El Leithy", "aliases": ["محمود الليثى"], "handle": "", "channel_id": "", "category": "Arabic Shaabi Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Saad El Soghayar", "name_ar": "سعد الصغير", "name_en": "Saad El Soghayar", "aliases": ["سعد الصغير"], "handle": "", "channel_id": "", "category": "Arabic Shaabi Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Umm Kulthum", "name_ar": "أم كلثوم", "name_en": "Umm Kulthum", "aliases": ["ام كلثوم"], "handle": "", "channel_id": "", "category": "Arabic Classical Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Abdel Halim Hafez", "name_ar": "عبد الحليم حافظ", "name_en": "Abdel Halim Hafez", "aliases": ["العندليب الأسمر", "عبدالحليم حافظ"], "handle": "", "channel_id": "", "category": "Arabic Classical Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Fairuz", "name_ar": "فيروز", "name_en": "Fairuz", "aliases": ["فيروز"], "handle": "", "channel_id": "", "category": "Arabic Classical Singer", "region": "LB", "match_mode": "always_block" },
+    { "name": "Warda Al-Jazairia", "name_ar": "وردة الجزائرية", "name_en": "Warda Al-Jazairia", "aliases": ["وردة الجزائرية"], "handle": "", "channel_id": "", "category": "Arabic Classical Singer", "region": "DZ/EG", "match_mode": "always_block" },
+    { "name": "Mohammed Abdu", "name_ar": "محمد عبده", "name_en": "Mohammed Abdu", "aliases": ["فنان العرب محمد عبده"], "handle": "", "channel_id": "", "category": "Arabic Singer", "region": "SA", "match_mode": "always_block" },
+    { "name": "Bahaa Sultan", "name_ar": "بهاء سلطان", "name_en": "Bahaa Sultan", "aliases": ["بهاء سلطان"], "handle": "", "channel_id": "", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Ali El Haggar", "name_ar": "علي الحجار", "name_en": "Ali El Haggar", "aliases": ["على الحجار"], "handle": "", "channel_id": "", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Medhat Saleh", "name_ar": "مدحت صالح", "name_en": "Medhat Saleh", "aliases": ["مدحت صالح"], "handle": "", "channel_id": "", "category": "Arabic Singer", "region": "EG", "match_mode": "always_block" },
+    { "name": "Mohammed Assaf", "name_ar": "محمد عساف", "name_en": "Mohammed Assaf", "aliases": ["محمد عساف"], "handle": "", "channel_id": "", "category": "Arabic Singer", "region": "PS", "match_mode": "always_block" },
+    { "name": "Saregama Music", "name_ar": "ساريجاما الهندية", "name_en": "Saregama Music", "aliases": ["Saregama"], "handle": "", "channel_id": "", "category": "Indian Music Label", "region": "IN", "match_mode": "always_block" },
+    { "name": "Sony Music India", "name_ar": "سوني ميوزك الهندية", "name_en": "Sony Music India", "aliases": ["Sony Music India"], "handle": "", "channel_id": "", "category": "Indian Music Label", "region": "IN", "match_mode": "always_block" }
   ]
 }

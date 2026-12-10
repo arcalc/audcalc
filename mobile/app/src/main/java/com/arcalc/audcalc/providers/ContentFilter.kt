@@ -15,8 +15,8 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 data class BlocklistStatus(
-    val version: String = "3.0.0",
-    val blockedChannelCount: Int = 33,
+    val version: String = "3.1.0",
+    val blockedChannelCount: Int = 104,
     val keywordCount: Int = 90,
     val lastUpdated: String = "",
     val isSyncing: Boolean = false,
@@ -24,6 +24,13 @@ data class BlocklistStatus(
 ) {
     val channelCount: Int get() = blockedChannelCount
 }
+
+private data class ConditionalArtistRule(
+    val namesNormalized: Set<String>,
+    val positiveHints: Set<String>,
+    val negativeHints: Set<String>,
+    val requirePositiveQuranInTitle: Boolean
+)
 
 object ContentFilter {
 
@@ -34,6 +41,7 @@ object ContentFilter {
     private const val KEY_ETAG = "etag"
 
     private val opts = setOf(RegexOption.IGNORE_CASE)
+    private val tashkeelRegex = Regex("""[\u064B-\u065F\u0670]""")
 
     private val syncHttp = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
@@ -46,13 +54,28 @@ object ContentFilter {
 
     @Volatile private var dynamicKeywords: Set<String> = emptySet()
     @Volatile private var dynamicChannels: Set<String> = emptySet()
+    @Volatile private var dynamicWhitelist: Set<String> = emptySet()
+    @Volatile private var conditionalArtists: List<ConditionalArtistRule> = emptyList()
+    @Volatile private var neverBlockSingleNames: Set<String> = emptySet()
     @Volatile private var customBlockedTerms: Set<String> = emptySet()
 
     fun setCustomBlockedTerms(terms: List<String>) {
         customBlockedTerms = terms.mapNotNull { t ->
-            val clean = t.trim().lowercase()
+            val clean = normalizeForMatch(t)
             clean.takeIf { it.isNotEmpty() }
         }.toSet()
+    }
+
+    private fun normalizeForMatch(input: String): String {
+        return input
+            .replace(tashkeelRegex, "")
+            .replace('أ', 'ا')
+            .replace('إ', 'ا')
+            .replace('آ', 'ا')
+            .replace('ى', 'ي')
+            .replace('ة', 'ه')
+            .trim()
+            .lowercase()
     }
 
     private val builtInChannels = setOf(
@@ -144,8 +167,32 @@ object ContentFilter {
 
     private fun parseAndApplyJson(raw: String) {
         val root = JSONObject(raw)
-        val version = root.optString("version", "3.0.0")
+        val version = root.optString("version", "3.1.0")
         val updatedAt = root.optString("updated_at", "")
+
+        val neverSingle = HashSet<String>()
+        val rulesObj = root.optJSONObject("matching_priority_rules")
+        val neverArr = rulesObj?.optJSONArray("never_block_single_first_names")
+        if (neverArr != null) {
+            for (i in 0 until neverArr.length()) {
+                val n = normalizeForMatch(neverArr.optString(i))
+                if (n.isNotEmpty()) neverSingle.add(n)
+            }
+        }
+
+        val wlSet = HashSet<String>()
+        val wlObj = root.optJSONObject("safe_whitelist_keywords")
+        if (wlObj != null) {
+            val langs = wlObj.keys()
+            while (langs.hasNext()) {
+                val arr = wlObj.optJSONArray(langs.next()) ?: continue
+                for (i in 0 until arr.length()) {
+                    val w = normalizeForMatch(arr.optString(i))
+                    if (w.length >= 2) wlSet.add(w)
+                }
+            }
+        }
+
         val kwSet = HashSet<String>()
         val kwObj = root.optJSONObject("blocked_keywords_multilingual")
         if (kwObj != null) {
@@ -153,46 +200,133 @@ object ContentFilter {
             while (langs.hasNext()) {
                 val arr = kwObj.optJSONArray(langs.next()) ?: continue
                 for (i in 0 until arr.length()) {
-                    val kw = arr.optString(i).trim().lowercase()
+                    val kw = normalizeForMatch(arr.optString(i))
                     if (kw.length >= 2) kwSet.add(kw)
                 }
             }
         }
-        val chSet = HashSet<String>()
-        val chArr = root.optJSONArray("blocked_channels")
-        if (chArr != null) {
-            for (i in 0 until chArr.length()) {
-                val o = chArr.optJSONObject(i) ?: continue
-                val name = o.optString("name").trim().lowercase()
-                val handle = o.optString("handle").trim().lowercase()
-                val cid = o.optString("channel_id").trim().lowercase()
-                if (name.isNotBlank()) chSet.add(name)
-                if (handle.isNotBlank()) chSet.add(handle)
-                if (cid.isNotBlank()) chSet.add(cid)
+
+        val condList = mutableListOf<ConditionalArtistRule>()
+        val condArr = root.optJSONArray("conditional_quran_only_artists")
+        if (condArr != null) {
+            for (i in 0 until condArr.length()) {
+                val o = condArr.optJSONObject(i) ?: continue
+                val names = HashSet<String>()
+                listOf(o.optString("name_ar"), o.optString("name_en")).forEach { nm ->
+                    val norm = normalizeForMatch(nm)
+                    if (norm.length >= 2 && !neverSingle.contains(norm)) names.add(norm)
+                }
+                val aliases = o.optJSONArray("aliases")
+                if (aliases != null) {
+                    for (j in 0 until aliases.length()) {
+                        val norm = normalizeForMatch(aliases.optString(j))
+                        if (norm.length >= 2 && !neverSingle.contains(norm)) names.add(norm)
+                    }
+                }
+                val pos = HashSet<String>()
+                o.optJSONArray("positive_quran_hints")?.let { arr ->
+                    for (j in 0 until arr.length()) {
+                        val h = normalizeForMatch(arr.optString(j))
+                        if (h.isNotEmpty()) pos.add(h)
+                    }
+                }
+                val neg = HashSet<String>()
+                o.optJSONArray("negative_music_hints")?.let { arr ->
+                    for (j in 0 until arr.length()) {
+                        val h = normalizeForMatch(arr.optString(j))
+                        if (h.isNotEmpty()) neg.add(h)
+                    }
+                }
+                if (names.isNotEmpty()) {
+                    condList.add(
+                        ConditionalArtistRule(
+                            namesNormalized = names,
+                            positiveHints = pos,
+                            negativeHints = neg,
+                            requirePositiveQuranInTitle = o.optBoolean("require_positive_quran_in_title", true)
+                        )
+                    )
+                }
             }
         }
+
+        val chSet = HashSet<String>()
+        var channelEntries = 0
+        val chArr = root.optJSONArray("blocked_channels")
+        if (chArr != null) {
+            channelEntries = chArr.length()
+            for (i in 0 until chArr.length()) {
+                val o = chArr.optJSONObject(i) ?: continue
+                val candidates = mutableListOf(
+                    o.optString("name"),
+                    o.optString("name_ar"),
+                    o.optString("name_en"),
+                    o.optString("handle"),
+                    o.optString("channel_id")
+                )
+                o.optJSONArray("aliases")?.let { arr ->
+                    for (j in 0 until arr.length()) candidates.add(arr.optString(j))
+                }
+                for (rawVal in candidates) {
+                    val norm = normalizeForMatch(rawVal)
+                    if (norm.length >= 2 && !neverSingle.contains(norm)) {
+                        chSet.add(norm)
+                    }
+                }
+            }
+        }
+
+        neverBlockSingleNames = neverSingle
+        dynamicWhitelist = wlSet
         dynamicKeywords = kwSet
+        conditionalArtists = condList
         dynamicChannels = chSet
+
         _status.value = _status.value.copy(
             version = version,
-            blockedChannelCount = (builtInChannels + chSet).size,
+            blockedChannelCount = maxOf(channelEntries, builtInChannels.size),
             keywordCount = kwSet.size.coerceAtLeast(90),
             lastUpdated = updatedAt,
             lastError = ""
         )
     }
 
+    private fun evaluateConditionalArtist(title: String, artist: String, album: String, category: String): Boolean? {
+        val rules = conditionalArtists
+        if (rules.isEmpty()) return null
+        val artistNorm = normalizeForMatch(artist)
+        val combinedNorm = normalizeForMatch("$title $album $category")
+        val fullNorm = "$artistNorm $combinedNorm"
+        for (rule in rules) {
+            val matchedArtist = rule.namesNormalized.any { name ->
+                artistNorm == name || artistNorm.contains(name) || combinedNorm.contains(name)
+            }
+            if (!matchedArtist) continue
+            if (rule.negativeHints.any { fullNorm.contains(it) }) return true
+            if (musicIndicators.containsMatchIn(combinedNorm) || musicWords.containsMatchIn(combinedNorm)) return true
+            if (rule.requirePositiveQuranInTitle) {
+                val hasQuran = rule.positiveHints.any { combinedNorm.contains(it) } ||
+                    safeNonMusic.containsMatchIn(title)
+                return !hasQuran
+            }
+            return false
+        }
+        return null
+    }
+
     private fun matchesBlockedChannel(artistOrChannel: String): Boolean {
-        val norm = artistOrChannel.trim().lowercase()
-        if (norm.isEmpty()) return false
+        val norm = normalizeForMatch(artistOrChannel)
+        if (norm.isEmpty() || neverBlockSingleNames.contains(norm)) return false
         val allChannels = builtInChannels + dynamicChannels + customBlockedTerms
-        return allChannels.any { ch -> norm == ch || norm.contains(ch) }
+        return allChannels.any { ch ->
+            !neverBlockSingleNames.contains(ch) && (norm == ch || norm.contains(ch))
+        }
     }
 
     private fun matchesDynamicKeyword(text: String): Boolean {
         val kws = dynamicKeywords + customBlockedTerms
         if (kws.isEmpty()) return false
-        val lower = text.lowercase()
+        val lower = normalizeForMatch(text)
         return kws.any { kw ->
             if (kw.all { it.isLetterOrDigit() && it.code < 128 }) {
                 Regex("""\b${Regex.escape(kw)}\b""", opts).containsMatchIn(lower)
@@ -202,11 +336,17 @@ object ContentFilter {
         }
     }
 
+    private fun matchesSafeWhitelist(text: String): Boolean {
+        if (safeNonMusic.containsMatchIn(text)) return true
+        val norm = normalizeForMatch(text)
+        return dynamicWhitelist.any { norm.contains(it) }
+    }
+
     fun isMusicQuery(query: String): Boolean {
         val q = query.trim()
         if (q.isEmpty()) return false
         if (withoutMusic.containsMatchIn(q)) return false
-        if (safeNonMusic.containsMatchIn(q) && !mahraganat.containsMatchIn(q) && !musicWords.containsMatchIn(q)) {
+        if (matchesSafeWhitelist(q) && !mahraganat.containsMatchIn(q) && !musicWords.containsMatchIn(q)) {
             return false
         }
         if (mahraganat.containsMatchIn(q)) return true
@@ -221,7 +361,12 @@ object ContentFilter {
         val combined = "${track.title} ${track.album} ${track.artist} ${track.category}"
         if (withoutMusic.containsMatchIn(combined)) return false
         if (mahraganat.containsMatchIn(combined)) return true
-        if (safeNonMusic.containsMatchIn(track.title) || safeNonMusic.containsMatchIn(track.category)) {
+
+        evaluateConditionalArtist(track.title, track.artist, track.album, track.category)?.let { blocked ->
+            return blocked
+        }
+
+        if (matchesSafeWhitelist(track.title) || matchesSafeWhitelist(track.category)) {
             if (!musicIndicators.containsMatchIn(track.title) &&
                 !musicWords.containsMatchIn(track.title) &&
                 !mahraganat.containsMatchIn(track.title)
