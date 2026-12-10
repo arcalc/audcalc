@@ -22,6 +22,7 @@ import com.arcalc.audcalc.model.RepeatMode
 import com.arcalc.audcalc.model.Source
 import com.arcalc.audcalc.model.StreamInfo
 import com.arcalc.audcalc.model.Track
+import com.arcalc.audcalc.providers.ArtworkResolver
 import com.arcalc.audcalc.providers.ContentFilter
 import com.arcalc.audcalc.providers.StreamProviders
 import com.google.common.util.concurrent.ListenableFuture
@@ -433,8 +434,9 @@ class PlaybackController(
             .setArtist(track.artist.ifBlank { track.source.displayName })
             .setAlbumTitle(track.album)
             .apply {
-                if (track.coverUrl.isNotBlank()) {
-                    setArtworkUri(Uri.parse(track.coverUrl))
+                val hdCover = ArtworkResolver.upgradeArtworkUrl(track.coverUrl)
+                if (hdCover.isNotBlank()) {
+                    setArtworkUri(Uri.parse(hdCover))
                 }
             }
             .build()

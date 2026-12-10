@@ -82,8 +82,77 @@ class SettingsStore(context: Context) {
     private val _hideVideos = MutableStateFlow(prefs.getBoolean("hide_videos", false))
     val hideVideos: StateFlow<Boolean> = _hideVideos.asStateFlow()
 
+    private val _autoPlayOnSearch = MutableStateFlow(prefs.getBoolean("auto_play_on_search", true))
+    val autoPlayOnSearch: StateFlow<Boolean> = _autoPlayOnSearch.asStateFlow()
+
     private val _whatsNewSeenVersion = MutableStateFlow(prefs.getString("whats_new_seen", "") ?: "")
     val whatsNewSeenVersion: StateFlow<String> = _whatsNewSeenVersion.asStateFlow()
+
+    private val _themeMode = MutableStateFlow(prefs.getString("theme_mode", "system") ?: "system")
+    val themeMode: StateFlow<String> = _themeMode.asStateFlow()
+
+    private val _dynamicCoverTintEnabled = MutableStateFlow(prefs.getBoolean("dynamic_cover_tint", true))
+    val dynamicCoverTintEnabled: StateFlow<Boolean> = _dynamicCoverTintEnabled.asStateFlow()
+
+    private val _dynamicCoverTintIntensity = MutableStateFlow(prefs.getFloat("dynamic_cover_tint_intensity", 0.65f).coerceIn(0f, 1f))
+    val dynamicCoverTintIntensity: StateFlow<Float> = _dynamicCoverTintIntensity.asStateFlow()
+
+    private val _fontScaleMode = MutableStateFlow(prefs.getString("font_scale_mode", "normal") ?: "normal")
+    val fontScaleMode: StateFlow<String> = _fontScaleMode.asStateFlow()
+
+    private val _cornerStyle = MutableStateFlow(prefs.getString("corner_style", "rounded") ?: "rounded")
+    val cornerStyle: StateFlow<String> = _cornerStyle.asStateFlow()
+
+    private val _glassBlurEnabled = MutableStateFlow(prefs.getBoolean("glass_blur", true))
+    val glassBlurEnabled: StateFlow<Boolean> = _glassBlurEnabled.asStateFlow()
+
+    private val _miniPlayerStyle = MutableStateFlow(prefs.getString("mini_player_style", "docked") ?: "docked")
+    val miniPlayerStyle: StateFlow<String> = _miniPlayerStyle.asStateFlow()
+
+    private val _coverQualityMode = MutableStateFlow(prefs.getString("cover_quality_mode", "ultra_hd") ?: "ultra_hd")
+    val coverQualityMode: StateFlow<String> = _coverQualityMode.asStateFlow()
+
+    private val _seekSkipSeconds = MutableStateFlow(prefs.getInt("seek_skip_sec", 10).coerceIn(5, 30))
+    val seekSkipSeconds: StateFlow<Int> = _seekSkipSeconds.asStateFlow()
+
+    private val _autoResumePosition = MutableStateFlow(prefs.getBoolean("auto_resume_position", true))
+    val autoResumePosition: StateFlow<Boolean> = _autoResumePosition.asStateFlow()
+
+    private val _gaplessPlayback = MutableStateFlow(prefs.getBoolean("gapless_playback", true))
+    val gaplessPlayback: StateFlow<Boolean> = _gaplessPlayback.asStateFlow()
+
+    private val _keepScreenOn = MutableStateFlow(prefs.getBoolean("keep_screen_on", false))
+    val keepScreenOn: StateFlow<Boolean> = _keepScreenOn.asStateFlow()
+
+    private val _swipeGesturesEnabled = MutableStateFlow(prefs.getBoolean("swipe_gestures", true))
+    val swipeGesturesEnabled: StateFlow<Boolean> = _swipeGesturesEnabled.asStateFlow()
+
+    private val _eightDRotationSpeed = MutableStateFlow(prefs.getFloat("eight_d_speed", 1.0f).coerceIn(0.4f, 2.5f))
+    val eightDRotationSpeed: StateFlow<Float> = _eightDRotationSpeed.asStateFlow()
+
+    private val _bassBoostPercent = MutableStateFlow(prefs.getInt("bass_boost_pct", 0).coerceIn(0, 100))
+    val bassBoostPercent: StateFlow<Int> = _bassBoostPercent.asStateFlow()
+
+    private val _vocalClarityBoost = MutableStateFlow(prefs.getBoolean("vocal_clarity_boost", false))
+    val vocalClarityBoost: StateFlow<Boolean> = _vocalClarityBoost.asStateFlow()
+
+    private val _quranFontSizeSp = MutableStateFlow(prefs.getInt("quran_font_sp", 22).coerceIn(16, 34))
+    val quranFontSizeSp: StateFlow<Int> = _quranFontSizeSp.asStateFlow()
+
+    private val _showTafsirMuyassar = MutableStateFlow(prefs.getBoolean("show_tafsir_muyassar", true))
+    val showTafsirMuyassar: StateFlow<Boolean> = _showTafsirMuyassar.asStateFlow()
+
+    private val _showEnglishTranslation = MutableStateFlow(prefs.getBoolean("show_en_translation", true))
+    val showEnglishTranslation: StateFlow<Boolean> = _showEnglishTranslation.asStateFlow()
+
+    private val _autoScrollLyrics = MutableStateFlow(prefs.getBoolean("auto_scroll_lyrics", true))
+    val autoScrollLyrics: StateFlow<Boolean> = _autoScrollLyrics.asStateFlow()
+
+    private val _defaultDownloadFormat = MutableStateFlow(prefs.getString("default_dl_format", "m4a") ?: "m4a")
+    val defaultDownloadFormat: StateFlow<String> = _defaultDownloadFormat.asStateFlow()
+
+    private val _customBlockedTerms = MutableStateFlow(loadStringList("custom_blocked_terms"))
+    val customBlockedTerms: StateFlow<List<String>> = _customBlockedTerms.asStateFlow()
 
     fun setThemeId(id: String) {
         _themeId.value = id
@@ -167,9 +236,140 @@ class SettingsStore(context: Context) {
         prefs.edit().putBoolean("hide_videos", enabled).apply()
     }
 
+    fun setAutoPlayOnSearch(enabled: Boolean) {
+        _autoPlayOnSearch.value = enabled
+        prefs.edit().putBoolean("auto_play_on_search", enabled).apply()
+    }
+
     fun markWhatsNewSeen(version: String) {
         _whatsNewSeenVersion.value = version
         prefs.edit().putString("whats_new_seen", version).apply()
+    }
+
+    fun setThemeMode(mode: String) {
+        _themeMode.value = mode
+        prefs.edit().putString("theme_mode", mode).apply()
+    }
+
+    fun setDynamicCoverTintEnabled(enabled: Boolean) {
+        _dynamicCoverTintEnabled.value = enabled
+        prefs.edit().putBoolean("dynamic_cover_tint", enabled).apply()
+    }
+
+    fun setDynamicCoverTintIntensity(intensity: Float) {
+        val clamped = intensity.coerceIn(0f, 1f)
+        _dynamicCoverTintIntensity.value = clamped
+        prefs.edit().putFloat("dynamic_cover_tint_intensity", clamped).apply()
+    }
+
+    fun setFontScaleMode(mode: String) {
+        _fontScaleMode.value = mode
+        prefs.edit().putString("font_scale_mode", mode).apply()
+    }
+
+    fun setCornerStyle(style: String) {
+        _cornerStyle.value = style
+        prefs.edit().putString("corner_style", style).apply()
+    }
+
+    fun setGlassBlurEnabled(enabled: Boolean) {
+        _glassBlurEnabled.value = enabled
+        prefs.edit().putBoolean("glass_blur", enabled).apply()
+    }
+
+    fun setMiniPlayerStyle(style: String) {
+        _miniPlayerStyle.value = style
+        prefs.edit().putString("mini_player_style", style).apply()
+    }
+
+    fun setCoverQualityMode(mode: String) {
+        _coverQualityMode.value = mode
+        prefs.edit().putString("cover_quality_mode", mode).apply()
+    }
+
+    fun setSeekSkipSeconds(sec: Int) {
+        val clamped = sec.coerceIn(5, 30)
+        _seekSkipSeconds.value = clamped
+        prefs.edit().putInt("seek_skip_sec", clamped).apply()
+    }
+
+    fun setAutoResumePosition(enabled: Boolean) {
+        _autoResumePosition.value = enabled
+        prefs.edit().putBoolean("auto_resume_position", enabled).apply()
+    }
+
+    fun setGaplessPlayback(enabled: Boolean) {
+        _gaplessPlayback.value = enabled
+        prefs.edit().putBoolean("gapless_playback", enabled).apply()
+    }
+
+    fun setKeepScreenOn(enabled: Boolean) {
+        _keepScreenOn.value = enabled
+        prefs.edit().putBoolean("keep_screen_on", enabled).apply()
+    }
+
+    fun setSwipeGesturesEnabled(enabled: Boolean) {
+        _swipeGesturesEnabled.value = enabled
+        prefs.edit().putBoolean("swipe_gestures", enabled).apply()
+    }
+
+    fun setEightDRotationSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.4f, 2.5f)
+        _eightDRotationSpeed.value = clamped
+        prefs.edit().putFloat("eight_d_speed", clamped).apply()
+    }
+
+    fun setBassBoostPercent(pct: Int) {
+        val clamped = pct.coerceIn(0, 100)
+        _bassBoostPercent.value = clamped
+        prefs.edit().putInt("bass_boost_pct", clamped).apply()
+    }
+
+    fun setVocalClarityBoost(enabled: Boolean) {
+        _vocalClarityBoost.value = enabled
+        prefs.edit().putBoolean("vocal_clarity_boost", enabled).apply()
+    }
+
+    fun setQuranFontSizeSp(sp: Int) {
+        val clamped = sp.coerceIn(16, 34)
+        _quranFontSizeSp.value = clamped
+        prefs.edit().putInt("quran_font_sp", clamped).apply()
+    }
+
+    fun setShowTafsirMuyassar(enabled: Boolean) {
+        _showTafsirMuyassar.value = enabled
+        prefs.edit().putBoolean("show_tafsir_muyassar", enabled).apply()
+    }
+
+    fun setShowEnglishTranslation(enabled: Boolean) {
+        _showEnglishTranslation.value = enabled
+        prefs.edit().putBoolean("show_en_translation", enabled).apply()
+    }
+
+    fun setAutoScrollLyrics(enabled: Boolean) {
+        _autoScrollLyrics.value = enabled
+        prefs.edit().putBoolean("auto_scroll_lyrics", enabled).apply()
+    }
+
+    fun setDefaultDownloadFormat(fmt: String) {
+        _defaultDownloadFormat.value = fmt
+        prefs.edit().putString("default_dl_format", fmt).apply()
+    }
+
+    fun setCustomBlockedTerms(terms: List<String>) {
+        val clean = terms.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        _customBlockedTerms.value = clean
+        val arr = JSONArray()
+        clean.forEach { arr.put(it) }
+        prefs.edit().putString("custom_blocked_terms", arr.toString()).apply()
+    }
+
+    private fun loadStringList(key: String): List<String> {
+        val raw = prefs.getString(key, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            List(arr.length()) { i -> arr.optString(i).trim() }.filter { it.isNotEmpty() }
+        }.getOrDefault(emptyList())
     }
 
     private fun loadGains(): List<Double> {

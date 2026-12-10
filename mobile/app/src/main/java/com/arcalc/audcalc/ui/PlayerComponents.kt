@@ -67,12 +67,51 @@ import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.request.SuccessResult
+import coil.size.Size
+import androidx.compose.ui.graphics.FilterQuality
+import com.arcalc.audcalc.providers.ArtworkResolver
 import com.arcalc.audcalc.data.PlayerDesign
 import com.arcalc.audcalc.data.SpatialMode
 import com.arcalc.audcalc.model.RepeatMode
 import com.arcalc.audcalc.model.Track
 import com.arcalc.audcalc.player.EqAudioEngine
 import com.arcalc.audcalc.theme.ThemeManager
+
+@Composable
+fun HighResCoverImage(
+    url: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
+) {
+    val context = LocalContext.current
+    val chain = remember(url) { ArtworkResolver.getArtworkFallbackChain(url) }
+    var fallbackIdx by remember(url) { mutableIntStateOf(0) }
+    val activeUrl = chain.getOrNull(fallbackIdx).orEmpty()
+
+    if (activeUrl.isNotBlank()) {
+        val request = remember(activeUrl) {
+            ImageRequest.Builder(context)
+                .data(activeUrl)
+                .size(Size.ORIGINAL)
+                .allowHardware(false)
+                .crossfade(true)
+                .build()
+        }
+        AsyncImage(
+            model = request,
+            contentDescription = contentDescription,
+            modifier = modifier,
+            contentScale = contentScale,
+            filterQuality = FilterQuality.High,
+            onError = {
+                if (fallbackIdx < chain.lastIndex) {
+                    fallbackIdx++
+                }
+            }
+        )
+    }
+}
 
 fun formatTimeMs(ms: Long): String {
     val total = (ms / 1000L).coerceAtLeast(0L)
@@ -162,11 +201,10 @@ fun TrackItemCard(
                 contentAlignment = Alignment.Center
             ) {
                 if (track.coverUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = track.coverUrl,
+                    HighResCoverImage(
+                        url = track.coverUrl,
                         contentDescription = track.title,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        modifier = Modifier.fillMaxSize()
                     )
                 } else {
                     Icon(
@@ -398,11 +436,10 @@ fun MiniPlayerBar(
                     contentAlignment = Alignment.Center
                 ) {
                     if (track.coverUrl.isNotBlank()) {
-                        AsyncImage(
-                            model = track.coverUrl,
+                        HighResCoverImage(
+                            url = track.coverUrl,
                             contentDescription = track.title,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
+                            modifier = Modifier.fillMaxSize()
                         )
                     } else {
                         Icon(Icons.Default.GraphicEq, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -467,7 +504,7 @@ fun rememberCoverAccentColor(coverUrl: String, fallback: Color, isDark: Boolean)
         }
         val extracted = runCatching {
             val loader = ImageLoader(context)
-            val req = ImageRequest.Builder(context).data(coverUrl).allowHardware(false).build()
+            val req = ImageRequest.Builder(context).data(ArtworkResolver.upgradeArtworkUrl(coverUrl)).size(Size.ORIGINAL).allowHardware(false).build()
             val res = loader.execute(req)
             val bmp = (res as? SuccessResult)?.drawable?.toBitmap() ?: return@runCatching null
             val palette = Palette.from(bmp).generate()
@@ -519,6 +556,7 @@ fun NowPlayingDialog(
     val loopAMs by vm.playback.loopAMs.collectAsState()
     val loopBMs by vm.playback.loopBMs.collectAsState()
     val hideVideos by vm.settings.hideVideos.collectAsState()
+    val seekSkipSec by vm.settings.seekSkipSeconds.collectAsState()
 
     var showLyrics by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
@@ -706,17 +744,18 @@ fun NowPlayingDialog(
                                     val curPos = vm.playback.positionMs.value
                                     val curDur = vm.playback.durationMs.value
                                     val curPlaying = vm.playback.isPlaying.value
+                                    val skipMs = seekSkipSec * 1000L
                                     when {
                                         offset.x < w * 0.33f -> {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            vm.playback.seekTo((curPos - 10_000L).coerceAtLeast(0L))
-                                            stageGestureOverlay = "-10s"
+                                            vm.playback.seekTo((curPos - skipMs).coerceAtLeast(0L))
+                                            stageGestureOverlay = "-${seekSkipSec}s"
                                         }
                                         offset.x > w * 0.67f -> {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             val maxDur = if (curDur > 0L) curDur else Long.MAX_VALUE
-                                            vm.playback.seekTo((curPos + 10_000L).coerceAtMost(maxDur))
-                                            stageGestureOverlay = "+10s"
+                                            vm.playback.seekTo((curPos + skipMs).coerceAtMost(maxDur))
+                                            stageGestureOverlay = "+${seekSkipSec}s"
                                         }
                                         else -> {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -787,11 +826,10 @@ fun NowPlayingDialog(
                                     shadowElevation = 6.dp
                                 ) {
                                     if (activeTrack.coverUrl.isNotBlank()) {
-                                        AsyncImage(
-                                            model = activeTrack.coverUrl,
+                                        HighResCoverImage(
+                                            url = activeTrack.coverUrl,
                                             contentDescription = activeTrack.title,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop
+                                            modifier = Modifier.fillMaxSize()
                                         )
                                     } else {
                                         Box(Modifier.fillMaxSize().background(coverAccent.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
@@ -812,11 +850,10 @@ fun NowPlayingDialog(
                             ) {
                                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
                                     if (activeTrack.coverUrl.isNotBlank()) {
-                                        AsyncImage(
-                                            model = activeTrack.coverUrl,
+                                        HighResCoverImage(
+                                            url = activeTrack.coverUrl,
                                             contentDescription = activeTrack.title,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop
+                                            modifier = Modifier.fillMaxSize()
                                         )
                                     } else {
                                         Icon(Icons.Default.GraphicEq, null, Modifier.size(84.dp).align(Alignment.Center), tint = coverAccent)
@@ -849,11 +886,10 @@ fun NowPlayingDialog(
                                 }
                                 Surface(modifier = Modifier.size(112.dp), shape = CircleShape) {
                                     if (activeTrack.coverUrl.isNotBlank()) {
-                                        AsyncImage(
-                                            model = activeTrack.coverUrl,
+                                        HighResCoverImage(
+                                            url = activeTrack.coverUrl,
                                             contentDescription = activeTrack.title,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop
+                                            modifier = Modifier.fillMaxSize()
                                         )
                                     } else {
                                         Box(Modifier.fillMaxSize().background(coverAccent), contentAlignment = Alignment.Center) {
@@ -894,11 +930,10 @@ fun NowPlayingDialog(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             if (activeTrack.coverUrl.isNotBlank()) {
-                                                AsyncImage(
-                                                    model = activeTrack.coverUrl,
+                                                HighResCoverImage(
+                                                    url = activeTrack.coverUrl,
                                                     contentDescription = activeTrack.title,
-                                                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)),
-                                                    contentScale = ContentScale.Crop
+                                                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp))
                                                 )
                                                 Spacer(Modifier.width(8.dp))
                                             }
@@ -974,11 +1009,10 @@ fun NowPlayingDialog(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (activeTrack.coverUrl.isNotBlank()) {
-                                        AsyncImage(
-                                            model = activeTrack.coverUrl,
+                                        HighResCoverImage(
+                                            url = activeTrack.coverUrl,
                                             contentDescription = activeTrack.title,
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop
+                                            modifier = Modifier.fillMaxSize()
                                         )
                                         Box(
                                             modifier = Modifier
@@ -1378,11 +1412,10 @@ private fun VintageRadioCabinet(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     if (track.coverUrl.isNotBlank()) {
-                        AsyncImage(
-                            model = track.coverUrl,
+                        HighResCoverImage(
+                            url = track.coverUrl,
                             contentDescription = track.title,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
+                            modifier = Modifier.fillMaxSize()
                         )
                     } else {
                         Icon(

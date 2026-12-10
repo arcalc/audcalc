@@ -15,12 +15,15 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 data class BlocklistStatus(
-    val version: String = "3.0.0 (built-in)",
-    val channelCount: Int = 33,
+    val version: String = "3.0.0",
+    val blockedChannelCount: Int = 33,
     val keywordCount: Int = 90,
+    val lastUpdated: String = "",
     val isSyncing: Boolean = false,
     val lastError: String = ""
-)
+) {
+    val channelCount: Int get() = blockedChannelCount
+}
 
 object ContentFilter {
 
@@ -43,6 +46,14 @@ object ContentFilter {
 
     @Volatile private var dynamicKeywords: Set<String> = emptySet()
     @Volatile private var dynamicChannels: Set<String> = emptySet()
+    @Volatile private var customBlockedTerms: Set<String> = emptySet()
+
+    fun setCustomBlockedTerms(terms: List<String>) {
+        customBlockedTerms = terms.mapNotNull { t ->
+            val clean = t.trim().lowercase()
+            clean.takeIf { it.isNotEmpty() }
+        }.toSet()
+    }
 
     private val builtInChannels = setOf(
         "rotana", "mazzika", "nogoum fm", "nogoumfm", "melody hits", "100copies",
@@ -86,7 +97,7 @@ object ContentFilter {
                 parseAndApplyJson(file.readText())
             } else {
                 _status.value = _status.value.copy(
-                    channelCount = builtInChannels.size
+                    blockedChannelCount = builtInChannels.size
                 )
             }
         }
@@ -134,6 +145,7 @@ object ContentFilter {
     private fun parseAndApplyJson(raw: String) {
         val root = JSONObject(raw)
         val version = root.optString("version", "3.0.0")
+        val updatedAt = root.optString("updated_at", "")
         val kwSet = HashSet<String>()
         val kwObj = root.optJSONObject("blocked_keywords_multilingual")
         if (kwObj != null) {
@@ -163,8 +175,9 @@ object ContentFilter {
         dynamicChannels = chSet
         _status.value = _status.value.copy(
             version = version,
-            channelCount = (builtInChannels + chSet).size,
+            blockedChannelCount = (builtInChannels + chSet).size,
             keywordCount = kwSet.size.coerceAtLeast(90),
+            lastUpdated = updatedAt,
             lastError = ""
         )
     }
@@ -172,12 +185,12 @@ object ContentFilter {
     private fun matchesBlockedChannel(artistOrChannel: String): Boolean {
         val norm = artistOrChannel.trim().lowercase()
         if (norm.isEmpty()) return false
-        val allChannels = builtInChannels + dynamicChannels
+        val allChannels = builtInChannels + dynamicChannels + customBlockedTerms
         return allChannels.any { ch -> norm == ch || norm.contains(ch) }
     }
 
     private fun matchesDynamicKeyword(text: String): Boolean {
-        val kws = dynamicKeywords
+        val kws = dynamicKeywords + customBlockedTerms
         if (kws.isEmpty()) return false
         val lower = text.lowercase()
         return kws.any { kw ->

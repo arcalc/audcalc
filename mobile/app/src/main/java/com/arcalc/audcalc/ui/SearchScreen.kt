@@ -14,6 +14,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arcalc.audcalc.model.Source
 import com.arcalc.audcalc.model.Track
+import com.arcalc.audcalc.providers.SearchSuggestionsProvider
 
 @Composable
 fun SearchScreen(
@@ -39,7 +42,8 @@ fun SearchScreen(
     val history by vm.searchHistory.collectAsState()
     val currentTrack by vm.playback.currentTrack.collectAsState()
     val favUids by vm.favoriteUids.collectAsState()
-    val autoPlayOnSearch by vm.settings.autoPlayOnSearch.collectAsState()
+    val autoPlayOnSearch by vm.autoPlayOnSearch.collectAsState()
+    val suggestions by vm.searchSuggestions.collectAsState()
     val focusManager = LocalFocusManager.current
 
     val providerLabel = when (selectedFilter) {
@@ -194,11 +198,93 @@ fun SearchScreen(
                     }
                 }
             }
+            query.isNotBlank() && !hasSearched && suggestions.isNotEmpty() -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    items(suggestions, key = { it }) { suggestion ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 3.dp)
+                                .clickable {
+                                    focusManager.clearFocus()
+                                    vm.executeSearch(suggestion)
+                                },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.Search,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = suggestion,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                IconButton(
+                                    onClick = { vm.updateSearchQueryText(suggestion) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.NorthWest,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             query.isBlank() || !hasSearched -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(12.dp)
                 ) {
+                    item {
+                        val quickChips = remember(strings.isArabic) {
+                            SearchSuggestionsProvider.curatedQuickChips(strings.isArabic)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(bottom = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            quickChips.forEach { chip ->
+                                AssistChip(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        vm.executeSearch(chip)
+                                    },
+                                    label = { Text(chip, maxLines = 1, softWrap = false) },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.AutoAwesome,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
                     if (history.isNotEmpty()) {
                         item {
                             Row(

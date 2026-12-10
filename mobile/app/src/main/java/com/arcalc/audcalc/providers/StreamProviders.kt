@@ -311,7 +311,7 @@ class StreamProviders(
                                 category = cat,
                                 durationMs = parseColonDuration(runsText(vr.optJSONObject("lengthText"))),
                                 webUrl = "https://www.youtube.com/watch?v=$id",
-                                coverUrl = "https://i.ytimg.com/vi/$id/mqdefault.jpg",
+                                coverUrl = ArtworkResolver.upgradeArtworkUrl("https://i.ytimg.com/vi/$id/maxresdefault.jpg"),
                                 hasVideo = true
                             )
                         )
@@ -336,7 +336,7 @@ class StreamProviders(
                                 artist = artist,
                                 durationMs = dur,
                                 webUrl = "https://music.youtube.com/watch?v=$id",
-                                coverUrl = "https://i.ytimg.com/vi/$id/mqdefault.jpg",
+                                coverUrl = ArtworkResolver.upgradeArtworkUrl("https://i.ytimg.com/vi/$id/maxresdefault.jpg"),
                                 hasVideo = true
                             )
                         )
@@ -432,7 +432,7 @@ class StreamProviders(
                             artist = item.uploaderName.orEmpty().trim(),
                             durationMs = if (item.duration > 0L) item.duration * 1000L else 0L,
                             webUrl = url,
-                            coverUrl = item.thumbnails.firstOrNull()?.url.orEmpty(),
+                            coverUrl = ArtworkResolver.upgradeArtworkUrl(item.thumbnails.maxByOrNull { it.width * it.height }?.url ?: item.thumbnails.firstOrNull()?.url),
                             hasVideo = isYouTube
                         )
                     )
@@ -465,7 +465,7 @@ class StreamProviders(
                 if (title.isBlank() || webUrl.isBlank()) continue
                 val artist = o.optString("uploader").ifBlank { o.optString("channel") }.trim()
                 val durMs = (o.optDouble("duration", 0.0) * 1000.0).toLong().coerceAtLeast(0L)
-                val cover = o.optString("thumbnail").trim()
+                val cover = ArtworkResolver.upgradeArtworkUrl(o.optString("thumbnail").trim())
                 out.add(
                     Track(
                         id = id.ifBlank { "${source.key}_${abs(webUrl.hashCode())}" },
@@ -949,7 +949,7 @@ class StreamProviders(
                     category = o.optString("genre"),
                     durationMs = o.optLong("duration", 0L),
                     webUrl = perm,
-                    coverUrl = o.optString("artwork_url").replace("-large.", "-t500x500."),
+                    coverUrl = ArtworkResolver.upgradeArtworkUrl(o.optString("artwork_url")),
                     hasVideo = false
                 )
             )
@@ -1055,7 +1055,7 @@ class StreamProviders(
                             val it = items.getJSONObject(i)
                             val alb = it.optJSONObject("album")
                             val imgs = alb?.optJSONArray("images")
-                            val cover = if (imgs != null && imgs.length() > 0) imgs.getJSONObject(0).optString("url") else ""
+                            val cover = ArtworkResolver.upgradeArtworkUrl(if (imgs != null && imgs.length() > 0) imgs.getJSONObject(0).optString("url") else "")
                             val arts = it.optJSONArray("artists")
                             val artist = if (arts != null && arts.length() > 0) arts.getJSONObject(0).optString("name") else ""
                             out.add(
@@ -1096,7 +1096,7 @@ class StreamProviders(
                                 title = title,
                                 artist = o.optString("author_name").ifBlank { "Spotify" },
                                 webUrl = query.trim(),
-                                coverUrl = o.optString("thumbnail_url"),
+                                coverUrl = ArtworkResolver.upgradeArtworkUrl(o.optString("thumbnail_url")),
                                 hasVideo = false
                             )
                         )
@@ -1137,7 +1137,7 @@ class StreamProviders(
                                     album = o.optString("collectionName").trim(),
                                     category = o.optString("primaryGenreName").trim(),
                                     durationMs = o.optLong("trackTimeMillis", 0L),
-                                    coverUrl = o.optString("artworkUrl100").replace("100x100bb", "600x600bb"),
+                                    coverUrl = ArtworkResolver.upgradeArtworkUrl(o.optString("artworkUrl100")),
                                     webUrl = "https://open.spotify.com/search/${URLEncoder.encode(title, "UTF-8")}",
                                     hasVideo = false
                                 )
@@ -1168,7 +1168,8 @@ class StreamProviders(
                             if (tid <= 0L || title.isBlank()) continue
                             val artist = o.optJSONObject("artist")?.optString("name").orEmpty().trim()
                             val album = o.optJSONObject("album")?.optString("title").orEmpty().trim()
-                            val cover = o.optJSONObject("album")?.optString("cover_big").orEmpty()
+                            val albObj = o.optJSONObject("album")
+                            val cover = ArtworkResolver.upgradeArtworkUrl(albObj?.optString("cover_xl").orEmpty().ifBlank { albObj?.optString("cover_big").orEmpty() })
                             out.add(
                                 Track(
                                     id = "sp_dz_$tid",

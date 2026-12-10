@@ -23,6 +23,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.arcalc.audcalc.providers.BlocklistStatus
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,7 +72,7 @@ fun SettingsScreen(
     val playerDesign by vm.settings.playerDesign.collectAsState()
     val crossfadeSec by vm.settings.crossfadeSec.collectAsState()
     val loudnessNorm by vm.settings.loudnessNorm.collectAsState()
-    val autoPlayOnSearch by vm.settings.autoPlayOnSearch.collectAsState()
+    val autoPlayOnSearch by vm.autoPlayOnSearch.collectAsState()
     val blocklistStatus by vm.blocklistStatus.collectAsState()
     val isSyncingBlocklist by vm.isSyncingBlocklist.collectAsState()
     val updateStatus by vm.updateStatus.collectAsState()
@@ -417,6 +420,8 @@ fun SettingsScreen(
                 }
             }
         }
+
+        CustomizationSection(vm = vm, strings = strings)
 
         // Backup & Restore (.audcalc-backup.json)
         Card(modifier = Modifier.fillMaxWidth()) {

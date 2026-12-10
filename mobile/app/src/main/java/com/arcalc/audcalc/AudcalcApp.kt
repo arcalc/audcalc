@@ -2,6 +2,11 @@ package com.arcalc.audcalc
 
 import android.app.Application
 import android.content.Intent
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
+import coil.memory.MemoryCache
+import coil.size.Precision
 import com.arcalc.audcalc.data.AppDatabase
 import com.arcalc.audcalc.data.SettingsStore
 import com.arcalc.audcalc.downloader.DownloadManager
@@ -21,7 +26,7 @@ import java.io.PrintWriter
 import java.io.StringWriter
 import kotlin.system.exitProcess
 
-class AudcalcApp : Application() {
+class AudcalcApp : Application(), ImageLoaderFactory {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     lateinit var settings: SettingsStore
         private set
@@ -44,6 +49,26 @@ class AudcalcApp : Application() {
             private set
     }
 
+    override fun newImageLoader(): ImageLoader {
+        return ImageLoader.Builder(this)
+            .memoryCache {
+                MemoryCache.Builder(this)
+                    .maxSizePercent(0.25)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("image_cache"))
+                    .maxSizeBytes(120L * 1024L * 1024L)
+                    .build()
+            }
+            .crossfade(true)
+            .allowHardware(false)
+            .precision(Precision.EXACT)
+            .respectCacheHeaders(false)
+            .build()
+    }
+
     override fun onCreate() {
         super.onCreate()
         installCrashHandler()
@@ -55,6 +80,7 @@ class AudcalcApp : Application() {
         }
 
         settings = SettingsStore(this)
+        ContentFilter.setCustomBlockedTerms(settings.customBlockedTerms.value)
         database = AppDatabase.get(this)
         providers = StreamProviders(this, settings)
         playback = PlaybackController(this, providers, database, appScope)

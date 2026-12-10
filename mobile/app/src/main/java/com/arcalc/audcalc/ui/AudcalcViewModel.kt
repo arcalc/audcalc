@@ -12,7 +12,9 @@ import okhttp3.Request
 import org.json.JSONObject
 import com.arcalc.audcalc.model.*
 import com.arcalc.audcalc.player.EqAudioEngine
+import com.arcalc.audcalc.providers.BlocklistStatus
 import com.arcalc.audcalc.providers.ContentFilter
+import com.arcalc.audcalc.providers.SearchSuggestionsProvider
 import com.arcalc.audcalc.providers.QuranCatalog
 import com.arcalc.audcalc.providers.AyahEntry
 import com.arcalc.audcalc.providers.FeaturedReciter
@@ -21,6 +23,7 @@ import com.arcalc.audcalc.providers.QuranReciter
 import com.arcalc.audcalc.theme.ThemeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -105,7 +108,12 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
     private val _searchNotice = MutableStateFlow<String?>(null)
     val searchNotice: StateFlow<String?> = _searchNotice.asStateFlow()
 
-    val blocklistStatus: StateFlow<ContentFilter.BlocklistStatus> = ContentFilter.status
+    private val _searchSuggestions = MutableStateFlow<List<String>>(emptyList())
+    val searchSuggestions: StateFlow<List<String>> = _searchSuggestions.asStateFlow()
+    private var suggestionJob: Job? = null
+
+    val blocklistStatus: StateFlow<BlocklistStatus> = ContentFilter.status
+    val autoPlayOnSearch: StateFlow<Boolean> = settings.autoPlayOnSearch
     private val _isSyncingBlocklist = MutableStateFlow(false)
     val isSyncingBlocklist: StateFlow<Boolean> = _isSyncingBlocklist.asStateFlow()
 
@@ -120,6 +128,31 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
 
     fun setAutoPlayOnSearch(enabled: Boolean) {
         settings.setAutoPlayOnSearch(enabled)
+    }
+
+    fun addCustomBlockedTerm(term: String) {
+        val updated = (settings.customBlockedTerms.value + term.trim()).distinct()
+        settings.setCustomBlockedTerms(updated)
+        ContentFilter.setCustomBlockedTerms(updated)
+    }
+
+    fun removeCustomBlockedTerm(term: String) {
+        val updated = settings.customBlockedTerms.value.filterNot { it.equals(term, ignoreCase = true) }
+        settings.setCustomBlockedTerms(updated)
+        ContentFilter.setCustomBlockedTerms(updated)
+    }
+
+    fun computeCacheSizeLabel(): String {
+        val imgDir = app.cacheDir.resolve("image_cache")
+        val totalBytes = imgDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        val mb = totalBytes / (1024.0 * 1024.0)
+        return "%.1f MB".format(mb)
+    }
+
+    fun clearCoverAndStreamCache() {
+        runCatching {
+            app.cacheDir.resolve("image_cache").deleteRecursively()
+        }
     }
 
     private var searchJob: Job? = null
@@ -219,14 +252,29 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateSearchQueryText(text: String) {
         _searchQuery.value = text
+        suggestionJob?.cancel()
         if (text.isBlank()) {
             searchJob?.cancel()
             _isSearching.value = false
             _hasSearched.value = false
             _allSearchResults.value = emptyList()
             _searchNotice.value = null
+            _searchSuggestions.value = emptyList()
             lastSearchedQuery = ""
             searchedFiltersForQuery.clear()
+        } else {
+            _hasSearched.value = false
+            val qTrim = text.trim()
+            if (qTrim.length >= 2) {
+                suggestionJob = viewModelScope.launch {
+                    delay(250L)
+                    val hist = searchHistory.value.map { it.query }
+                    val isAr = settings.language.value == "ar"
+                    _searchSuggestions.value = SearchSuggestionsProvider.fetchSuggestions(qTrim, hist, isAr)
+                }
+            } else {
+                _searchSuggestions.value = emptyList()
+            }
         }
     }
 
@@ -270,6 +318,8 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
         }
 
         searchJob?.cancel()
+        suggestionJob?.cancel()
+        _searchSuggestions.value = emptyList()
         _hasSearched.value = true
         if (ContentFilter.isMusicQuery(q)) {
             _isSearching.value = false

@@ -1,5 +1,6 @@
 package com.arcalc.audcalc.model
 
+import com.arcalc.audcalc.providers.ArtworkResolver
 import org.json.JSONObject
 
 enum class Source(val key: String, val badge: String, val displayName: String) {
@@ -67,7 +68,7 @@ data class Track(
             isrc = o.optString("isrc"),
             durationMs = o.optLong("durationMs", 0L),
             webUrl = o.optString("webUrl"),
-            coverUrl = o.optString("coverUrl"),
+            coverUrl = ArtworkResolver.upgradeArtworkUrl(o.optString("coverUrl")),
             hasVideo = o.optBoolean("hasVideo", false),
             isLive = o.optBoolean("isLive", false)
         )
