@@ -55,7 +55,7 @@ object ContentFilter {
         if (track.artist.endsWith(" - Topic", ignoreCase = true)) return true
         if (track.artist.contains("VEVO", ignoreCase = true)) return true
         if (musicIndicators.containsMatchIn(combined)) return true
-        if (track.source == Source.YouTubeMusic || track.source == Source.Spotify) return true
+        if (track.source == Source.YouTubeMusic) return true
         return false
     }
 

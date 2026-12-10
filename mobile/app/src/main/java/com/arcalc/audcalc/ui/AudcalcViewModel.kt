@@ -64,7 +64,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
     private val _ratingPromptDismissedThisLaunch = MutableStateFlow(false)
     val ratingPromptDismissedThisLaunch: StateFlow<Boolean> = _ratingPromptDismissedThisLaunch.asStateFlow()
 
-    // Search state (NO auto-search on typing; only explicit executeSearch)
+    // Search state (NO auto-search on typing; only explicit executeSearch or provider tab switch with query)
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
@@ -77,22 +77,30 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
     private val _isSearching = MutableStateFlow(false)
     val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
 
+    private val _hasSearched = MutableStateFlow(false)
+    val hasSearched: StateFlow<Boolean> = _hasSearched.asStateFlow()
+
+    private var lastSearchedQuery: String = ""
+    private val searchedFiltersForQuery = mutableSetOf<SearchFilter>()
+
     private val _allSearchResults = MutableStateFlow<List<Track>>(emptyList())
     val searchResults: StateFlow<List<Track>> = combine(_allSearchResults, _selectedFilter) { all, filter ->
-        when (filter) {
-            SearchFilter.ALL -> all
-            SearchFilter.QURAN -> all.filter {
-                it.category.equals("Quran", ignoreCase = true) ||
-                    it.id.startsWith("quran_") ||
-                    it.title.contains("سورة") ||
-                    it.title.contains("Surah", ignoreCase = true)
-            }
-            SearchFilter.YOUTUBE -> all.filter { it.source == Source.YouTube || it.source == Source.YouTubeMusic }
-            SearchFilter.SOUNDCLOUD -> all.filter { it.source == Source.SoundCloud }
-            SearchFilter.SPOTIFY -> all.filter { it.source == Source.Spotify }
-            SearchFilter.LOCAL -> all.filter { it.source == Source.Local }
-        }
+        filterTracksFor(all, filter)
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    private fun filterTracksFor(all: List<Track>, filter: SearchFilter): List<Track> = when (filter) {
+        SearchFilter.ALL -> all
+        SearchFilter.QURAN -> all.filter {
+            it.category.equals("Quran", ignoreCase = true) ||
+                it.id.startsWith("quran_") ||
+                it.title.contains("سورة") ||
+                it.title.contains("Surah", ignoreCase = true)
+        }
+        SearchFilter.YOUTUBE -> all.filter { it.source == Source.YouTube || it.source == Source.YouTubeMusic }
+        SearchFilter.SOUNDCLOUD -> all.filter { it.source == Source.SoundCloud }
+        SearchFilter.SPOTIFY -> all.filter { it.source == Source.Spotify }
+        SearchFilter.LOCAL -> all.filter { it.source == Source.Local }
+    }
 
     private val _searchNotice = MutableStateFlow<String?>(null)
     val searchNotice: StateFlow<String?> = _searchNotice.asStateFlow()
@@ -194,6 +202,15 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateSearchQueryText(text: String) {
         _searchQuery.value = text
+        if (text.isBlank()) {
+            searchJob?.cancel()
+            _isSearching.value = false
+            _hasSearched.value = false
+            _allSearchResults.value = emptyList()
+            _searchNotice.value = null
+            lastSearchedQuery = ""
+            searchedFiltersForQuery.clear()
+        }
     }
 
     fun selectSearchFilter(filter: SearchFilter) {
@@ -205,8 +222,14 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
             SearchFilter.LOCAL -> Source.Local
             else -> null
         }
-        if (_searchQuery.value.isNotBlank()) {
-            executeSearch(_searchQuery.value)
+        val q = _searchQuery.value.trim()
+        if (q.isNotEmpty()) {
+            val sameQuery = q.equals(lastSearchedQuery, ignoreCase = true)
+            val alreadySearchedFilter = sameQuery && (searchedFiltersForQuery.contains(filter) || searchedFiltersForQuery.contains(SearchFilter.ALL))
+            val hasCachedResults = filterTracksFor(_allSearchResults.value, filter).isNotEmpty()
+            if (!alreadySearchedFilter && !hasCachedResults) {
+                executeSearch(_searchQuery.value)
+            }
         }
     }
 
@@ -224,14 +247,25 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
     fun executeSearch(explicitQuery: String = _searchQuery.value) {
         val q = explicitQuery.trim()
         _searchQuery.value = explicitQuery
-        if (q.isEmpty()) return
+        if (q.isEmpty()) {
+            _hasSearched.value = false
+            return
+        }
 
         searchJob?.cancel()
+        _hasSearched.value = true
         if (ContentFilter.isMusicQuery(q)) {
             _isSearching.value = false
             _allSearchResults.value = emptyList()
             _searchNotice.value = "MUSIC_BLOCKED"
             return
+        }
+
+        val sameQuery = q.equals(lastSearchedQuery, ignoreCase = true)
+        if (!sameQuery) {
+            lastSearchedQuery = q
+            searchedFiltersForQuery.clear()
+            _allSearchResults.value = emptyList()
         }
 
         _searchNotice.value = null
@@ -258,7 +292,8 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                     _localTracks.value = scanned
                     scanned.filter { it.title.contains(q, ignoreCase = true) || it.artist.contains(q, ignoreCase = true) }
                 }
-                _allSearchResults.value = localMatches
+                searchedFiltersForQuery.add(SearchFilter.LOCAL)
+                mergeSearchResults(localMatches)
                 _isSearching.value = false
                 return@launch
             }
@@ -276,7 +311,8 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                     else providers.search("قرآن $q", listOf(Source.YouTube), limitPerSource = 12)
                         .map { it.copy(category = "Quran") }
                 }
-                _allSearchResults.value = quranMatches
+                searchedFiltersForQuery.add(SearchFilter.QURAN)
+                mergeSearchResults(quranMatches)
                 _isSearching.value = false
                 return@launch
             }
@@ -296,13 +332,29 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                 else -> listOf(Source.YouTube, Source.SoundCloud, Source.Spotify)
             }
             val rawResults = providers.search(q, sources, limitPerSource = 14)
-            _allSearchResults.value = if (settings.hideVideos.value) {
+            val normalized = if (settings.hideVideos.value) {
                 rawResults.map { it.copy(hasVideo = false) }
             } else {
                 rawResults
             }
+            searchedFiltersForQuery.add(activeFilter)
+            mergeSearchResults(normalized)
             _isSearching.value = false
         }
+    }
+
+    private fun mergeSearchResults(incoming: List<Track>) {
+        if (incoming.isEmpty()) return
+        val existing = _allSearchResults.value
+        val seen = HashSet<String>()
+        val merged = mutableListOf<Track>()
+        for (t in incoming) {
+            if (seen.add(t.uid)) merged.add(t)
+        }
+        for (t in existing) {
+            if (seen.add(t.uid)) merged.add(t)
+        }
+        _allSearchResults.value = merged
     }
 
     private suspend fun searchOfflineCatalog(query: String): List<Track> = withContext(Dispatchers.IO) {

@@ -1,10 +1,5 @@
 package com.arcalc.audcalc.ui
 
-import android.net.Uri
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -12,39 +7,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.arcalc.audcalc.data.PlaylistEntity
-import com.arcalc.audcalc.data.PlaylistSerializer
-import com.arcalc.audcalc.data.SpatialMode
-import com.arcalc.audcalc.model.DownloadState
 import com.arcalc.audcalc.model.Source
 import com.arcalc.audcalc.model.Track
-import com.arcalc.audcalc.theme.ThemeManager
-import kotlinx.coroutines.launch
-
 
 @Composable
 fun SearchScreen(
@@ -55,12 +33,22 @@ fun SearchScreen(
     val query by vm.searchQuery.collectAsState()
     val selectedFilter by vm.selectedFilter.collectAsState()
     val isSearching by vm.isSearching.collectAsState()
+    val hasSearched by vm.hasSearched.collectAsState()
     val results by vm.searchResults.collectAsState()
     val notice by vm.searchNotice.collectAsState()
     val history by vm.searchHistory.collectAsState()
     val currentTrack by vm.playback.currentTrack.collectAsState()
     val favUids by vm.favoriteUids.collectAsState()
     val focusManager = LocalFocusManager.current
+
+    val providerLabel = when (selectedFilter) {
+        SearchFilter.ALL -> strings.allSources
+        SearchFilter.QURAN -> strings.quranFilter
+        SearchFilter.YOUTUBE -> Source.YouTube.displayName
+        SearchFilter.SOUNDCLOUD -> Source.SoundCloud.displayName
+        SearchFilter.SPOTIFY -> Source.Spotify.displayName
+        SearchFilter.LOCAL -> strings.localFilter
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -106,8 +94,8 @@ fun SearchScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             val filters = listOf(
                 SearchFilter.ALL to strings.allSources,
@@ -121,7 +109,14 @@ fun SearchScreen(
                 FilterChip(
                     selected = selectedFilter == filter,
                     onClick = { vm.selectSearchFilter(filter) },
-                    label = { Text(label, maxLines = 1, softWrap = false) }
+                    label = {
+                        Text(
+                            text = label,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                 )
             }
         }
@@ -160,91 +155,144 @@ fun SearchScreen(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
-        if (results.isEmpty() && !isSearching) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(12.dp)
-            ) {
-                if (history.isNotEmpty()) {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = strings.searchHistoryTitle,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            TextButton(onClick = { vm.clearSearchHistory() }) {
-                                Text(strings.clearHistory)
-                            }
-                        }
+        when {
+            isSearching && results.isEmpty() -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator()
+                        Text(
+                            text = strings.searchingProviderFormat.format(providerLabel),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    items(history, key = { it.query }) { item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    focusManager.clearFocus()
-                                    vm.executeSearch(item.query)
+                }
+            }
+            query.isBlank() || !hasSearched -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(12.dp)
+                ) {
+                    if (history.isNotEmpty()) {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = strings.searchHistoryTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                TextButton(onClick = { vm.clearSearchHistory() }) {
+                                    Text(strings.clearHistory)
                                 }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.History,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = item.query,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            IconButton(onClick = { vm.deleteSearchHistoryItem(item.query) }) {
-                                Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                         }
-                    }
-                } else {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(strings.noResults, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        items(history, key = { it.query }) { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        focusManager.clearFocus()
+                                        vm.executeSearch(item.query)
+                                    }
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.History,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = item.query,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                IconButton(onClick = { vm.deleteSearchHistoryItem(item.query) }) {
+                                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    } else {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(strings.noResults, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 84.dp)
-            ) {
-                itemsIndexed(results, key = { _, t -> t.uid }) { idx, track ->
-                    TrackItemCard(
-                        track = track,
-                        isPlaying = currentTrack?.uid == track.uid,
-                        isFavorite = favUids.contains(track.uid),
-                        strings = strings,
-                        onPlay = { vm.playWithMatchedQueue(track, results, idx) },
-                        onPlayNext = { vm.playback.playNext(track) },
-                        onAddToQueue = { vm.playback.addToQueue(track) },
-                        onToggleFavorite = { vm.toggleFavorite(track) },
-                        onSaveToPlaylist = { onSaveToPlaylist(track) },
-                        onDownloadFormat = { fmt -> vm.downloader.enqueue(track, fmt) }
-                    )
+            results.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.SearchOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(48.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = strings.noResultsOnProviderFormat.format(providerLabel),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (selectedFilter != SearchFilter.ALL) {
+                            Button(onClick = {
+                                vm.selectSearchFilter(SearchFilter.ALL)
+                                vm.executeSearch()
+                            }) {
+                                Text(strings.searchAllSources)
+                            }
+                        }
+                    }
+                }
+            }
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 84.dp)
+                ) {
+                    itemsIndexed(results, key = { _, t -> t.uid }) { idx, track ->
+                        TrackItemCard(
+                            track = track,
+                            isPlaying = currentTrack?.uid == track.uid,
+                            isFavorite = favUids.contains(track.uid),
+                            strings = strings,
+                            onPlay = { vm.playWithMatchedQueue(track, results, idx) },
+                            onPlayNext = { vm.playback.playNext(track) },
+                            onAddToQueue = { vm.playback.addToQueue(track) },
+                            onToggleFavorite = { vm.toggleFavorite(track) },
+                            onSaveToPlaylist = { onSaveToPlaylist(track) },
+                            onDownloadFormat = { fmt -> vm.downloader.enqueue(track, fmt) }
+                        )
+                    }
                 }
             }
         }
     }
 }
-

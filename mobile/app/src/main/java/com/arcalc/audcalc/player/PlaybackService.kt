@@ -19,6 +19,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -386,6 +387,8 @@ class PlaybackService : MediaLibraryService() {
         httpFactory = http
 
         val dataSourceFactory = DefaultDataSource.Factory(this, http)
+        // Ensure HlsMediaSource.Factory is linked and retained for SoundCloud / live HLS (.m3u8) streams
+        HlsMediaSource.Factory(dataSourceFactory).setAllowChunklessPreparation(true)
         val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
 
         val audioAttributes = AudioAttributes.Builder()

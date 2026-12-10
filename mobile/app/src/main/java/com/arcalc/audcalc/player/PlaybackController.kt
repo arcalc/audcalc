@@ -10,6 +10,7 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -431,10 +432,17 @@ class PlaybackController(
             }
             .build()
 
-        val item = MediaItem.Builder()
+        val isHlsStream = chosenUrl.contains(".m3u8", ignoreCase = true) ||
+            chosenUrl.contains("/hls", ignoreCase = true) ||
+            chosenUrl.contains("cf-hls-media.sndcdn.com", ignoreCase = true)
+
+        val itemBuilder = MediaItem.Builder()
             .setUri(uri)
             .setMediaMetadata(metadata)
-            .build()
+        if (isHlsStream) {
+            itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+        }
+        val item = itemBuilder.build()
 
         p.setMediaItem(item)
         p.setPlaybackSpeed(_speed.value)

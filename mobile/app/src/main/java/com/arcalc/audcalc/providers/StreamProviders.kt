@@ -13,6 +13,7 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamExtractor
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import com.arcalc.audcalc.model.Source
 import com.arcalc.audcalc.model.StreamInfo
 import com.arcalc.audcalc.model.Track
@@ -127,8 +128,8 @@ class StreamProviders(
             }
             Source.SoundCloud -> {
                 val scUrl = track.webUrl.ifBlank { rawUrl }
-                resolveSoundCloudStream(scUrl)
-                    ?: resolveViaNewPipe(scUrl, isYouTube = false, wantVideo = false)
+                resolveViaNewPipe(scUrl, isYouTube = false, wantVideo = false)
+                    ?: resolveSoundCloudStream(scUrl)
                     ?: resolveViaYoutubeDl(scUrl, wantVideo = false)
             }
             Source.Spotify -> resolveSpotifyBridge(track, wantVideo)
@@ -382,7 +383,6 @@ class StreamProviders(
         )
     )
 
-
     private val unhealthyHosts = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val pipedInstances = listOf(
         "https://pipedapi.kavin.rocks",
@@ -405,8 +405,94 @@ class StreamProviders(
         return invidiousInstances.sortedBy { unhealthyHosts[it]?.takeIf { ts -> now - ts < 180_000L } ?: 0L }
     }
 
+    private fun searchViaNewPipe(query: String, isYouTube: Boolean, limit: Int): List<Track> {
+        return runCatching {
+            val service = if (isYouTube) ServiceList.YouTube else ServiceList.SoundCloud
+            val extractor = service.getSearchExtractor(query)
+            extractor.fetchPage()
+            val out = mutableListOf<Track>()
+            for (item in extractor.initialPage.items) {
+                if (item is StreamInfoItem) {
+                    val url = item.url.orEmpty()
+                    val title = item.name.orEmpty().trim()
+                    if (url.isBlank() || title.isBlank()) continue
+                    val id = if (isYouTube) {
+                        Regex("""[?&]v=([A-Za-z0-9_-]{11})""").find(url)?.groupValues?.getOrNull(1)
+                            ?: url.substringAfterLast('/').take(24)
+                    } else {
+                        "sc_${abs(url.hashCode())}"
+                    }
+                    out.add(
+                        Track(
+                            id = id,
+                            source = if (isYouTube) Source.YouTube else Source.SoundCloud,
+                            title = title,
+                            artist = item.uploaderName.orEmpty().trim(),
+                            durationMs = if (item.duration > 0L) item.duration * 1000L else 0L,
+                            webUrl = url,
+                            coverUrl = item.thumbnails.firstOrNull()?.url.orEmpty(),
+                            hasVideo = isYouTube
+                        )
+                    )
+                    if (out.size >= limit) break
+                }
+            }
+            out
+        }.getOrDefault(emptyList())
+    }
+
+    private fun searchViaYoutubeDl(searchSpec: String, source: Source, limit: Int): List<Track> {
+        if (!AudcalcApp.isYoutubeDlReady) return emptyList()
+        return runCatching {
+            val req = YoutubeDLRequest(searchSpec).apply {
+                addOption("--dump-json")
+                addOption("--flat-playlist")
+                addOption("--no-warnings")
+                addOption("--ignore-errors")
+            }
+            val resp = YoutubeDL.getInstance().execute(req)
+            val lines = resp.out.orEmpty().lines()
+            val out = mutableListOf<Track>()
+            for (line in lines) {
+                val trimmed = line.trim()
+                if (!trimmed.startsWith("{")) continue
+                val o = runCatching { JSONObject(trimmed) }.getOrNull() ?: continue
+                val id = o.optString("id").trim()
+                val title = o.optString("title").trim()
+                val webUrl = o.optString("webpage_url").ifBlank { o.optString("url") }.trim()
+                if (title.isBlank() || webUrl.isBlank()) continue
+                val artist = o.optString("uploader").ifBlank { o.optString("channel") }.trim()
+                val durMs = (o.optDouble("duration", 0.0) * 1000.0).toLong().coerceAtLeast(0L)
+                val cover = o.optString("thumbnail").trim()
+                out.add(
+                    Track(
+                        id = id.ifBlank { "${source.key}_${abs(webUrl.hashCode())}" },
+                        source = source,
+                        title = title,
+                        artist = artist,
+                        durationMs = durMs,
+                        webUrl = webUrl,
+                        coverUrl = cover,
+                        hasVideo = (source == Source.YouTube || source == Source.YouTubeMusic)
+                    )
+                )
+                if (out.size >= limit) break
+            }
+            out
+        }.getOrDefault(emptyList())
+    }
+
     private fun resolveViaNewPipe(url: String, isYouTube: Boolean, wantVideo: Boolean): StreamInfo? {
         if (url.isBlank()) return null
+        val hdrs = if (isYouTube) {
+            mapOf("User-Agent" to ua)
+        } else {
+            mapOf(
+                "User-Agent" to ua,
+                "Referer" to "https://soundcloud.com/",
+                "Origin" to "https://soundcloud.com"
+            )
+        }
         return runCatching {
             val service = if (isYouTube) ServiceList.YouTube else ServiceList.SoundCloud
             val extractor: StreamExtractor = service.getStreamExtractor(url)
@@ -419,14 +505,14 @@ class StreamProviders(
                 return@runCatching StreamInfo(
                     videoUrl = hls,
                     audioUrl = hls,
-                    headers = mapOf("User-Agent" to ua),
+                    headers = hdrs,
                     durationMs = 0L,
                     isLive = true
                 )
             }
 
             val bestAudio = extractor.audioStreams
-                .filter { !it.isUrl.not() && it.content.isNotBlank() }
+                .filter { it.isUrl && it.content.isNotBlank() }
                 .maxByOrNull { it.averageBitrate }
                 ?.content
                 .orEmpty()
@@ -440,12 +526,13 @@ class StreamProviders(
                     .orEmpty()
             }
 
-            if (bestAudio.isBlank() && bestVideo.isBlank()) return@runCatching null
+            val finalAudio = bestAudio.ifBlank { bestVideo }.ifBlank { hls }
+            if (finalAudio.isBlank() && bestVideo.isBlank()) return@runCatching null
             val durMs = (extractor.length.coerceAtLeast(0L)) * 1000L
             StreamInfo(
                 videoUrl = bestVideo,
-                audioUrl = bestAudio.ifBlank { bestVideo },
-                headers = mapOf("User-Agent" to ua),
+                audioUrl = finalAudio,
+                headers = hdrs,
                 durationMs = durMs,
                 isLive = isLive
             )
@@ -468,6 +555,10 @@ class StreamProviders(
                 if (!k.isNullOrBlank() && !v.isNullOrBlank()) hdrs[k] = v
             }
             if (!hdrs.containsKey("User-Agent")) hdrs["User-Agent"] = ua
+            if (url.contains("soundcloud.com", ignoreCase = true)) {
+                hdrs.putIfAbsent("Referer", "https://soundcloud.com/")
+                hdrs.putIfAbsent("Origin", "https://soundcloud.com")
+            }
             StreamInfo(
                 videoUrl = if (wantVideo) streamUrl else "",
                 audioUrl = streamUrl,
@@ -693,23 +784,58 @@ class StreamProviders(
 
     private fun ensureSoundCloudClientId(): String {
         if (scClientId.isNotBlank()) return scClientId
-        val html = http.newCall(
-            Request.Builder().url("https://soundcloud.com/").header("User-Agent", ua).build()
-        ).execute().use { it.body?.string().orEmpty() }
-        val scriptUrl = Regex("""https://a-v2\.sndcdn\.com/assets/[A-Za-z0-9\-_]+\.js""")
-            .findAll(html).lastOrNull()?.value ?: return ""
-        val js = http.newCall(Request.Builder().url(scriptUrl).build()).execute().use { it.body?.string().orEmpty() }
-        val cid = Regex("client_id\\s*:\\s*\"([A-Za-z0-9]{24,40})\"").find(js)?.groupValues?.getOrNull(1).orEmpty()
-        scClientId = cid
-        return cid
+        val html = runCatching {
+            http.newCall(
+                Request.Builder().url("https://soundcloud.com/").header("User-Agent", ua).build()
+            ).execute().use { it.body?.string().orEmpty() }
+        }.getOrDefault("")
+        if (html.isBlank()) return ""
+        val scriptUrls = Regex("""https://a-v2\.sndcdn\.com/assets/[A-Za-z0-9\-_]+\.js""")
+            .findAll(html)
+            .map { it.value }
+            .toList()
+            .takeLast(6)
+            .reversed()
+        val cidRegex = Regex("""client_id\s*[:=]\s*["']([A-Za-z0-9]{24,40})["']""")
+        for (scriptUrl in scriptUrls) {
+            val js = runCatching {
+                http.newCall(Request.Builder().url(scriptUrl).header("User-Agent", ua).build())
+                    .execute().use { it.body?.string().orEmpty() }
+            }.getOrDefault("")
+            val cid = cidRegex.find(js)?.groupValues?.getOrNull(1).orEmpty()
+            if (cid.isNotBlank()) {
+                scClientId = cid
+                return cid
+            }
+        }
+        return ""
     }
 
     private fun searchSoundCloud(query: String, limit: Int): List<Track> {
+        // Tier 1: NewPipeExtractor SoundCloud
+        val npResults = searchViaNewPipe(query, isYouTube = false, limit = limit)
+        if (npResults.isNotEmpty()) return npResults
+
+        // Tier 2: SoundCloud API v2 with scraped client_id
+        val apiResults = runCatching { searchSoundCloudApiV2(query, limit) }.getOrDefault(emptyList())
+        if (apiResults.isNotEmpty()) return apiResults
+
+        // Tier 3: youtubedl-android scsearch
+        return searchViaYoutubeDl("scsearch${limit.coerceIn(1, 15)}:$query", Source.SoundCloud, limit)
+    }
+
+    private fun searchSoundCloudApiV2(query: String, limit: Int): List<Track> {
         val cid = ensureSoundCloudClientId()
         if (cid.isBlank()) return emptyList()
         val enc = URLEncoder.encode(query, "UTF-8")
         val url = "https://api-v2.soundcloud.com/search/tracks?q=$enc&client_id=$cid&limit=$limit"
-        val raw = http.newCall(Request.Builder().url(url).header("User-Agent", ua).build()).execute().use { resp ->
+        val raw = http.newCall(
+            Request.Builder()
+                .url(url)
+                .header("User-Agent", ua)
+                .header("Referer", "https://soundcloud.com/")
+                .build()
+        ).execute().use { resp ->
             if (resp.code == 401 || resp.code == 403) scClientId = ""
             if (!resp.isSuccessful) return emptyList()
             resp.body?.string().orEmpty()
@@ -744,34 +870,62 @@ class StreamProviders(
         if (cid.isBlank() || permalink.isBlank()) return null
         val enc = URLEncoder.encode(permalink, "UTF-8")
         val resolveUrl = "https://api-v2.soundcloud.com/resolve?url=$enc&client_id=$cid"
-        val raw = http.newCall(Request.Builder().url(resolveUrl).header("User-Agent", ua).build()).execute().use {
+        val raw = http.newCall(
+            Request.Builder()
+                .url(resolveUrl)
+                .header("User-Agent", ua)
+                .header("Referer", "https://soundcloud.com/")
+                .build()
+        ).execute().use {
+            if (it.code == 401 || it.code == 403) scClientId = ""
             if (!it.isSuccessful) return null
             it.body?.string().orEmpty()
         }
-        val transcodings = JSONObject(raw).optJSONObject("media")?.optJSONArray("transcodings") ?: return null
-        var chosenUrl = ""
+        val root = JSONObject(raw)
+        val transcodings = root.optJSONObject("media")?.optJSONArray("transcodings") ?: return null
+        var progressiveUrl = ""
+        var hlsUrl = ""
         for (i in 0 until transcodings.length()) {
             val tr = transcodings.getJSONObject(i)
-            val proto = tr.optJSONObject("format")?.optString("protocol")
-            if (proto == "progressive") {
-                chosenUrl = tr.optString("url")
-                break
+            val proto = tr.optJSONObject("format")?.optString("protocol").orEmpty()
+            val tUrl = tr.optString("url")
+            if (tUrl.isBlank()) continue
+            if (proto == "progressive" && progressiveUrl.isBlank()) {
+                progressiveUrl = tUrl
+            } else if (proto == "hls" && hlsUrl.isBlank()) {
+                hlsUrl = tUrl
             }
-            if (chosenUrl.isBlank()) chosenUrl = tr.optString("url")
         }
+        val chosenUrl = progressiveUrl.ifBlank { hlsUrl }
         if (chosenUrl.isBlank()) return null
+        val sep = if (chosenUrl.contains("?")) "&" else "?"
         val streamJson = http.newCall(
-            Request.Builder().url("$chosenUrl?client_id=$cid").header("User-Agent", ua).build()
+            Request.Builder()
+                .url("$chosenUrl${sep}client_id=$cid")
+                .header("User-Agent", ua)
+                .header("Referer", "https://soundcloud.com/")
+                .build()
         ).execute().use {
             if (!it.isSuccessful) return null
             it.body?.string().orEmpty()
         }
         val finalUrl = JSONObject(streamJson).optString("url")
         if (finalUrl.isBlank()) return null
-        return StreamInfo(audioUrl = finalUrl)
+        return StreamInfo(
+            audioUrl = finalUrl,
+            headers = mapOf(
+                "User-Agent" to ua,
+                "Referer" to "https://soundcloud.com/",
+                "Origin" to "https://soundcloud.com"
+            ),
+            durationMs = root.optLong("duration", 0L)
+        )
     }
 
     private fun searchSpotify(query: String, limit: Int): List<Track> {
+        val out = mutableListOf<Track>()
+
+        // Tier 1: Official Spotify Web API (when optional keys are configured)
         val id = settings.spotifyClientId.value
         val secret = settings.spotifyClientSecret.value
         if (id.isNotBlank() && secret.isNotBlank()) {
@@ -796,7 +950,7 @@ class StreamProviders(
             if (spToken.isNotBlank()) {
                 val enc = URLEncoder.encode(query, "UTF-8")
                 val req = Request.Builder()
-                    .url("https://api.spotify.com/v1/search?q=$enc&type=track&limit=$limit")
+                    .url("https://api.spotify.com/v1/search?q=$enc&type=track,episode&limit=$limit")
                     .header("Authorization", "Bearer $spToken")
                     .build()
                 val raw = runCatching {
@@ -805,7 +959,6 @@ class StreamProviders(
                 if (raw.isNotBlank()) {
                     val items = JSONObject(raw).optJSONObject("tracks")?.optJSONArray("items")
                     if (items != null) {
-                        val out = mutableListOf<Track>()
                         for (i in 0 until items.length()) {
                             val it = items.getJSONObject(i)
                             val alb = it.optJSONObject("album")
@@ -823,7 +976,7 @@ class StreamProviders(
                                     durationMs = it.optLong("duration_ms", 0L),
                                     webUrl = "https://open.spotify.com/track/${it.optString("id")}",
                                     coverUrl = cover,
-                                    hasVideo = true
+                                    hasVideo = false
                                 )
                             )
                         }
@@ -832,62 +985,250 @@ class StreamProviders(
                 }
             }
         }
-        // Zero-config public fallback
-        val enc = URLEncoder.encode(query, "UTF-8")
-        val raw = http.newCall(
-            Request.Builder().url("https://itunes.apple.com/search?term=$enc&entity=song&limit=$limit").build()
-        ).execute().use {
-            if (!it.isSuccessful) return emptyList()
-            it.body?.string().orEmpty()
+
+        // Tier 2: Spotify public oEmbed endpoint when a Spotify URL is pasted
+        if (query.contains("open.spotify.com", ignoreCase = true)) {
+            runCatching {
+                val enc = URLEncoder.encode(query.trim(), "UTF-8")
+                val raw = fastHttp.newCall(
+                    Request.Builder().url("https://open.spotify.com/oembed?url=$enc").header("User-Agent", ua).build()
+                ).execute().use { if (it.isSuccessful) it.body?.string().orEmpty() else "" }
+                if (raw.isNotBlank()) {
+                    val o = JSONObject(raw)
+                    val title = o.optString("title").trim()
+                    if (title.isNotBlank()) {
+                        out.add(
+                            Track(
+                                id = "sp_${abs(query.hashCode())}",
+                                source = Source.Spotify,
+                                title = title,
+                                artist = o.optString("author_name").ifBlank { "Spotify" },
+                                webUrl = query.trim(),
+                                coverUrl = o.optString("thumbnail_url"),
+                                hasVideo = false
+                            )
+                        )
+                        return out
+                    }
+                }
+            }
         }
-        val res = JSONObject(raw).optJSONArray("results") ?: return emptyList()
+
+        // Tier 3: QuranApiProvider matching for Quran reciters / Surahs
+        val quranMatches = matchQuranForSpotify(query, limit)
+        out.addAll(quranMatches)
+
+        // Tier 4: Public catalog metadata fallbacks (iTunes all-media + Deezer)
+        if (out.size < limit) {
+            val enc = URLEncoder.encode(query, "UTF-8")
+            runCatching {
+                val raw = fastHttp.newCall(
+                    Request.Builder()
+                        .url("https://itunes.apple.com/search?term=$enc&media=all&limit=$limit")
+                        .header("User-Agent", ua)
+                        .build()
+                ).execute().use { if (it.isSuccessful) it.body?.string().orEmpty() else "" }
+                if (raw.isNotBlank()) {
+                    val res = JSONObject(raw).optJSONArray("results")
+                    if (res != null) {
+                        for (i in 0 until res.length()) {
+                            val o = res.getJSONObject(i)
+                            val tid = o.optLong("trackId", o.optLong("collectionId", 0L))
+                            val title = o.optString("trackName").ifBlank { o.optString("collectionName") }.trim()
+                            if (tid <= 0L || title.isBlank()) continue
+                            out.add(
+                                Track(
+                                    id = "sp_$tid",
+                                    source = Source.Spotify,
+                                    title = title,
+                                    artist = o.optString("artistName").trim(),
+                                    album = o.optString("collectionName").trim(),
+                                    category = o.optString("primaryGenreName").trim(),
+                                    durationMs = o.optLong("trackTimeMillis", 0L),
+                                    coverUrl = o.optString("artworkUrl100").replace("100x100bb", "600x600bb"),
+                                    webUrl = "https://open.spotify.com/search/${URLEncoder.encode(title, "UTF-8")}",
+                                    hasVideo = false
+                                )
+                            )
+                            if (out.size >= limit) break
+                        }
+                    }
+                }
+            }
+        }
+
+        if (out.size < limit) {
+            val enc = URLEncoder.encode(query, "UTF-8")
+            runCatching {
+                val raw = fastHttp.newCall(
+                    Request.Builder()
+                        .url("https://api.deezer.com/search?q=$enc&limit=$limit")
+                        .header("User-Agent", ua)
+                        .build()
+                ).execute().use { if (it.isSuccessful) it.body?.string().orEmpty() else "" }
+                if (raw.isNotBlank()) {
+                    val data = JSONObject(raw).optJSONArray("data")
+                    if (data != null) {
+                        for (i in 0 until data.length()) {
+                            val o = data.getJSONObject(i)
+                            val tid = o.optLong("id", 0L)
+                            val title = o.optString("title").trim()
+                            if (tid <= 0L || title.isBlank()) continue
+                            val artist = o.optJSONObject("artist")?.optString("name").orEmpty().trim()
+                            val album = o.optJSONObject("album")?.optString("title").orEmpty().trim()
+                            val cover = o.optJSONObject("album")?.optString("cover_big").orEmpty()
+                            out.add(
+                                Track(
+                                    id = "sp_dz_$tid",
+                                    source = Source.Spotify,
+                                    title = title,
+                                    artist = artist,
+                                    album = album,
+                                    durationMs = o.optLong("duration", 0L) * 1000L,
+                                    coverUrl = cover,
+                                    webUrl = "https://open.spotify.com/search/${URLEncoder.encode("$title $artist", "UTF-8")}",
+                                    hasVideo = false
+                                )
+                            )
+                            if (out.size >= limit) break
+                        }
+                    }
+                }
+            }
+        }
+
+        return out.distinctBy { it.uid }.take(limit)
+    }
+
+    private fun matchQuranForSpotify(query: String, limit: Int): List<Track> {
+        val qNorm = normalizeArabic(query)
+        if (qNorm.length < 2) return emptyList()
+        val matchedReciter = QuranApiProvider.featuredReciters.firstOrNull { r ->
+            normalizeArabic(r.nameAr).contains(qNorm) ||
+                qNorm.contains(normalizeArabic(r.nameAr)) ||
+                r.nameEn.contains(query, ignoreCase = true)
+        }
+        val matchedSurahs = QuranApiProvider.all114Surahs.filter { s ->
+            normalizeArabic(s.nameAr).contains(qNorm) ||
+                qNorm.contains(normalizeArabic(s.nameAr)) ||
+                s.nameEn.contains(query, ignoreCase = true)
+        }
+        val isAr = settings.language.value == "ar"
         val out = mutableListOf<Track>()
-        for (i in 0 until res.length()) {
-            val o = res.getJSONObject(i)
-            val tid = o.optLong("trackId", 0L)
-            val title = o.optString("trackName").trim()
-            if (tid <= 0L || title.isBlank()) continue
-            out.add(
-                Track(
-                    id = "sp_$tid",
-                    source = Source.Spotify,
-                    title = title,
-                    artist = o.optString("artistName").trim(),
-                    album = o.optString("collectionName").trim(),
-                    durationMs = o.optLong("trackTimeMillis", 0L),
-                    coverUrl = o.optString("artworkUrl100").replace("100x100bb", "600x600bb"),
-                    webUrl = "https://open.spotify.com/search/${URLEncoder.encode(title, "UTF-8")}",
-                    hasVideo = true
+        if (matchedReciter != null) {
+            val surahs = if (matchedSurahs.isNotEmpty()) matchedSurahs else QuranApiProvider.all114Surahs.take(limit)
+            for (s in surahs) {
+                val mp3 = QuranApiProvider.surahAudioUrl(matchedReciter.serverUrl, s.number)
+                out.add(
+                    Track(
+                        id = "sp_q_${matchedReciter.id}_${s.number}",
+                        source = Source.Spotify,
+                        title = if (isAr) "سورة ${s.nameAr}" else "Surah ${s.nameEn} (${s.nameAr})",
+                        artist = if (isAr) matchedReciter.nameAr else matchedReciter.nameEn,
+                        album = "${matchedReciter.riwayah} • ${matchedReciter.style}",
+                        category = "Quran",
+                        webUrl = mp3,
+                        hasVideo = false
+                    )
                 )
-            )
+                if (out.size >= limit) break
+            }
+        } else if (matchedSurahs.isNotEmpty()) {
+            val defaultReciter = QuranApiProvider.featuredReciters.first()
+            for (s in matchedSurahs.take(limit)) {
+                val mp3 = QuranApiProvider.surahAudioUrl(defaultReciter.serverUrl, s.number)
+                out.add(
+                    Track(
+                        id = "sp_q_${defaultReciter.id}_${s.number}",
+                        source = Source.Spotify,
+                        title = if (isAr) "سورة ${s.nameAr}" else "Surah ${s.nameEn} (${s.nameAr})",
+                        artist = if (isAr) defaultReciter.nameAr else defaultReciter.nameEn,
+                        album = "${defaultReciter.riwayah} • ${defaultReciter.style}",
+                        category = "Quran",
+                        webUrl = mp3,
+                        hasVideo = false
+                    )
+                )
+            }
         }
         return out
     }
 
+    private fun normalizeArabic(input: String): String {
+        return input
+            .replace(Regex("""[\u064B-\u065F\u0670]"""), "")
+            .replace('أ', 'ا')
+            .replace('إ', 'ا')
+            .replace('آ', 'ا')
+            .replace('ى', 'ي')
+            .replace('ة', 'ه')
+            .trim()
+            .lowercase()
+    }
+
     private fun resolveSpotifyBridge(track: Track, wantVideo: Boolean): StreamInfo? {
-        var q = "${track.artist} ${track.title}".trim()
-        if (q.isBlank() && track.webUrl.contains("open.spotify.com")) {
+        // 1. Direct Quran MP3 match check
+        val titleNorm = normalizeArabic(track.title)
+        val artistNorm = normalizeArabic(track.artist)
+        val matchedReciter = QuranApiProvider.featuredReciters.firstOrNull { r ->
+            val rAr = normalizeArabic(r.nameAr)
+            artistNorm.contains(rAr) || rAr.contains(artistNorm.ifBlank { "___" }) ||
+                r.nameEn.equals(track.artist, ignoreCase = true)
+        }
+        val matchedSurah = QuranApiProvider.all114Surahs.firstOrNull { s ->
+            val sAr = normalizeArabic(s.nameAr)
+            titleNorm.contains(sAr) || titleNorm.contains(s.nameEn.lowercase())
+        }
+        if (matchedReciter != null && matchedSurah != null) {
+            return StreamInfo(
+                audioUrl = QuranApiProvider.surahAudioUrl(matchedReciter.serverUrl, matchedSurah.number),
+                headers = mapOf("User-Agent" to ua),
+                durationMs = track.durationMs
+            )
+        }
+
+        // 2. Build bridge search query (using oEmbed if title is missing)
+        var q = "${track.title} ${track.artist}".trim()
+        if (q.isBlank() && track.webUrl.contains("open.spotify.com", ignoreCase = true)) {
             runCatching {
                 val enc = URLEncoder.encode(track.webUrl, "UTF-8")
                 val raw = fastHttp.newCall(
-                    Request.Builder().url("https://open.spotify.com/oembed?url=$enc").build()
+                    Request.Builder().url("https://open.spotify.com/oembed?url=$enc").header("User-Agent", ua).build()
                 ).execute().use { if (it.isSuccessful) it.body?.string().orEmpty() else "" }
                 if (raw.isNotBlank()) q = JSONObject(raw).optString("title").trim()
             }
         }
         if (q.isBlank()) return null
-        val candidates = searchInnertube(q, isMusic = !wantVideo, limit = 6) +
-            searchInnertube(q, isMusic = false, limit = 6)
+
+        // 3. Search via NewPipeExtractor (YouTube + SoundCloud) and Innertube
+        val ytNewPipe = searchViaNewPipe(q, isYouTube = true, limit = 5)
+        val ytInnertube = runCatching { searchInnertube(q, isMusic = false, limit = 6) }.getOrDefault(emptyList())
+        val scNewPipe = searchViaNewPipe(q, isYouTube = false, limit = 4)
+        val candidates = ytNewPipe + ytInnertube + scNewPipe
+
         val best = candidates.maxByOrNull { c ->
             val durDiff = abs(c.durationMs - track.durationMs)
             val titleMatch = if (c.title.contains(track.title, true)) 0.6 else 0.2
             val durScore = if (track.durationMs > 0 && durDiff < 8000) 0.4 else 0.1
             titleMatch + durScore
-        } ?: return null
-        val ytUrl = best.webUrl.ifBlank { "https://www.youtube.com/watch?v=${best.id}" }
-        return resolveViaNewPipe(ytUrl, isYouTube = true, wantVideo = wantVideo)
-            ?: resolveInnertubePlayer(best.id, wantVideo)
-            ?: resolveViaYoutubeDl(ytUrl, wantVideo)
+        }
+
+        if (best != null) {
+            if (best.source == Source.SoundCloud) {
+                resolveViaNewPipe(best.webUrl, isYouTube = false, wantVideo = false)
+                    ?: resolveSoundCloudStream(best.webUrl)
+                    ?: resolveViaYoutubeDl(best.webUrl, wantVideo = false)
+            } else {
+                val ytUrl = best.webUrl.ifBlank { "https://www.youtube.com/watch?v=${best.id}" }
+                resolveViaNewPipe(ytUrl, isYouTube = true, wantVideo = wantVideo)
+                    ?: resolveInnertubePlayer(best.id, wantVideo)
+                    ?: resolveViaYoutubeDl(ytUrl, wantVideo)
+            }?.let { return it }
+        }
+
+        // 4. Final fallback via youtubedl-android ytsearch1 / scsearch1
+        return resolveViaYoutubeDl("ytsearch1:$q", wantVideo)
+            ?: resolveViaYoutubeDl("scsearch1:$q", wantVideo = false)
     }
 
     private fun runsText(obj: JSONObject?): String {

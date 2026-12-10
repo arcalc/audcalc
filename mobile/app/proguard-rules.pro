@@ -30,6 +30,7 @@
 # Media3 & Palette
 -dontwarn androidx.media3.**
 -keep class androidx.media3.** { *; }
+-keep class androidx.media3.exoplayer.hls.** { *; }
 -keep class androidx.palette.** { *; }
 -keep class coil.** { *; }
 

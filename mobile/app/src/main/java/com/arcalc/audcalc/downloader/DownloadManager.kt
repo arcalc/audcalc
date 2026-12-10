@@ -12,6 +12,7 @@ import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.arcalc.audcalc.AudcalcApp
 import com.arcalc.audcalc.data.AppDatabase
 import com.arcalc.audcalc.data.DownloadRecordEntity
 import com.arcalc.audcalc.model.DownloadItem
@@ -19,6 +20,8 @@ import com.arcalc.audcalc.model.DownloadState
 import com.arcalc.audcalc.model.Track
 import com.arcalc.audcalc.providers.ContentFilter
 import com.arcalc.audcalc.providers.StreamProviders
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -154,46 +157,73 @@ class DownloadManager(
                 }
                 val outFile = uniqueFile(downloadsDir(), safeTitle, ext)
 
-                val reqBuilder = Request.Builder().url(streamUrl)
-                info?.headers?.forEach { (k, v) -> reqBuilder.header(k, v) }
-                if (info?.headers?.containsKey("User-Agent") != true) {
-                    reqBuilder.header(
-                        "User-Agent",
-                        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
-                    )
-                }
+                val isHls = streamUrl.contains(".m3u8", ignoreCase = true) ||
+                    streamUrl.contains("/hls", ignoreCase = true) ||
+                    streamUrl.contains("cf-hls-media.sndcdn.com", ignoreCase = true)
 
-                http.newCall(reqBuilder.build()).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        throw IllegalStateException("HTTP ${resp.code}")
+                if (isHls && AudcalcApp.isYoutubeDlReady) {
+                    val dlReq = YoutubeDLRequest(streamUrl).apply {
+                        addOption("-o", outFile.absolutePath)
+                        addOption("--no-playlist")
+                        addOption("--no-warnings")
+                        info?.headers?.forEach { (k, v) ->
+                            if (k.isNotBlank() && v.isNotBlank()) {
+                                addOption("--add-header", "$k:$v")
+                            }
+                        }
                     }
-                    val body = resp.body ?: throw IllegalStateException("Empty response body")
-                    val total = body.contentLength()
-                    var downloaded = 0L
-                    val buf = ByteArray(16 * 1024)
-                    val startMs = System.currentTimeMillis()
-                    var lastNotifyMs = 0L
+                    YoutubeDL.getInstance().execute(dlReq) { progress, etaInSeconds, _ ->
+                        val pct = progress.toInt().coerceIn(0, 100)
+                        updateItem(initial.id) {
+                            it.copy(percent = pct, etaSec = etaInSeconds)
+                        }
+                        postProgressNotification(initial.id, initial.track.title, pct, false)
+                    }
+                    if (!outFile.exists() || outFile.length() == 0L) {
+                        throw IllegalStateException("HLS download produced empty file")
+                    }
+                } else {
+                    val reqBuilder = Request.Builder().url(streamUrl)
+                    info?.headers?.forEach { (k, v) -> reqBuilder.header(k, v) }
+                    if (info?.headers?.containsKey("User-Agent") != true) {
+                        reqBuilder.header(
+                            "User-Agent",
+                            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
+                        )
+                    }
 
-                    body.byteStream().use { input ->
-                        FileOutputStream(outFile).use { output ->
-                            while (isActive) {
-                                val read = input.read(buf)
-                                if (read <= 0) break
-                                output.write(buf, 0, read)
-                                downloaded += read
+                    http.newCall(reqBuilder.build()).execute().use { resp ->
+                        if (!resp.isSuccessful) {
+                            throw IllegalStateException("HTTP ${resp.code}")
+                        }
+                        val body = resp.body ?: throw IllegalStateException("Empty response body")
+                        val total = body.contentLength()
+                        var downloaded = 0L
+                        val buf = ByteArray(16 * 1024)
+                        val startMs = System.currentTimeMillis()
+                        var lastNotifyMs = 0L
 
-                                val now = System.currentTimeMillis()
-                                val elapsedSec = ((now - startMs).coerceAtLeast(250L)) / 1000.0
-                                val speed = downloaded / elapsedSec
-                                val pct = if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 100) else 0
-                                val eta = if (total > 0L && speed > 0.0) ((total - downloaded) / speed).toLong() else -1L
+                        body.byteStream().use { input ->
+                            FileOutputStream(outFile).use { output ->
+                                while (isActive) {
+                                    val read = input.read(buf)
+                                    if (read <= 0) break
+                                    output.write(buf, 0, read)
+                                    downloaded += read
 
-                                if (now - lastNotifyMs >= 350L) {
-                                    lastNotifyMs = now
-                                    updateItem(initial.id) {
-                                        it.copy(percent = pct, speedBps = speed, etaSec = eta)
+                                    val now = System.currentTimeMillis()
+                                    val elapsedSec = ((now - startMs).coerceAtLeast(250L)) / 1000.0
+                                    val speed = downloaded / elapsedSec
+                                    val pct = if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 100) else 0
+                                    val eta = if (total > 0L && speed > 0.0) ((total - downloaded) / speed).toLong() else -1L
+
+                                    if (now - lastNotifyMs >= 350L) {
+                                        lastNotifyMs = now
+                                        updateItem(initial.id) {
+                                            it.copy(percent = pct, speedBps = speed, etaSec = eta)
+                                        }
+                                        postProgressNotification(initial.id, initial.track.title, pct, false)
                                     }
-                                    postProgressNotification(initial.id, initial.track.title, pct, false)
                                 }
                             }
                         }
