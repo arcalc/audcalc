@@ -562,7 +562,7 @@ void syncRemoteBlocklistAsync()
     ensureCacheLoaded();
     static auto* nam = new QNetworkAccessManager();
     QNetworkRequest req(QUrl(QStringLiteral("https://raw.githubusercontent.com/arcalc/audcalc/main/blocklist/blocked_channels.json")));
-    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("audcalc/3.5.0"));
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("audcalc/3.7.0"));
     QNetworkReply* reply = nam->get(req);
     QTimer::singleShot(5000, reply, [reply]() {
         if (reply && reply->isRunning()) {

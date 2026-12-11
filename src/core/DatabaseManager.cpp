@@ -833,7 +833,7 @@ QByteArray DatabaseManager::exportBackupJson() const
 {
     QJsonObject root;
     root.insert(QStringLiteral("format"), QStringLiteral("audcalc-backup"));
-    root.insert(QStringLiteral("version"), QStringLiteral("3.5.0"));
+    root.insert(QStringLiteral("version"), QStringLiteral("3.7.0"));
     root.insert(QStringLiteral("exportedAt"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
 
     QJsonArray favArr;

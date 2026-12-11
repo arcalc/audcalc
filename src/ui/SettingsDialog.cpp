@@ -414,7 +414,7 @@ QWidget* SettingsDialog::buildUpdatesTab()
 
     connect(exportBtn, &QPushButton::clicked, this, [this]() {
         const QString path = QFileDialog::getSaveFileName(
-            this, i18n("Export Backup"), QStringLiteral("audcalc-v3.5.0.audcalc-backup.json"),
+            this, i18n("Export Backup"), QStringLiteral("audcalc-v3.7.0.audcalc-backup.json"),
             QStringLiteral("audcalc Backup (*.audcalc-backup.json *.json)"));
         if (path.isEmpty()) return;
         QFile f(path);
