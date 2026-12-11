@@ -13,6 +13,7 @@ import org.json.JSONObject
 import com.arcalc.audcalc.model.*
 import com.arcalc.audcalc.player.EqAudioEngine
 import com.arcalc.audcalc.providers.BlocklistStatus
+import com.arcalc.audcalc.providers.PlaylistExtractionResult
 import com.arcalc.audcalc.providers.ContentFilter
 import com.arcalc.audcalc.providers.SearchSuggestionsProvider
 import com.arcalc.audcalc.providers.QuranCatalog
@@ -317,6 +318,10 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
             return
         }
 
+        if (providers.isPlaylistUrl(q)) {
+            openPlaylistUrl(q)
+            return
+        }
         searchJob?.cancel()
         suggestionJob?.cancel()
         _searchSuggestions.value = emptyList()
@@ -459,12 +464,87 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
         if (clean.isEmpty()) return null
         if (clean.startsWith("audcalc://home/quran")) return "HOME_QURAN"
         if (clean.startsWith("audcalc://search")) return "SEARCH"
-        if (clean.startsWith("http://") || clean.startsWith("https://")) {
-            _searchQuery.value = clean
-            executeSearch(clean)
-            return "SEARCH"
+        val urlMatch = Regex("""https?://\S+""", RegexOption.IGNORE_CASE).find(clean)?.value
+            ?.trimEnd(',', '.', ')', ']', '"', '\'')
+        if (!urlMatch.isNullOrBlank()) {
+            handleSharedUrl(urlMatch)
+            return "SHARED_URL"
         }
         return null
+    }
+
+    fun handleSharedUrl(url: String) {
+        val clean = url.trim()
+        if (clean.isBlank()) return
+        if (providers.isPlaylistUrl(clean)) {
+            openPlaylistUrl(clean)
+            return
+        }
+        viewModelScope.launch {
+            _isLoadingPlaylist.value = true
+            val track = providers.resolveSingleSharedUrl(clean)
+            _isLoadingPlaylist.value = false
+            if (track == null) {
+                _searchQuery.value = clean
+                executeSearch(clean)
+                return@launch
+            }
+            if (ContentFilter.isBlockedTrack(track) || ContentFilter.isMusicQuery(track.title)) {
+                _shareMessage.value = "MUSIC_BLOCKED"
+                return@launch
+            }
+            playback.playTrack(track, listOf(track), 0)
+        }
+    }
+
+    fun openPlaylistUrl(url: String) {
+        viewModelScope.launch {
+            _isLoadingPlaylist.value = true
+            val result = providers.extractPlaylist(url)
+            _isLoadingPlaylist.value = false
+            if (result == null) {
+                _shareMessage.value = "PLAYLIST_LOAD_FAILED"
+            } else if (result.cleanTracks.isEmpty()) {
+                _shareMessage.value = "MUSIC_BLOCKED"
+            } else {
+                _pendingPlaylist.value = result
+            }
+        }
+    }
+
+    fun dismissPendingPlaylist() {
+        _pendingPlaylist.value = null
+    }
+
+    fun clearShareMessage() {
+        _shareMessage.value = null
+    }
+
+    fun downloadPlaylistTracks(tracks: List<Track>, formatKey: String, playlistTitle: String) {
+        downloader.enqueueBatch(tracks, formatKey, playlistTitle)
+    }
+
+    fun playPlaylistTracks(tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        playWithMatchedQueue(tracks.first(), tracks, 0)
+    }
+
+    fun savePlaylistToLibrary(name: String, tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        val cleanName = name.trim().ifBlank { "Playlist" }
+        viewModelScope.launch(Dispatchers.IO) {
+            val pid = db.dao().insertPlaylist(PlaylistEntity(name = cleanName, createdAtMs = System.currentTimeMillis()))
+            tracks.forEachIndexed { idx, t ->
+                db.dao().insertPlaylistTrack(
+                    PlaylistTrackEntity(
+                        playlistId = pid,
+                        trackUid = t.uid,
+                        position = idx,
+                        trackJson = t.toJson().toString()
+                    )
+                )
+            }
+        }
     }
 
     fun deleteSearchHistoryItem(query: String) {
@@ -714,6 +794,15 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
     private val _ayahsLoading = MutableStateFlow(false)
     val ayahsLoading: StateFlow<Boolean> = _ayahsLoading.asStateFlow()
 
+    private val _pendingPlaylist = MutableStateFlow<PlaylistExtractionResult?>(null)
+    val pendingPlaylist: StateFlow<PlaylistExtractionResult?> = _pendingPlaylist.asStateFlow()
+
+    private val _isLoadingPlaylist = MutableStateFlow(false)
+    val isLoadingPlaylist: StateFlow<Boolean> = _isLoadingPlaylist.asStateFlow()
+
+    private val _shareMessage = MutableStateFlow<String?>(null)
+    val shareMessage: StateFlow<String?> = _shareMessage.asStateFlow()
+
     private val _updateStatus = MutableStateFlow<String?>(null)
     val updateStatus: StateFlow<String?> = _updateStatus.asStateFlow()
 
@@ -741,13 +830,12 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
         val seedQuery = current.artist.ifBlank { current.title }.trim()
         if (seedQuery.isBlank()) return
         viewModelScope.launch(Dispatchers.IO) {
+            val targetSource = if (current.source == Source.Local) Source.YouTube else current.source
             val candidates = runCatching {
-                StreamProviders.search(
+                providers.search(
                     query = seedQuery,
-                    source = if (current.source == Source.Local) Source.YouTube else current.source,
-                    hideVideos = settings.hideVideos.value,
-                    spotifyClientId = settings.spotifyClientId.value,
-                    spotifyClientSecret = settings.spotifyClientSecret.value
+                    sources = listOf(targetSource),
+                    limitPerSource = 15
                 )
             }.getOrDefault(emptyList())
                 .filter { it.uid != current.uid && !ContentFilter.isBlockedTrack(it) }

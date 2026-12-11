@@ -95,6 +95,25 @@ class DownloadManager(
         return id
     }
 
+
+    fun enqueueBatch(tracks: List<Track>, formatKey: String, playlistTitle: String): Int {
+        var count = 0
+        tracks.forEach { track ->
+            if (enqueue(track, formatKey) != null) {
+                count++
+            }
+        }
+        if (count > 0) {
+            postProgressNotification(
+                id = 900_000 + (playlistTitle.hashCode() and 0x7FFF),
+                title = "$playlistTitle ($count)",
+                percent = 0,
+                done = false
+            )
+        }
+        return count
+    }
+
     fun cancel(id: Int) {
         jobs.remove(id)?.cancel()
         retryCounts.remove(id)

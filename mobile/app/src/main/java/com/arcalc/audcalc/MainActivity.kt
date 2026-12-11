@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIntent(intent)
     }
 
@@ -214,6 +215,10 @@ private fun AudcalcRootScreen(
     val activeDownloadsCount = downloads.count { it.state == DownloadState.QUEUED || it.state == DownloadState.RUNNING }
     val playbackError by vm.playback.error.collectAsState()
     val playbackNotice by vm.playback.notice.collectAsState()
+    val pendingPlaylist by vm.pendingPlaylist.collectAsState()
+    val isLoadingPlaylist by vm.isLoadingPlaylist.collectAsState()
+    val shareMessage by vm.shareMessage.collectAsState()
+    val defaultDlFmt by vm.settings.defaultDownloadFormat.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val uiScope = rememberCoroutineScope()
 
@@ -222,6 +227,17 @@ private fun AudcalcRootScreen(
         val msg = if (err == "MUSIC_BLOCKED") strings.musicBlockedNotice else err
         snackbarHostState.showSnackbar(msg)
         vm.playback.clearError()
+    }
+
+    LaunchedEffect(shareMessage) {
+        val msg = shareMessage ?: return@LaunchedEffect
+        val text = when (msg) {
+            "MUSIC_BLOCKED" -> strings.musicBlockedNotice
+            "PLAYLIST_LOAD_FAILED" -> if (strings.isArabic) "تعذّر تحميل قائمة التشغيل" else "Could not load playlist"
+            else -> msg
+        }
+        snackbarHostState.showSnackbar(text)
+        vm.clearShareMessage()
     }
 
     LaunchedEffect(playbackNotice) {
@@ -406,6 +422,31 @@ private fun AudcalcRootScreen(
             vm = vm,
             strings = strings,
             onComplete = { showSetupWizard = false }
+        )
+    }
+
+    if (isLoadingPlaylist) {
+        AlertDialog(
+            onDismissRequest = {},
+            confirmButton = {},
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                    Text(if (strings.isArabic) "جاري جلب الرابط..." else "Loading shared link...")
+                }
+            }
+        )
+    }
+
+    pendingPlaylist?.let { pl ->
+        PlaylistDownloadSheet(
+            playlist = pl,
+            strings = strings,
+            defaultFormat = defaultDlFmt,
+            onDismiss = { vm.dismissPendingPlaylist() },
+            onDownloadSelected = { selected, fmt -> vm.downloadPlaylistTracks(selected, fmt, pl.title) },
+            onPlayAll = { selected -> vm.playPlaylistTracks(selected) },
+            onSaveToLibrary = { title, selected -> vm.savePlaylistToLibrary(title, selected) }
         )
     }
 

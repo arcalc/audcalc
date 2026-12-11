@@ -223,7 +223,7 @@ fun WelcomeSetupDialog(
                                 val bg = ThemeManager.parseColor(t.bgPrimary)
                                 val cardBg = ThemeManager.parseColor(t.bgSecondary)
                                 val accent = ThemeManager.parseColor(t.accent)
-                                val fg = ThemeManager.parseColor(t.fgPrimary)
+                                val fg = ThemeManager.parseColor(t.textPrimary)
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)

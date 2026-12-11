@@ -12,6 +12,7 @@ import com.arcalc.audcalc.data.SettingsStore
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.StreamExtractor
@@ -33,6 +34,15 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+
+
+data class PlaylistExtractionResult(
+    val title: String,
+    val coverUrl: String,
+    val cleanTracks: List<Track>,
+    val blockedCount: Int,
+    val sourceUrl: String
+)
 
 class StreamProviders(
     private val context: Context,
@@ -1417,4 +1427,303 @@ class StreamProviders(
         }
         return candidates.firstOrNull { it.isNotBlank() }.orEmpty()
     }
+
+    fun isPlaylistUrl(url: String): Boolean {
+        val lower = url.lowercase(Locale.ROOT)
+        if (lower.contains("open.spotify.com/") && (lower.contains("/playlist/") || lower.contains("/album/"))) return true
+        if (lower.startsWith("spotify:playlist:") || lower.startsWith("spotify:album:")) return true
+        if (lower.contains("soundcloud.com/") && lower.contains("/sets/")) return true
+        if ((lower.contains("youtube.com/") || lower.contains("youtu.be/") || lower.contains("music.youtube.com/")) &&
+            (lower.contains("/playlist?") || (lower.contains("list=") && !lower.contains("watch?v=")))
+        ) {
+            return true
+        }
+        return false
+    }
+
+    private fun resolveRedirects(url: String): String = runCatching {
+        val req = Request.Builder().url(url).header("User-Agent", ua).build()
+        fastHttp.newCall(req).execute().use { resp -> resp.request.url.toString() }
+    }.getOrDefault(url)
+
+    suspend fun resolveSingleSharedUrl(rawUrl: String): Track? = withContext(Dispatchers.IO) {
+        val url = if (rawUrl.contains("on.soundcloud.com", ignoreCase = true)) resolveRedirects(rawUrl) else rawUrl
+        val lower = url.lowercase(Locale.ROOT)
+        // 1. Spotify track
+        val spMatch = Regex("""open\.spotify\.com/(?:intl-[a-z-]+/)?track/([A-Za-z0-9]+)""").find(url)
+        if (spMatch != null) {
+            val id = spMatch.groupValues[1]
+            val embed = fetchSpotifyEmbedTracks("track", id).firstOrNull()
+            if (embed != null) return@withContext embed
+            val oembed = runCatching {
+                val req = Request.Builder()
+                    .url("https://open.spotify.com/oembed?url=${URLEncoder.encode(url, "UTF-8")}")
+                    .header("User-Agent", ua)
+                    .build()
+                http.newCall(req).execute().use { r -> if (r.isSuccessful) JSONObject(r.body?.string().orEmpty()) else null }
+            }.getOrNull()
+            val title = oembed?.optString("title").orEmpty().trim()
+            if (title.isNotBlank()) {
+                return@withContext Track(
+                    id = id,
+                    source = Source.Spotify,
+                    title = title,
+                    artist = oembed?.optString("author_name").orEmpty().trim(),
+                    webUrl = url,
+                    coverUrl = ArtworkResolver.upgradeArtworkUrl(oembed?.optString("thumbnail_url").orEmpty())
+                )
+            }
+        }
+        // 2. YouTube / YouTube Music / SoundCloud via NewPipe StreamInfo
+        val isSc = lower.contains("soundcloud.com")
+        val service = if (isSc) ServiceList.SoundCloud else ServiceList.YouTube
+        val npTrack = runCatching {
+            val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(service, url)
+            val title = info.name.orEmpty().trim()
+            if (title.isBlank()) return@runCatching null
+            val vidId = if (isSc) {
+                "sc_${abs(url.hashCode())}"
+            } else {
+                Regex("""(?:[?&]v=|youtu\.be/)([A-Za-z0-9_-]{11})""").find(url)?.groupValues?.getOrNull(1)
+                    ?: info.id.orEmpty().ifBlank { "yt_${abs(url.hashCode())}" }
+            }
+            Track(
+                id = vidId,
+                source = if (isSc) Source.SoundCloud else if (lower.contains("music.youtube.com")) Source.YouTubeMusic else Source.YouTube,
+                title = title,
+                artist = info.uploaderName.orEmpty().trim(),
+                durationMs = if (info.duration > 0L) info.duration * 1000L else 0L,
+                webUrl = info.url.orEmpty().ifBlank { url },
+                coverUrl = ArtworkResolver.upgradeArtworkUrl(
+                    info.thumbnails.maxByOrNull { it.width * it.height }?.url ?: info.thumbnails.firstOrNull()?.url
+                ),
+                hasVideo = !isSc,
+                channelId = info.uploaderUrl.orEmpty().substringAfterLast('/')
+            )
+        }.getOrNull()
+        if (npTrack != null) return@withContext npTrack
+
+        // 3. Fallback via yt-dlp --dump-json --no-playlist
+        if (AudcalcApp.isYoutubeDlReady) {
+            return@withContext runCatching {
+                val req = YoutubeDLRequest(url).apply {
+                    addOption("--dump-json")
+                    addOption("--no-playlist")
+                    addOption("--no-warnings")
+                }
+                val resp = YoutubeDL.getInstance().execute(req)
+                val line = resp.out.orEmpty().lines().firstOrNull { it.trim().startsWith("{") } ?: return@runCatching null
+                val o = JSONObject(line)
+                val title = o.optString("title").trim()
+                if (title.isBlank()) return@runCatching null
+                Track(
+                    id = o.optString("id").ifBlank { "dl_${abs(url.hashCode())}" },
+                    source = if (isSc) Source.SoundCloud else Source.YouTube,
+                    title = title,
+                    artist = o.optString("uploader").ifBlank { o.optString("channel") }.trim(),
+                    durationMs = o.optLong("duration", 0L) * 1000L,
+                    webUrl = o.optString("webpage_url").ifBlank { url },
+                    coverUrl = ArtworkResolver.upgradeArtworkUrl(o.optString("thumbnail")),
+                    hasVideo = !isSc,
+                    channelId = o.optString("channel_id")
+                )
+            }.getOrNull()
+        }
+        null
+    }
+
+    suspend fun extractPlaylist(rawUrl: String): PlaylistExtractionResult? = withContext(Dispatchers.IO) {
+        val url = if (rawUrl.contains("on.soundcloud.com", ignoreCase = true)) resolveRedirects(rawUrl) else rawUrl
+        val lower = url.lowercase(Locale.ROOT)
+
+        // 1. Spotify playlist or album
+        val spMatch = Regex("""open\.spotify\.com/(?:intl-[a-z-]+/)?(playlist|album)/([A-Za-z0-9]+)""").find(url)
+            ?: Regex("""spotify:(playlist|album):([A-Za-z0-9]+)""").find(url)
+        if (spMatch != null) {
+            val kind = spMatch.groupValues[1]
+            val id = spMatch.groupValues[2]
+            val rawTracks = fetchSpotifyEmbedTracks(kind, id)
+            if (rawTracks.isNotEmpty()) {
+                val clean = ContentFilter.filterTracks(rawTracks)
+                val blocked = (rawTracks.size - clean.size).coerceAtLeast(0)
+                return@withContext PlaylistExtractionResult(
+                    title = rawTracks.firstOrNull()?.album?.ifBlank { "Spotify $kind" } ?: "Spotify $kind",
+                    coverUrl = rawTracks.firstOrNull()?.coverUrl.orEmpty(),
+                    cleanTracks = clean,
+                    blockedCount = blocked,
+                    sourceUrl = url
+                )
+            }
+        }
+
+        // 2. YouTube / SoundCloud via NewPipe PlaylistInfo
+        val isSc = lower.contains("soundcloud.com")
+        val service = if (isSc) ServiceList.SoundCloud else ServiceList.YouTube
+        val npResult = runCatching {
+            val info = PlaylistInfo.getInfo(service, url)
+            val raw = mutableListOf<Track>()
+            for (item in info.relatedItems) {
+                val itemUrl = item.url.orEmpty()
+                val title = item.name.orEmpty().trim()
+                if (itemUrl.isBlank() || title.isBlank()) continue
+                val id = if (isSc) {
+                    "sc_${abs(itemUrl.hashCode())}"
+                } else {
+                    Regex("""(?:[?&]v=|youtu\.be/)([A-Za-z0-9_-]{11})""").find(itemUrl)?.groupValues?.getOrNull(1)
+                        ?: itemUrl.substringAfterLast('/').take(24)
+                }
+                raw.add(
+                    Track(
+                        id = id,
+                        source = if (isSc) Source.SoundCloud else Source.YouTube,
+                        title = title,
+                        artist = item.uploaderName.orEmpty().trim(),
+                        durationMs = if (item.duration > 0L) item.duration * 1000L else 0L,
+                        webUrl = itemUrl,
+                        coverUrl = ArtworkResolver.upgradeArtworkUrl(
+                            item.thumbnails.maxByOrNull { it.width * it.height }?.url ?: item.thumbnails.firstOrNull()?.url
+                        ),
+                        hasVideo = !isSc,
+                        channelId = item.uploaderUrl.orEmpty().substringAfterLast('/')
+                    )
+                )
+            }
+            if (raw.isEmpty()) return@runCatching null
+            val clean = ContentFilter.filterTracks(raw)
+            PlaylistExtractionResult(
+                title = info.name.orEmpty().ifBlank { "Playlist" },
+                coverUrl = ArtworkResolver.upgradeArtworkUrl(
+                    info.thumbnails.maxByOrNull { it.width * it.height }?.url ?: clean.firstOrNull()?.coverUrl
+                ),
+                cleanTracks = clean,
+                blockedCount = (raw.size - clean.size).coerceAtLeast(0),
+                sourceUrl = url
+            )
+        }.getOrNull()
+        if (npResult != null) return@withContext npResult
+
+        // 3. Fallback via yt-dlp --dump-single-json --flat-playlist
+        if (AudcalcApp.isYoutubeDlReady) {
+            return@withContext runCatching {
+                val req = YoutubeDLRequest(url).apply {
+                    addOption("--dump-single-json")
+                    addOption("--flat-playlist")
+                    addOption("--no-warnings")
+                    addOption("--ignore-errors")
+                }
+                val resp = YoutubeDL.getInstance().execute(req)
+                val root = JSONObject(resp.out.orEmpty())
+                val entries = root.optJSONArray("entries") ?: return@runCatching null
+                val raw = mutableListOf<Track>()
+                for (i in 0 until entries.length()) {
+                    val o = entries.optJSONObject(i) ?: continue
+                    val id = o.optString("id").trim()
+                    val title = o.optString("title").trim()
+                    val webUrl = o.optString("webpage_url").ifBlank { o.optString("url") }.trim()
+                    if (title.isBlank() || webUrl.isBlank()) continue
+                    raw.add(
+                        Track(
+                            id = id.ifBlank { "pl_${abs(webUrl.hashCode())}" },
+                            source = if (isSc) Source.SoundCloud else Source.YouTube,
+                            title = title,
+                            artist = o.optString("uploader").ifBlank { o.optString("channel") }.trim(),
+                            durationMs = o.optLong("duration", 0L) * 1000L,
+                            webUrl = if (webUrl.startsWith("http")) webUrl else "https://www.youtube.com/watch?v=$id",
+                            coverUrl = ArtworkResolver.upgradeArtworkUrl(o.optString("thumbnail")),
+                            hasVideo = !isSc,
+                            channelId = o.optString("channel_id")
+                        )
+                    )
+                }
+                if (raw.isEmpty()) return@runCatching null
+                val clean = ContentFilter.filterTracks(raw)
+                PlaylistExtractionResult(
+                    title = root.optString("title").ifBlank { "Playlist" },
+                    coverUrl = ArtworkResolver.upgradeArtworkUrl(root.optString("thumbnail").ifBlank { clean.firstOrNull()?.coverUrl.orEmpty() }),
+                    cleanTracks = clean,
+                    blockedCount = (raw.size - clean.size).coerceAtLeast(0),
+                    sourceUrl = url
+                )
+            }.getOrNull()
+        }
+        null
+    }
+
+    private fun fetchSpotifyEmbedTracks(kind: String, id: String): List<Track> = runCatching {
+        val req = Request.Builder()
+            .url("https://open.spotify.com/embed/$kind/$id")
+            .header("User-Agent", ua)
+            .build()
+        val html = http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@runCatching emptyList()
+            resp.body?.string().orEmpty()
+        }
+        val m = Regex("""<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>""", RegexOption.DOT_MATCHES_ALL).find(html)
+            ?: return@runCatching emptyList()
+        val root = JSONObject(m.groupValues[1])
+        val entity = root.optJSONObject("props")
+            ?.optJSONObject("pageProps")
+            ?.optJSONObject("state")
+            ?.optJSONObject("data")
+            ?.optJSONObject("entity") ?: return@runCatching emptyList()
+        val entityTitle = entity.optString("title").ifBlank { entity.optString("name") }.trim()
+        val cover = ArtworkResolver.upgradeArtworkUrl(
+            entity.optJSONObject("visualIdentity")
+                ?.optJSONArray("image")
+                ?.optJSONObject(0)
+                ?.optString("url")
+                .orEmpty()
+        )
+        val out = mutableListOf<Track>()
+        if (kind == "track") {
+            val artists = entity.optJSONArray("artists")
+            val artistName = buildString {
+                if (artists != null) {
+                    for (i in 0 until artists.length()) {
+                        val name = artists.optJSONObject(i)?.optString("name").orEmpty().trim()
+                        if (name.isNotEmpty()) {
+                            if (isNotEmpty()) append(", ")
+                            append(name)
+                        }
+                    }
+                }
+            }
+            if (entityTitle.isNotBlank()) {
+                out.add(
+                    Track(
+                        id = id,
+                        source = Source.Spotify,
+                        title = entityTitle,
+                        artist = artistName,
+                        durationMs = entity.optLong("duration", 0L),
+                        webUrl = "https://open.spotify.com/track/$id",
+                        coverUrl = cover
+                    )
+                )
+            }
+            return@runCatching out
+        }
+        val trackList = entity.optJSONArray("trackList") ?: return@runCatching emptyList()
+        for (i in 0 until trackList.length()) {
+            val item = trackList.optJSONObject(i) ?: continue
+            val tTitle = item.optString("title").trim()
+            val uri = item.optString("uri").trim()
+            val tId = uri.substringAfterLast(':').ifBlank { "sp_${abs(tTitle.hashCode())}" }
+            if (tTitle.isBlank()) continue
+            out.add(
+                Track(
+                    id = tId,
+                    source = Source.Spotify,
+                    title = tTitle,
+                    artist = item.optString("subtitle").trim(),
+                    album = entityTitle,
+                    durationMs = item.optLong("duration", 0L),
+                    webUrl = "https://open.spotify.com/track/$tId",
+                    coverUrl = cover
+                )
+            )
+        }
+        out
+    }.getOrDefault(emptyList())
+
 }

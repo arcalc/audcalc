@@ -743,7 +743,7 @@ fun NowPlayingDialog(
                 onDismiss()
             },
             onShare = {
-                val shareUrl = activeTrack.webpageUrl.ifBlank { activeTrack.streamUrl }
+                val shareUrl = activeTrack.webUrl
                 val text = buildString {
                     append(activeTrack.title)
                     if (activeTrack.artist.isNotBlank()) append(" — ${activeTrack.artist}")
