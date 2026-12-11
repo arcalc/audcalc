@@ -13,8 +13,8 @@ android {
         applicationId = "com.arcalc.audcalc"
         minSdk = 26
         targetSdk = 35
-        versionCode = 350
-        versionName = "3.5.0"
+        versionCode = 370
+        versionName = "3.7.0"
     }
 
     buildTypes {

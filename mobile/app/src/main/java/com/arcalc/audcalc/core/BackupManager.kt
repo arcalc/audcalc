@@ -22,7 +22,7 @@ object BackupManager {
         val dao = db.dao()
         val root = JSONObject().apply {
             put("format", "audcalc-backup")
-            put("version", "3.5.0")
+            put("version", "3.7.0")
             put("exportedAt", Instant.now().toString())
 
             val favArr = JSONArray()
@@ -69,6 +69,9 @@ object BackupManager {
                 put("crossfadeSec", settings.crossfadeSec.value)
                 put("loudnessNorm", settings.loudnessNorm.value)
                 put("playbackSpeed", settings.playbackSpeed.value.toDouble())
+                put("pitchShift", settings.pitchShift.value.toDouble())
+                put("audioFocusDucking", settings.audioFocusDucking.value)
+                put("defaultStreamMode", settings.defaultStreamMode.value)
                 put("eqPreset", settings.eqPreset.value)
                 put("eqGains", JSONArray(settings.eqGains.value))
                 put("eqPreamp", settings.eqPreamp.value)
@@ -85,14 +88,20 @@ object BackupManager {
                 put("gaplessPlayback", settings.gaplessPlayback.value)
                 put("keepScreenOn", settings.keepScreenOn.value)
                 put("swipeGesturesEnabled", settings.swipeGesturesEnabled.value)
+                put("swipeDownMinimizeEnabled", settings.swipeDownMinimizeEnabled.value)
                 put("eightDRotationSpeed", settings.eightDRotationSpeed.value.toDouble())
                 put("bassBoostPercent", settings.bassBoostPercent.value)
                 put("vocalClarityBoost", settings.vocalClarityBoost.value)
+                put("defaultRiwayah", settings.defaultRiwayah.value)
+                put("featuredRecitersEnabled", settings.featuredRecitersEnabled.value)
                 put("quranFontSizeSp", settings.quranFontSizeSp.value)
                 put("showTafsirMuyassar", settings.showTafsirMuyassar.value)
                 put("showEnglishTranslation", settings.showEnglishTranslation.value)
                 put("autoScrollLyrics", settings.autoScrollLyrics.value)
+                put("liveSearchSuggestionsEnabled", settings.liveSearchSuggestionsEnabled.value)
+                put("searchHistoryEnabled", settings.searchHistoryEnabled.value)
                 put("defaultDownloadFormat", settings.defaultDownloadFormat.value)
+                put("maxConcurrentDownloads", settings.maxConcurrentDownloads.value)
                 put("customBlockedTerms", JSONArray(settings.customBlockedTerms.value))
             })
         }
@@ -177,6 +186,40 @@ object BackupManager {
             if (st.has("crossfadeSec")) settings.setCrossfadeSec(st.optInt("crossfadeSec", 0))
             if (st.has("loudnessNorm")) settings.setLoudnessNorm(st.optBoolean("loudnessNorm", true))
             if (st.has("playbackSpeed")) settings.setPlaybackSpeed(st.optDouble("playbackSpeed", 1.0).toFloat())
+            if (st.has("pitchShift")) settings.setPitchShift(st.optDouble("pitchShift", 1.0).toFloat())
+            if (st.has("audioFocusDucking")) settings.setAudioFocusDucking(st.optBoolean("audioFocusDucking", true))
+            st.optString("defaultStreamMode").takeIf { it.isNotBlank() }?.let { settings.setDefaultStreamMode(it) }
+            st.optString("themeMode").takeIf { it.isNotBlank() }?.let { settings.setThemeMode(it) }
+            if (st.has("dynamicCoverTintEnabled")) settings.setDynamicCoverTintEnabled(st.optBoolean("dynamicCoverTintEnabled", true))
+            if (st.has("dynamicCoverTintIntensity")) settings.setDynamicCoverTintIntensity(st.optDouble("dynamicCoverTintIntensity", 0.65).toFloat())
+            st.optString("fontScaleMode").takeIf { it.isNotBlank() }?.let { settings.setFontScaleMode(it) }
+            st.optString("cornerStyle").takeIf { it.isNotBlank() }?.let { settings.setCornerStyle(it) }
+            if (st.has("glassBlurEnabled")) settings.setGlassBlurEnabled(st.optBoolean("glassBlurEnabled", true))
+            st.optString("miniPlayerStyle").takeIf { it.isNotBlank() }?.let { settings.setMiniPlayerStyle(it) }
+            st.optString("coverQualityMode").takeIf { it.isNotBlank() }?.let { settings.setCoverQualityMode(it) }
+            if (st.has("seekSkipSeconds")) settings.setSeekSkipSeconds(st.optInt("seekSkipSeconds", 10))
+            if (st.has("autoResumePosition")) settings.setAutoResumePosition(st.optBoolean("autoResumePosition", true))
+            if (st.has("gaplessPlayback")) settings.setGaplessPlayback(st.optBoolean("gaplessPlayback", true))
+            if (st.has("keepScreenOn")) settings.setKeepScreenOn(st.optBoolean("keepScreenOn", false))
+            if (st.has("swipeGesturesEnabled")) settings.setSwipeGesturesEnabled(st.optBoolean("swipeGesturesEnabled", true))
+            if (st.has("swipeDownMinimizeEnabled")) settings.setSwipeDownMinimizeEnabled(st.optBoolean("swipeDownMinimizeEnabled", true))
+            if (st.has("eightDRotationSpeed")) settings.setEightDRotationSpeed(st.optDouble("eightDRotationSpeed", 1.0).toFloat())
+            if (st.has("bassBoostPercent")) settings.setBassBoostPercent(st.optInt("bassBoostPercent", 0))
+            if (st.has("vocalClarityBoost")) settings.setVocalClarityBoost(st.optBoolean("vocalClarityBoost", false))
+            st.optString("defaultRiwayah").takeIf { it.isNotBlank() }?.let { settings.setDefaultRiwayah(it) }
+            if (st.has("featuredRecitersEnabled")) settings.setFeaturedRecitersEnabled(st.optBoolean("featuredRecitersEnabled", true))
+            if (st.has("quranFontSizeSp")) settings.setQuranFontSizeSp(st.optInt("quranFontSizeSp", 22))
+            if (st.has("showTafsirMuyassar")) settings.setShowTafsirMuyassar(st.optBoolean("showTafsirMuyassar", true))
+            if (st.has("showEnglishTranslation")) settings.setShowEnglishTranslation(st.optBoolean("showEnglishTranslation", true))
+            if (st.has("autoScrollLyrics")) settings.setAutoScrollLyrics(st.optBoolean("autoScrollLyrics", true))
+            if (st.has("liveSearchSuggestionsEnabled")) settings.setLiveSearchSuggestionsEnabled(st.optBoolean("liveSearchSuggestionsEnabled", true))
+            if (st.has("searchHistoryEnabled")) settings.setSearchHistoryEnabled(st.optBoolean("searchHistoryEnabled", true))
+            st.optString("defaultDownloadFormat").takeIf { it.isNotBlank() }?.let { settings.setDefaultDownloadFormat(it) }
+            if (st.has("maxConcurrentDownloads")) settings.setMaxConcurrentDownloads(st.optInt("maxConcurrentDownloads", 2))
+            val customTerms = st.optJSONArray("customBlockedTerms")
+            if (customTerms != null) {
+                settings.setCustomBlockedTerms(List(customTerms.length()) { idx -> customTerms.optString(idx) })
+            }
             val eqG = st.optJSONArray("eqGains")
             if (eqG != null) {
                 val list = List(10) { idx -> eqG.optDouble(idx, 0.0) }

@@ -15,7 +15,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 data class BlocklistStatus(
-    val version: String = "3.5.0",
+    val version: String = "3.7.0",
     val blockedChannelCount: Int = 387,
     val keywordCount: Int = 180,
     val lastUpdated: String = "",
@@ -169,7 +169,7 @@ object ContentFilter {
             val ok = runCatching {
                 val reqBuilder = Request.Builder()
                     .url(REMOTE_BLOCKLIST_URL)
-                    .header("User-Agent", "audcalc/3.5.0")
+                    .header("User-Agent", "audcalc/3.7.0")
                 if (etag.isNotBlank()) {
                     reqBuilder.header("If-None-Match", etag)
                 }
@@ -201,7 +201,7 @@ object ContentFilter {
 
     private fun parseAndApplyJson(raw: String) {
         val root = JSONObject(raw)
-        val version = root.optString("version", "3.5.0")
+        val version = root.optString("version", "3.7.0")
         val updatedAt = root.optString("updated_at", "")
 
         val neverSingle = HashSet<String>()

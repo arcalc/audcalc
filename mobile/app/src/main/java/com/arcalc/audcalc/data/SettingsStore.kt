@@ -33,6 +33,9 @@ enum class PlayerDesign(val key: String) {
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("audcalc_prefs", Context.MODE_PRIVATE)
 
+    private val _hasCompletedInitialSetup = MutableStateFlow(prefs.getBoolean("initial_setup_done", false))
+    val hasCompletedInitialSetup: StateFlow<Boolean> = _hasCompletedInitialSetup.asStateFlow()
+
     private val _themeId = MutableStateFlow(prefs.getString("theme_id", "warm-parchment") ?: "warm-parchment")
     val themeId: StateFlow<String> = _themeId.asStateFlow()
 
@@ -79,11 +82,27 @@ class SettingsStore(context: Context) {
     private val _playbackSpeed = MutableStateFlow(prefs.getFloat("playback_speed", 1.0f).coerceIn(0.5f, 2.0f))
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
 
+    private val _pitchShift = MutableStateFlow(prefs.getFloat("pitch_shift", 1.0f).coerceIn(0.8f, 1.2f))
+    val pitchShift: StateFlow<Float> = _pitchShift.asStateFlow()
+
+    private val _audioFocusDucking = MutableStateFlow(prefs.getBoolean("audio_focus_ducking", true))
+    val audioFocusDucking: StateFlow<Boolean> = _audioFocusDucking.asStateFlow()
+
+    private val _defaultStreamMode = MutableStateFlow(prefs.getString("default_stream_mode", "audio") ?: "audio")
+    val defaultStreamMode: StateFlow<String> = _defaultStreamMode.asStateFlow()
+
     private val _hideVideos = MutableStateFlow(prefs.getBoolean("hide_videos", false))
     val hideVideos: StateFlow<Boolean> = _hideVideos.asStateFlow()
 
-    private val _autoPlayOnSearch = MutableStateFlow(prefs.getBoolean("auto_play_on_search", true))
+    // Strict No-Auto-Play on Search by default
+    private val _autoPlayOnSearch = MutableStateFlow(prefs.getBoolean("auto_play_on_search", false))
     val autoPlayOnSearch: StateFlow<Boolean> = _autoPlayOnSearch.asStateFlow()
+
+    private val _liveSearchSuggestionsEnabled = MutableStateFlow(prefs.getBoolean("live_search_suggestions", true))
+    val liveSearchSuggestionsEnabled: StateFlow<Boolean> = _liveSearchSuggestionsEnabled.asStateFlow()
+
+    private val _searchHistoryEnabled = MutableStateFlow(prefs.getBoolean("search_history_enabled", true))
+    val searchHistoryEnabled: StateFlow<Boolean> = _searchHistoryEnabled.asStateFlow()
 
     private val _whatsNewSeenVersion = MutableStateFlow(prefs.getString("whats_new_seen", "") ?: "")
     val whatsNewSeenVersion: StateFlow<String> = _whatsNewSeenVersion.asStateFlow()
@@ -127,6 +146,9 @@ class SettingsStore(context: Context) {
     private val _swipeGesturesEnabled = MutableStateFlow(prefs.getBoolean("swipe_gestures", true))
     val swipeGesturesEnabled: StateFlow<Boolean> = _swipeGesturesEnabled.asStateFlow()
 
+    private val _swipeDownMinimizeEnabled = MutableStateFlow(prefs.getBoolean("swipe_down_minimize", true))
+    val swipeDownMinimizeEnabled: StateFlow<Boolean> = _swipeDownMinimizeEnabled.asStateFlow()
+
     private val _eightDRotationSpeed = MutableStateFlow(prefs.getFloat("eight_d_speed", 1.0f).coerceIn(0.4f, 2.5f))
     val eightDRotationSpeed: StateFlow<Float> = _eightDRotationSpeed.asStateFlow()
 
@@ -135,6 +157,12 @@ class SettingsStore(context: Context) {
 
     private val _vocalClarityBoost = MutableStateFlow(prefs.getBoolean("vocal_clarity_boost", false))
     val vocalClarityBoost: StateFlow<Boolean> = _vocalClarityBoost.asStateFlow()
+
+    private val _defaultRiwayah = MutableStateFlow(prefs.getString("default_riwayah", "hafs") ?: "hafs")
+    val defaultRiwayah: StateFlow<String> = _defaultRiwayah.asStateFlow()
+
+    private val _featuredRecitersEnabled = MutableStateFlow(prefs.getBoolean("featured_reciters_enabled", true))
+    val featuredRecitersEnabled: StateFlow<Boolean> = _featuredRecitersEnabled.asStateFlow()
 
     private val _quranFontSizeSp = MutableStateFlow(prefs.getInt("quran_font_sp", 22).coerceIn(16, 34))
     val quranFontSizeSp: StateFlow<Int> = _quranFontSizeSp.asStateFlow()
@@ -151,8 +179,16 @@ class SettingsStore(context: Context) {
     private val _defaultDownloadFormat = MutableStateFlow(prefs.getString("default_dl_format", "m4a") ?: "m4a")
     val defaultDownloadFormat: StateFlow<String> = _defaultDownloadFormat.asStateFlow()
 
+    private val _maxConcurrentDownloads = MutableStateFlow(prefs.getInt("max_concurrent_dl", 2).coerceIn(1, 5))
+    val maxConcurrentDownloads: StateFlow<Int> = _maxConcurrentDownloads.asStateFlow()
+
     private val _customBlockedTerms = MutableStateFlow(loadStringList("custom_blocked_terms"))
     val customBlockedTerms: StateFlow<List<String>> = _customBlockedTerms.asStateFlow()
+
+    fun setHasCompletedInitialSetup(done: Boolean) {
+        _hasCompletedInitialSetup.value = done
+        prefs.edit().putBoolean("initial_setup_done", done).apply()
+    }
 
     fun setThemeId(id: String) {
         _themeId.value = id
@@ -231,6 +267,23 @@ class SettingsStore(context: Context) {
         prefs.edit().putFloat("playback_speed", clamped).apply()
     }
 
+    fun setPitchShift(pitch: Float) {
+        val clamped = pitch.coerceIn(0.8f, 1.2f)
+        _pitchShift.value = clamped
+        prefs.edit().putFloat("pitch_shift", clamped).apply()
+    }
+
+    fun setAudioFocusDucking(enabled: Boolean) {
+        _audioFocusDucking.value = enabled
+        prefs.edit().putBoolean("audio_focus_ducking", enabled).apply()
+    }
+
+    fun setDefaultStreamMode(mode: String) {
+        val clean = if (mode == "video") "video" else "audio"
+        _defaultStreamMode.value = clean
+        prefs.edit().putString("default_stream_mode", clean).apply()
+    }
+
     fun setHideVideos(enabled: Boolean) {
         _hideVideos.value = enabled
         prefs.edit().putBoolean("hide_videos", enabled).apply()
@@ -239,6 +292,16 @@ class SettingsStore(context: Context) {
     fun setAutoPlayOnSearch(enabled: Boolean) {
         _autoPlayOnSearch.value = enabled
         prefs.edit().putBoolean("auto_play_on_search", enabled).apply()
+    }
+
+    fun setLiveSearchSuggestionsEnabled(enabled: Boolean) {
+        _liveSearchSuggestionsEnabled.value = enabled
+        prefs.edit().putBoolean("live_search_suggestions", enabled).apply()
+    }
+
+    fun setSearchHistoryEnabled(enabled: Boolean) {
+        _searchHistoryEnabled.value = enabled
+        prefs.edit().putBoolean("search_history_enabled", enabled).apply()
     }
 
     fun markWhatsNewSeen(version: String) {
@@ -313,6 +376,11 @@ class SettingsStore(context: Context) {
         prefs.edit().putBoolean("swipe_gestures", enabled).apply()
     }
 
+    fun setSwipeDownMinimizeEnabled(enabled: Boolean) {
+        _swipeDownMinimizeEnabled.value = enabled
+        prefs.edit().putBoolean("swipe_down_minimize", enabled).apply()
+    }
+
     fun setEightDRotationSpeed(speed: Float) {
         val clamped = speed.coerceIn(0.4f, 2.5f)
         _eightDRotationSpeed.value = clamped
@@ -328,6 +396,17 @@ class SettingsStore(context: Context) {
     fun setVocalClarityBoost(enabled: Boolean) {
         _vocalClarityBoost.value = enabled
         prefs.edit().putBoolean("vocal_clarity_boost", enabled).apply()
+    }
+
+    fun setDefaultRiwayah(riwayah: String) {
+        val clean = if (riwayah == "warsh") "warsh" else "hafs"
+        _defaultRiwayah.value = clean
+        prefs.edit().putString("default_riwayah", clean).apply()
+    }
+
+    fun setFeaturedRecitersEnabled(enabled: Boolean) {
+        _featuredRecitersEnabled.value = enabled
+        prefs.edit().putBoolean("featured_reciters_enabled", enabled).apply()
     }
 
     fun setQuranFontSizeSp(sp: Int) {
@@ -354,6 +433,12 @@ class SettingsStore(context: Context) {
     fun setDefaultDownloadFormat(fmt: String) {
         _defaultDownloadFormat.value = fmt
         prefs.edit().putString("default_dl_format", fmt).apply()
+    }
+
+    fun setMaxConcurrentDownloads(count: Int) {
+        val clamped = count.coerceIn(1, 5)
+        _maxConcurrentDownloads.value = clamped
+        prefs.edit().putInt("max_concurrent_dl", clamped).apply()
     }
 
     fun setCustomBlockedTerms(terms: List<String>) {

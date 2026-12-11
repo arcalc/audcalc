@@ -265,7 +265,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
         } else {
             _hasSearched.value = false
             val qTrim = text.trim()
-            if (qTrim.length >= 2) {
+            if (qTrim.length >= 2 && settings.liveSearchSuggestionsEnabled.value) {
                 suggestionJob = viewModelScope.launch {
                     delay(250L)
                     val hist = searchHistory.value.map { it.query }
@@ -735,6 +735,35 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+
+    fun startRadioForCurrentTrack() {
+        val current = playback.currentTrack.value ?: return
+        val seedQuery = current.artist.ifBlank { current.title }.trim()
+        if (seedQuery.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val candidates = runCatching {
+                StreamProviders.search(
+                    query = seedQuery,
+                    source = if (current.source == Source.Local) Source.YouTube else current.source,
+                    hideVideos = settings.hideVideos.value,
+                    spotifyClientId = settings.spotifyClientId.value,
+                    spotifyClientSecret = settings.spotifyClientSecret.value
+                )
+            }.getOrDefault(emptyList())
+                .filter { it.uid != current.uid && !ContentFilter.isBlockedTrack(it) }
+                .take(15)
+            candidates.forEach { playback.addToQueue(it) }
+        }
+    }
+
+    fun blockChannelOrTrack(track: Track) {
+        val term = track.artist.ifBlank { track.title }.trim()
+        if (term.isNotEmpty()) {
+            addCustomBlockedTerm(term)
+        }
+        playback.playNextInList()
+    }
+
     fun checkGitHubUpdate() {
         _updateStatus.value = "Checking..."
         viewModelScope.launch(Dispatchers.IO) {
@@ -742,7 +771,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                 val client = OkHttpClient()
                 val req = Request.Builder()
                     .url("https://api.github.com/repos/arcalc/audcalc/releases/latest")
-                    .header("User-Agent", "audcalc/3.5.0")
+                    .header("User-Agent", "audcalc/3.7.0")
                     .build()
                 client.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) {

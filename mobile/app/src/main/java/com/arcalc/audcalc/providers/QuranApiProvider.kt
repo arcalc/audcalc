@@ -226,7 +226,7 @@ object QuranApiProvider {
         val lang = if (isAr) "ar" else "eng"
         val req = Request.Builder()
             .url("https://www.mp3quran.net/api/v3/reciters?language=$lang")
-            .header("User-Agent", "audcalc/3.5.0")
+            .header("User-Agent", "audcalc/3.7.0")
             .build()
         val raw = runCatching {
             http.newCall(req).execute().use { resp ->
@@ -273,7 +273,7 @@ object QuranApiProvider {
             "?language=en&words=false&translations=20&tafsirs=16&fields=text_uthmani&per_page=300"
         val req = Request.Builder()
             .url(url)
-            .header("User-Agent", "audcalc/3.5.0")
+            .header("User-Agent", "audcalc/3.7.0")
             .build()
         val raw = runCatching {
             http.newCall(req).execute().use { resp ->

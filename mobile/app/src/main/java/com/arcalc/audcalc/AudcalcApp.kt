@@ -20,6 +20,8 @@ import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.schabi.newpipe.extractor.NewPipe
 import java.io.PrintWriter
@@ -91,15 +93,22 @@ class AudcalcApp : Application(), ImageLoaderFactory {
 
         appScope.launch(Dispatchers.IO) {
             runCatching {
-                ContentFilter.syncRemoteBlocklist(this@AudcalcApp)
-            }
-            runCatching {
                 YoutubeDL.getInstance().init(this@AudcalcApp)
                 isYoutubeDlReady = true
             }
             runCatching {
                 FFmpeg.getInstance().init(this@AudcalcApp)
                 isFfmpegReady = true
+            }
+        }
+
+        // Automatic blocklist sync on app launch AND every 1 hour (3_600_000L ms)
+        appScope.launch(Dispatchers.IO) {
+            while (isActive) {
+                runCatching {
+                    ContentFilter.syncRemoteBlocklist(this@AudcalcApp)
+                }
+                delay(3_600_000L)
             }
         }
     }

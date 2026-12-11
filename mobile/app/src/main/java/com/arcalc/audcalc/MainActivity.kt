@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val theme by vm.activeTheme.collectAsState()
+            val themeMode by vm.settings.themeMode.collectAsState()
             val lang by vm.settings.language.collectAsState()
             val strings = remember(lang) { stringsFor(lang) }
             val layoutDir = if (strings.isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -73,7 +74,7 @@ class MainActivity : ComponentActivity() {
             val navTarget by pendingNavTarget
 
             CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
-                MaterialTheme(colorScheme = ThemeManager.toColorScheme(theme)) {
+                MaterialTheme(colorScheme = ThemeManager.toColorScheme(theme, themeMode)) {
                     if (isPip) {
                         PipVideoOverlay(vm)
                     } else {
@@ -188,6 +189,8 @@ private fun AudcalcRootScreen(
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showEq by rememberSaveable { mutableStateOf(false) }
     var trackToSavePlaylist by remember { mutableStateOf<Track?>(null) }
+    val hasCompletedSetup by vm.settings.hasCompletedInitialSetup.collectAsState()
+    var showSetupWizard by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(externalNavTab) {
         if (externalNavTab != null) {
@@ -242,7 +245,7 @@ private fun AudcalcRootScreen(
                             shape = MaterialTheme.shapes.small
                         ) {
                             Text(
-                                "v3.5.0",
+                                "v3.7.0",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -356,7 +359,7 @@ private fun AudcalcRootScreen(
                 1 -> MushafScreen(vm, strings)
                 2 -> SearchScreen(vm, strings) { track -> trackToSavePlaylist = track }
                 3 -> LibraryScreen(vm, strings, initialTab = libraryInitialTab) { track -> trackToSavePlaylist = track }
-                4 -> SettingsScreen(vm, strings) { showEq = true }
+                4 -> SettingsScreen(vm, strings, onOpenSetupWizard = { showSetupWizard = true }) { showEq = true }
             }
         }
     }
@@ -368,6 +371,7 @@ private fun AudcalcRootScreen(
             onEnterPip = onEnterPip,
             onOpenQueue = { showQueue = true },
             onOpenEq = { showEq = true },
+            onAddToPlaylist = { track -> trackToSavePlaylist = track },
             onDismiss = { showNowPlaying = false }
         )
     }
@@ -394,6 +398,14 @@ private fun AudcalcRootScreen(
                 }
             },
             onDismiss = { showQueue = false }
+        )
+    }
+
+    if (!hasCompletedSetup || showSetupWizard) {
+        WelcomeSetupDialog(
+            vm = vm,
+            strings = strings,
+            onComplete = { showSetupWizard = false }
         )
     }
 
