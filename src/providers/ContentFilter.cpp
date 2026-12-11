@@ -32,7 +32,9 @@ struct ConditionalArtistRule {
 };
 
 QMutex g_blocklistMutex;
-QSet<QString> g_dynamicChannels;
+QSet<QString> g_blockedChannelIds;
+QSet<QString> g_blockedHandles;
+QList<QRegularExpression> g_artistPhraseRegexes;
 QSet<QString> g_dynamicKeywords;
 QSet<QString> g_dynamicWhitelist;
 QSet<QString> g_neverBlockSingleNames;
@@ -46,17 +48,38 @@ QString cacheFilePath()
     return dir + QStringLiteral("/blocked_channels_cache.json");
 }
 
-QString normalizeForMatch(const QString& input)
+QString normalizeArabic(const QString& input)
 {
     static const QRegularExpression tashkeelRe(QStringLiteral("[\\x{064B}-\\x{065F}\\x{0670}]"));
-    QString s = input;
+    QString s = input.toLower();
     s.remove(tashkeelRe);
     s.replace(QChar(0x0623), QChar(0x0627)); // أ -> ا
     s.replace(QChar(0x0625), QChar(0x0627)); // إ -> ا
     s.replace(QChar(0x0622), QChar(0x0627)); // آ -> ا
-    s.replace(QChar(0x0649), QChar(0x064A)); // ى -> ي
     s.replace(QChar(0x0629), QChar(0x0647)); // ة -> ه
-    return s.trimmed().toLower();
+    s.replace(QChar(0x0649), QChar(0x064A)); // ى -> ي
+    return s.trimmed();
+}
+
+QRegularExpression compileWholePhraseRegex(const QString& phrase)
+{
+    const QString pattern = QStringLiteral("(?:^|[^\\p{L}\\p{N}])")
+        + QRegularExpression::escape(phrase)
+        + QStringLiteral("(?:$|[^\\p{L}\\p{N}])");
+    return QRegularExpression(pattern, kOptions);
+}
+
+int compareSemver(const QString& a, const QString& b)
+{
+    const QStringList pa = a.trimmed().split(QLatin1Char('.'));
+    const QStringList pb = b.trimmed().split(QLatin1Char('.'));
+    const int n = qMax(pa.size(), pb.size());
+    for (int i = 0; i < n; ++i) {
+        const int va = (i < pa.size()) ? pa[i].toInt() : 0;
+        const int vb = (i < pb.size()) ? pb[i].toInt() : 0;
+        if (va != vb) return (va < vb) ? -1 : 1;
+    }
+    return 0;
 }
 
 void parseBlocklistJson(const QByteArray& raw)
@@ -71,7 +94,7 @@ void parseBlocklistJson(const QByteArray& raw)
     const QJsonObject rulesObj = root.value(QStringLiteral("matching_priority_rules")).toObject();
     const QJsonArray neverArr = rulesObj.value(QStringLiteral("never_block_single_first_names")).toArray();
     for (const QJsonValue& v : neverArr) {
-        const QString n = normalizeForMatch(v.toString());
+        const QString n = normalizeArabic(v.toString());
         if (!n.isEmpty()) {
             neverSingle.insert(n);
         }
@@ -82,7 +105,7 @@ void parseBlocklistJson(const QByteArray& raw)
     for (auto it = wlObj.constBegin(); it != wlObj.constEnd(); ++it) {
         const QJsonArray arr = it.value().toArray();
         for (const QJsonValue& wv : arr) {
-            const QString w = normalizeForMatch(wv.toString());
+            const QString w = normalizeArabic(wv.toString());
             if (w.size() >= 2) {
                 whitelist.insert(w);
             }
@@ -94,7 +117,7 @@ void parseBlocklistJson(const QByteArray& raw)
     for (auto it = kwObj.constBegin(); it != kwObj.constEnd(); ++it) {
         const QJsonArray arr = it.value().toArray();
         for (const QJsonValue& kw : arr) {
-            const QString s = normalizeForMatch(kw.toString());
+            const QString s = normalizeArabic(kw.toString());
             if (s.size() >= 2) {
                 keywords.insert(s);
             }
@@ -113,28 +136,28 @@ void parseBlocklistJson(const QByteArray& raw)
             obj.value(QStringLiteral("name_en")).toString()
         };
         for (const QString& nm : primaryNames) {
-            const QString norm = normalizeForMatch(nm);
+            const QString norm = normalizeArabic(nm);
             if (norm.size() >= 2 && !neverSingle.contains(norm)) {
                 rule.namesNormalized.insert(norm);
             }
         }
         const QJsonArray aliases = obj.value(QStringLiteral("aliases")).toArray();
         for (const QJsonValue& av : aliases) {
-            const QString norm = normalizeForMatch(av.toString());
+            const QString norm = normalizeArabic(av.toString());
             if (norm.size() >= 2 && !neverSingle.contains(norm)) {
                 rule.namesNormalized.insert(norm);
             }
         }
         const QJsonArray posArr = obj.value(QStringLiteral("positive_quran_hints")).toArray();
         for (const QJsonValue& pv : posArr) {
-            const QString h = normalizeForMatch(pv.toString());
+            const QString h = normalizeArabic(pv.toString());
             if (!h.isEmpty()) {
                 rule.positiveHints.insert(h);
             }
         }
         const QJsonArray negArr = obj.value(QStringLiteral("negative_music_hints")).toArray();
         for (const QJsonValue& nv : negArr) {
-            const QString h = normalizeForMatch(nv.toString());
+            const QString h = normalizeArabic(nv.toString());
             if (!h.isEmpty()) {
                 rule.negativeHints.insert(h);
             }
@@ -144,27 +167,56 @@ void parseBlocklistJson(const QByteArray& raw)
         }
     }
 
-    QSet<QString> channels;
+    QSet<QString> idSet;
+    QSet<QString> handleSet;
+    QSet<QString> phraseSet;
     const QJsonArray chArr = root.value(QStringLiteral("blocked_channels")).toArray();
     for (const QJsonValue& v : chArr) {
         const QJsonObject obj = v.toObject();
+        const QString cid = obj.value(QStringLiteral("channel_id")).toString().trimmed();
+        if (!cid.isEmpty()) {
+            idSet.insert(cid);
+        }
+        QString handle = obj.value(QStringLiteral("handle")).toString().trimmed().toLower();
+        if (!handle.isEmpty()) {
+            if (!handle.startsWith(QLatin1Char('@'))) {
+                handle.prepend(QLatin1Char('@'));
+            }
+            handleSet.insert(handle);
+        }
+
         QStringList candidates = {
             obj.value(QStringLiteral("name")).toString(),
             obj.value(QStringLiteral("name_ar")).toString(),
-            obj.value(QStringLiteral("name_en")).toString(),
-            obj.value(QStringLiteral("handle")).toString(),
-            obj.value(QStringLiteral("channel_id")).toString()
+            obj.value(QStringLiteral("name_en")).toString()
         };
         const QJsonArray aliases = obj.value(QStringLiteral("aliases")).toArray();
         for (const QJsonValue& av : aliases) {
             candidates.append(av.toString());
         }
         for (const QString& rawVal : candidates) {
-            const QString norm = normalizeForMatch(rawVal);
-            if (norm.size() >= 2 && !neverSingle.contains(norm)) {
-                channels.insert(norm);
+            const QString norm = normalizeArabic(rawVal);
+            if (norm.size() >= 3 && !neverSingle.contains(norm)) {
+                phraseSet.insert(norm);
             }
         }
+    }
+
+    const QJsonObject phrasesObj = root.value(QStringLiteral("blocked_artist_phrases")).toObject();
+    for (auto it = phrasesObj.constBegin(); it != phrasesObj.constEnd(); ++it) {
+        const QJsonArray arr = it.value().toArray();
+        for (const QJsonValue& pv : arr) {
+            const QString norm = normalizeArabic(pv.toString());
+            if (norm.size() >= 3 && !neverSingle.contains(norm)) {
+                phraseSet.insert(norm);
+            }
+        }
+    }
+
+    QList<QRegularExpression> compiledPhrases;
+    compiledPhrases.reserve(phraseSet.size());
+    for (const QString& ph : phraseSet) {
+        compiledPhrases.append(compileWholePhraseRegex(ph));
     }
 
     QMutexLocker locker(&g_blocklistMutex);
@@ -172,7 +224,9 @@ void parseBlocklistJson(const QByteArray& raw)
     g_dynamicWhitelist = whitelist;
     g_dynamicKeywords = keywords;
     g_conditionalArtists = condList;
-    g_dynamicChannels = channels;
+    g_blockedChannelIds = idSet;
+    g_blockedHandles = handleSet;
+    g_artistPhraseRegexes = compiledPhrases;
 }
 
 void ensureCacheLoaded()
@@ -182,49 +236,81 @@ void ensureCacheLoaded()
         if (g_cacheLoaded) return;
         g_cacheLoaded = true;
     }
-    QFile f(cacheFilePath());
-    if (f.open(QIODevice::ReadOnly)) {
-        parseBlocklistJson(f.readAll());
+
+    QByteArray assetRaw;
+    QString assetVer = QStringLiteral("0.0.0");
+    QFile assetFile(QStringLiteral(":/blocked_channels.json"));
+    if (assetFile.open(QIODevice::ReadOnly)) {
+        assetRaw = assetFile.readAll();
+        const QJsonDocument d = QJsonDocument::fromJson(assetRaw);
+        if (d.isObject()) {
+            assetVer = d.object().value(QStringLiteral("version")).toString(QStringLiteral("0.0.0"));
+        }
+    }
+
+    QByteArray cacheRaw;
+    QString cacheVer = QStringLiteral("0.0.0");
+    QFile cacheFile(cacheFilePath());
+    if (cacheFile.open(QIODevice::ReadOnly)) {
+        cacheRaw = cacheFile.readAll();
+        const QJsonDocument d = QJsonDocument::fromJson(cacheRaw);
+        if (d.isObject()) {
+            cacheVer = d.object().value(QStringLiteral("version")).toString(QStringLiteral("0.0.0"));
+        }
+    }
+
+    if (!cacheRaw.isEmpty() && compareSemver(cacheVer, assetVer) >= 0) {
+        parseBlocklistJson(cacheRaw);
+    } else if (!assetRaw.isEmpty()) {
+        parseBlocklistJson(assetRaw);
     }
 }
 
-const QSet<QString>& builtInBlockedChannels()
+const QList<QRegularExpression>& builtInPhraseRegexes()
 {
-    static const QSet<QString> set = {
-        QStringLiteral("rotana"), QStringLiteral("روتانا"),
-        QStringLiteral("mazzika"), QStringLiteral("مزيكا"),
-        QStringLiteral("nogoum records"), QStringLiteral("نجوم ريكوردز"),
-        QStringLiteral("melody"), QStringLiteral("ميلودي"),
-        QStringLiteral("free music"), QStringLiteral("فري ميوزك"),
-        QStringLiteral("coke studio"),
-        QStringLiteral("amr diab"), QStringLiteral("عمرو دياب"),
-        QStringLiteral("tamer hosny"), QStringLiteral("تامر حسني"),
-        QStringLiteral("mohamed ramadan"), QStringLiteral("محمد رمضان"),
-        QStringLiteral("hassan shakosh"), QStringLiteral("حسن شاكوش"),
-        QStringLiteral("hamo bika"), QStringLiteral("حمو بيكا"),
-        QStringLiteral("omar kamal"), QStringLiteral("عمر كمال"),
-        QStringLiteral("essam sasa"), QStringLiteral("عصام صاصا"),
-        QStringLiteral("wegz"), QStringLiteral("ويجز"),
-        QStringLiteral("marwan pablo"), QStringLiteral("مروان بابلو"),
-        QStringLiteral("cairokee"), QStringLiteral("كايروكي"),
-        QStringLiteral("elissa"), QStringLiteral("اليسا"),
-        QStringLiteral("nancy ajram"), QStringLiteral("نانسي عجرم"),
-        QStringLiteral("sherine"), QStringLiteral("شيرين"),
-        QStringLiteral("kadim al sahir"), QStringLiteral("كاظم الساهر"),
-        QStringLiteral("fairuz"), QStringLiteral("فيروز"),
-        QStringLiteral("assala"), QStringLiteral("اصاله"),
-        QStringLiteral("majid al mohandis"), QStringLiteral("ماجد المهندس"),
-        QStringLiteral("hussain al jassmi"), QStringLiteral("حسين الجسمي"),
-        QStringLiteral("tamer ashour"), QStringLiteral("تامر عاشور"),
-        QStringLiteral("hamaki"), QStringLiteral("حماقي"),
-        QStringLiteral("vevo"),
-        QStringLiteral("spinnin' records"), QStringLiteral("spinnin records"),
-        QStringLiteral("monstercat"),
-        QStringLiteral("ultra music"),
-        QStringLiteral("trap nation"),
-        QStringLiteral("nocopyrightsounds"), QStringLiteral("ncs")
-    };
-    return set;
+    static const QList<QRegularExpression> list = []() {
+        const QStringList terms = {
+            QStringLiteral("rotana"), QStringLiteral("روتانا"),
+            QStringLiteral("mazzika"), QStringLiteral("مزيكا"),
+            QStringLiteral("nogoum records"), QStringLiteral("نجوم ريكوردز"),
+            QStringLiteral("melody"), QStringLiteral("ميلودي"),
+            QStringLiteral("free music"), QStringLiteral("فري ميوزك"),
+            QStringLiteral("coke studio"),
+            QStringLiteral("amr diab"), QStringLiteral("عمرو دياب"),
+            QStringLiteral("tamer hosny"), QStringLiteral("تامر حسني"),
+            QStringLiteral("mohamed ramadan"), QStringLiteral("محمد رمضان"),
+            QStringLiteral("hassan shakosh"), QStringLiteral("حسن شاكوش"),
+            QStringLiteral("hamo bika"), QStringLiteral("حمو بيكا"),
+            QStringLiteral("omar kamal"), QStringLiteral("عمر كمال"),
+            QStringLiteral("essam sasa"), QStringLiteral("عصام صاصا"),
+            QStringLiteral("wegz"), QStringLiteral("ويجز"),
+            QStringLiteral("marwan pablo"), QStringLiteral("مروان بابلو"),
+            QStringLiteral("cairokee"), QStringLiteral("كايروكي"),
+            QStringLiteral("elissa"), QStringLiteral("اليسا"),
+            QStringLiteral("nancy ajram"), QStringLiteral("نانسي عجرم"),
+            QStringLiteral("sherine"), QStringLiteral("شيرين"),
+            QStringLiteral("kadim al sahir"), QStringLiteral("كاظم الساهر"),
+            QStringLiteral("fairuz"), QStringLiteral("فيروز"),
+            QStringLiteral("assala"), QStringLiteral("اصاله"),
+            QStringLiteral("majid al mohandis"), QStringLiteral("ماجد المهندس"),
+            QStringLiteral("hussain al jassmi"), QStringLiteral("حسين الجسمي"),
+            QStringLiteral("tamer ashour"), QStringLiteral("تامر عاشور"),
+            QStringLiteral("hamaki"), QStringLiteral("حماقي"),
+            QStringLiteral("vevo"),
+            QStringLiteral("spinnin' records"), QStringLiteral("spinnin records"),
+            QStringLiteral("monstercat"),
+            QStringLiteral("ultra music"),
+            QStringLiteral("trap nation"),
+            QStringLiteral("nocopyrightsounds")
+        };
+        QList<QRegularExpression> out;
+        out.reserve(terms.size());
+        for (const QString& t : terms) {
+            out.append(compileWholePhraseRegex(t));
+        }
+        return out;
+    }();
+    return list;
 }
 
 const QRegularExpression& musicWords()
@@ -242,7 +328,7 @@ const QRegularExpression& musicWords()
 const QRegularExpression& withoutMusic()
 {
     static const QRegularExpression re(QString::fromUtf8(
-        R"((?:بدون|دون|بلا)\s*(?:موسيق|[اإ]يقاع))"
+        R"((?:بدون|دون|بلا)\s*(?:موسيق|[اإ]يقاع|معازف))"
         R"(|\bno[\s\-]*music\b|\bwithout\s+music\b|\bnon[\s\-]*music\b)"
         R"(|\ba\s*cappella\b|\bacapella\b|\bvocals?\s+only\b)"
         R"(|\bsans\s+musique\b|\bsin\s+m[uú]sica\b|\bohne\s+musik\b)"
@@ -269,10 +355,10 @@ const QRegularExpression& multilingualSongs()
 const QRegularExpression& isSafeNonMusic()
 {
     static const QRegularExpression re(QString::fromUtf8(
-        R"((?:قرآن|القرآن|تلاوة|تلاوات|سورة|مصحف|تجويد))"
+        R"((?:قرآن|القرآن|تلاوة|تلاوات|سورة|مصحف|تجويد|صحيح\s+مسلم|حصن\s+المسلم))"
         R"(|(?:محاضرة|محاضرات|درس|دروس|خطبة|فتوى|حديث|تفسير|فقه|عقيدة|سيرة|نشيد|أناشيد))"
         R"(|(?:بودكاست|كتاب\s+صوتي|كتب\s+صوتية|وثائقي|أخبار|شرح|دورة))"
-        R"(|\b(?:quran|qur'an|tilawah|surah|recitation|tajweed|lecture|sermon|khutbah|tafsir|hadith|islamic|nasheed|anasheed)\b)"
+        R"(|\b(?:quran|qur'an|tilawah|surah|recitation|tajweed|lecture|sermon|khutbah|tafsir|hadith|islamic|nasheed|anasheed|sahih\s+muslim|hisn\s+al-muslim)\b)"
         R"(|\b(?:podcast|audiobook|audio\s*book|news|documentary|tutorial|course|programming|linux|c\+\+|qt6?)\b)"), kOptions);
     return re;
 }
@@ -288,13 +374,29 @@ const QRegularExpression& musicIndicators()
     return re;
 }
 
-// Returns: 1 = blocked, 0 = allowed (Quran/safe), -1 = not a conditional artist
-int evaluateConditionalArtist(const QString& title,
-                              const QString& artist,
-                              const QString& album,
-                              const QString& category)
+bool hasGeneralMusicKeyword(const QString& combinedNorm)
 {
-    ensureCacheLoaded();
+    if (musicWords().match(combinedNorm).hasMatch()) return true;
+    if (mahraganat().match(combinedNorm).hasMatch()) return true;
+    if (multilingualSongs().match(combinedNorm).hasMatch()) return true;
+    if (musicIndicators().match(combinedNorm).hasMatch()) return true;
+
+    QSet<QString> kws;
+    {
+        QMutexLocker locker(&g_blocklistMutex);
+        kws = g_dynamicKeywords;
+    }
+    for (const QString& kw : kws) {
+        if (combinedNorm.contains(kw)) return true;
+    }
+    return false;
+}
+
+// Returns: 1 = blocked, 0 = allowed (Quran/safe), -1 = not a conditional artist
+int evaluateConditionalArtist(const QString& normTitle,
+                              const QString& rawTitle,
+                              const QString& combinedNorm)
+{
     QList<ConditionalArtistRule> rules;
     {
         QMutexLocker locker(&g_blocklistMutex);
@@ -304,14 +406,10 @@ int evaluateConditionalArtist(const QString& title,
         return -1;
     }
 
-    const QString artistNorm = normalizeForMatch(artist);
-    const QString combinedNorm = normalizeForMatch(title + QLatin1Char(' ') + album + QLatin1Char(' ') + category);
-    const QString fullNorm = artistNorm + QLatin1Char(' ') + combinedNorm;
-
     for (const ConditionalArtistRule& rule : rules) {
         bool matchedArtist = false;
         for (const QString& name : rule.namesNormalized) {
-            if (artistNorm == name || artistNorm.contains(name) || combinedNorm.contains(name)) {
+            if (combinedNorm.contains(name)) {
                 matchedArtist = true;
                 break;
             }
@@ -319,18 +417,16 @@ int evaluateConditionalArtist(const QString& title,
         if (!matchedArtist) continue;
 
         for (const QString& neg : rule.negativeHints) {
-            if (fullNorm.contains(neg)) return 1;
+            if (combinedNorm.contains(neg)) return 1;
         }
-        if (musicIndicators().match(combinedNorm).hasMatch() ||
-            musicWords().match(combinedNorm).hasMatch() ||
-            multilingualSongs().match(combinedNorm).hasMatch()) {
+        if (hasGeneralMusicKeyword(combinedNorm)) {
             return 1;
         }
         if (rule.requirePositiveQuranInTitle) {
-            bool hasQuran = isSafeNonMusic().match(title).hasMatch();
+            bool hasQuran = isSafeNonMusic().match(rawTitle).hasMatch();
             if (!hasQuran) {
                 for (const QString& pos : rule.positiveHints) {
-                    if (combinedNorm.contains(pos)) {
+                    if (normTitle.contains(pos)) {
                         hasQuran = true;
                         break;
                     }
@@ -346,37 +442,10 @@ int evaluateConditionalArtist(const QString& title,
 bool matchesSafeWhitelist(const QString& text)
 {
     if (isSafeNonMusic().match(text).hasMatch()) return true;
-    ensureCacheLoaded();
-    const QString norm = normalizeForMatch(text);
+    const QString norm = normalizeArabic(text);
     QMutexLocker locker(&g_blocklistMutex);
     for (const QString& wl : g_dynamicWhitelist) {
         if (norm.contains(wl)) return true;
-    }
-    return false;
-}
-
-bool isBlockedArtist(const QString& artist)
-{
-    const QString aRaw = artist.trimmed().toLower();
-    if (aRaw.isEmpty()) return false;
-    if (aRaw.endsWith(QLatin1String(" - topic"))) return true;
-
-    const QString a = normalizeForMatch(artist);
-    if (a.isEmpty()) return false;
-
-    ensureCacheLoaded();
-    QMutexLocker locker(&g_blocklistMutex);
-    if (g_neverBlockSingleNames.contains(a)) return false;
-
-    for (const QString& ch : builtInBlockedChannels()) {
-        if (!g_neverBlockSingleNames.contains(ch) && (a == ch || a.contains(ch))) {
-            return true;
-        }
-    }
-    for (const QString& ch : g_dynamicChannels) {
-        if (!g_neverBlockSingleNames.contains(ch) && (a == ch || a.contains(ch))) {
-            return true;
-        }
     }
     return false;
 }
@@ -394,66 +463,81 @@ bool isMusicMetadata(const QString& title,
                      const QString& category,
                      Source source)
 {
-    const QString combined = title + QLatin1Char(' ') + album;
+    ensureCacheLoaded();
 
-    // 1. Explicit "without music" / "acapella" / "بدون موسيقى" is always permitted.
-    if (withoutMusic().match(combined).hasMatch()) {
-        return false;
+    // 1. Exact YouTube Channel ID or @handle match
+    const QString trimmedArtist = artist.trimmed();
+    const QString lowerArtist = trimmedArtist.toLower();
+    {
+        QMutexLocker locker(&g_blocklistMutex);
+        if (g_blockedChannelIds.contains(trimmedArtist) || g_blockedChannelIds.contains(category.trimmed())) {
+            return true;
+        }
+        if (lowerArtist.startsWith(QLatin1Char('@')) && g_blockedHandles.contains(lowerArtist)) {
+            return true;
+        }
     }
 
-    // 2. Mahraganat / festivals / mawwal is always blocked.
-    if (mahraganat().match(combined).hasMatch() || mahraganat().match(artist).hasMatch()) {
-        return true;
-    }
+    const QString normTitle = normalizeArabic(title);
+    const QString normArtist = normalizeArabic(artist);
+    const QString normAlbum = normalizeArabic(album);
+    const QString normCategory = normalizeArabic(category);
+    const QString combinedNorm = normTitle + QLatin1Char(' ') + normArtist + QLatin1Char(' ') + normAlbum + QLatin1Char(' ') + normCategory;
 
-    // 3. Conditional Quran-only retired artists (v3.1.0): allow Quran recitations, block songs.
-    const int condResult = evaluateConditionalArtist(title, artist, album, category);
+    // 2. Conditional Quran-Only Artists (Repentant singers -> allow Quran recitations ONLY)
+    const int condResult = evaluateConditionalArtist(normTitle, title, combinedNorm);
     if (condResult >= 0) {
         return condResult == 1;
     }
 
-    // 4. Explicit music words or multilingual song words are blocked.
-    if (musicWords().match(combined).hasMatch() || musicWords().match(category).hasMatch() ||
-        multilingualSongs().match(combined).hasMatch()) {
-        return true;
+    // 3. Full Arabic & English Artist Phrases across BOTH title AND artist/uploader
+    // (Blocks SoundCloud/Spotify third-party uploads while never blocking single first names)
+    {
+        QList<QRegularExpression> phrases;
+        {
+            QMutexLocker locker(&g_blocklistMutex);
+            phrases = g_artistPhraseRegexes;
+        }
+        for (const QRegularExpression& re : phrases) {
+            if (re.match(normTitle).hasMatch() || re.match(normArtist).hasMatch()) {
+                return true;
+            }
+        }
+    }
+    for (const QRegularExpression& re : builtInPhraseRegexes()) {
+        if (re.match(normTitle).hasMatch() || re.match(normArtist).hasMatch()) {
+            return true;
+        }
     }
 
-    // 5. Preserve Quran recitations, Islamic lectures, podcasts, audiobooks, news, and tech/educational content.
+    // 4. Safe Whitelist (Quran, Sahih Muslim, Hisn Al-Muslim, "بدون موسيقى", "vocals only")
+    const QString rawCombined = title + QLatin1Char(' ') + album;
+    if (withoutMusic().match(rawCombined).hasMatch()) {
+        return false;
+    }
     if (matchesSafeWhitelist(title) || matchesSafeWhitelist(category)) {
-        if (!musicIndicators().match(title).hasMatch()) {
+        if (!musicWords().match(title).hasMatch() &&
+            !mahraganat().match(title).hasMatch() &&
+            !musicIndicators().match(title).hasMatch() &&
+            !multilingualSongs().match(title).hasMatch()) {
             return false;
         }
     }
 
-    // 6. Blocked artists/channels (built-in + remote GitHub v3.1.0 blocklist).
-    if (isBlockedArtist(artist)) {
-        return true;
-    }
-
-    // 7. Block music categories, music indicators, and music-first platforms.
+    // 5. Multilingual Music Keywords & platform/metadata signals
     if (category.compare(QLatin1String("Music"), Qt::CaseInsensitive) == 0) {
         return true;
     }
-    if (musicIndicators().match(combined).hasMatch()) {
+    if (lowerArtist.endsWith(QLatin1String(" - topic"))) {
+        return true;
+    }
+    if (lowerArtist.contains(QLatin1String("vevo"))) {
         return true;
     }
     if (source == Source::YouTubeMusic || source == Source::Spotify) {
         return true;
     }
-
-    // 8. Check any extra dynamic keywords loaded from remote JSON.
-    ensureCacheLoaded();
-    {
-        QMutexLocker locker(&g_blocklistMutex);
-        if (!g_dynamicKeywords.isEmpty()) {
-            const QString low = normalizeForMatch(combined);
-            for (const QString& kw : g_dynamicKeywords) {
-                if (low.contains(kw)) return true;
-            }
-        }
-    }
-
-    return false;
+    return hasGeneralMusicKeyword(combinedNorm);
 }
 
 bool isMusicTrack(const Track& track)
@@ -478,7 +562,7 @@ void syncRemoteBlocklistAsync()
     ensureCacheLoaded();
     static auto* nam = new QNetworkAccessManager();
     QNetworkRequest req(QUrl(QStringLiteral("https://raw.githubusercontent.com/arcalc/audcalc/main/blocklist/blocked_channels.json")));
-    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("audcalc/3.0.0"));
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("audcalc/3.5.0"));
     QNetworkReply* reply = nam->get(req);
     QTimer::singleShot(5000, reply, [reply]() {
         if (reply && reply->isRunning()) {
