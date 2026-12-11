@@ -385,7 +385,7 @@ fun NowPlayingDialog(
                             )
                         }
 
-                        AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
                             visible = stageGestureOverlay != null,
                             enter = fadeIn(),
                             exit = fadeOut()
