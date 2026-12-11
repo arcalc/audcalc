@@ -385,7 +385,7 @@ fun NowPlayingDialog(
                             )
                         }
 
-                        AnimatedVisibility(
+                        this.AnimatedVisibility(
                             visible = stageGestureOverlay != null,
                             enter = fadeIn(),
                             exit = fadeOut()
