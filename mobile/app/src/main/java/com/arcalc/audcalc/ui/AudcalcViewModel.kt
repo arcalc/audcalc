@@ -742,7 +742,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                 val client = OkHttpClient()
                 val req = Request.Builder()
                     .url("https://api.github.com/repos/arcalc/audcalc/releases/latest")
-                    .header("User-Agent", "audcalc/3.0.0")
+                    .header("User-Agent", "audcalc/3.5.0")
                     .build()
                 client.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) {

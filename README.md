@@ -83,11 +83,11 @@ cmake --build build --config Release
 Put `libmpv-2.dll` and `yt-dlp.exe` next to `audcalc.exe`, or run `packaging\windows\build_windows.ps1` to deploy everything with `windeployqt6`. `packaging\windows\installer.iss` builds the Inno Setup installer.
 
 
-## Android Mobile App (`mobile/` — `audcalc Mobile v3.0.0`)
+## Android Mobile App (`mobile/` — `audcalc Mobile v3.5.0`)
 
 A native Android companion app built with **Kotlin, Jetpack Compose, Material 3, AndroidX Media3 (ExoPlayer), and Room SQLite** (`minSdk 26` / Android 8.0+, `targetSdk 35`):
 
-- **Direct APK Download:** Grab `audcalc-v3.0.0-android.apk` from [GitHub Releases](https://github.com/arcalc/audcalc/releases/latest) (built automatically by `.github/workflows/build-mobile-apk.yml`).
+- **Direct APK Download:** Grab `audcalc-v3.5.0-android.apk` from [GitHub Releases](https://github.com/arcalc/audcalc/releases/latest) (built automatically by `.github/workflows/build-mobile-apk.yml`).
 - **Unified Search & Streaming:** Concurrent Innertube (YouTube / YouTube Music), SoundCloud, and Spotify search with ISRC/duration track bridging, explicit search-button trigger (no auto-search while typing), and 50-item clickable search history.
 - **Background Playback, Video & PiP:** `MediaSessionService` notification controls, Audio/Video mode toggle, Picture-in-Picture (PiP), 10-band Equalizer (`32Hz–16kHz` + Preamp + 8 presets), speed (`0.5x–2.0x`), sleep timer, and synced LRC lyrics/captions.
 - **Library, Offline Downloads & Themes:** Room SQLite Favorites, Playlists (`.m3u8` import/export), History, Device Media scan, MP3/M4A/OPUS/FLAC/MP4 downloads with instant offline playback, all 12 built-in themes + custom `.json` theme import, bilingual Arabic/English RTL/LTR UI, and mandatory non-optional music blocking.
@@ -134,8 +134,8 @@ Resource paths are `:/styles/light.qss` and `:/styles/dark.qss`.
 Play only content you have the right to access and follow each service's terms of use.
 
 
-### v3.0.0 Highlights (Desktop & Android Mobile)
-- **Unified v3.0.0 Release:** Consistent `3.0.0` versioning across Linux/Windows Desktop (`C++20 / Qt6 / libmpv`) and Android Mobile (`Kotlin / Jetpack Compose / Media3`).
+### v3.5.0 Highlights (Desktop & Android Mobile)
+- **Unified v3.5.0 Release:** Consistent `3.5.0` versioning across Linux/Windows Desktop (`C++20 / Qt6 / libmpv`) and Android Mobile (`Kotlin / Jetpack Compose / Media3`).
 - **Full Mushaf Browser:** 114 Surahs & 30 Juz', Riwayah filters (Hafs, Warsh, Qalun), 12 Featured Reciters + live MP3Quran API v3, Uthmani Ayah text + Sahih International translation + Tafsir Al-Muyassar, and batch download.
 - **7 Now-Playing Designs & Palette Tinting:** `Classic`, `Ring`, `Full Art`, `Record/Vinyl`, `Cassette`, `Video Art`, and `Vintage Radio` with `androidx.palette` cover-art color extraction.
 - **Multi-Client Stream Extraction:** `IOS` -> `ANDROID_VR` -> `TVHTML5` -> `ANDROID` -> `Piped` -> `Invidious` with `User-Agent`, `Origin`, and `Referer` header forwarding.

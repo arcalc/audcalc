@@ -1,0 +1,6969 @@
+{
+  "version": "3.5.0",
+  "updated_at": "2026-12-11T06:16:00Z",
+  "source_url": "https://raw.githubusercontent.com/arcalc/audcalc/main/blocklist/blocked_channels.json",
+  "matching_priority_rules": {
+    "normalize_arabic": true,
+    "match_order": [
+      "channel_id",
+      "handle",
+      "conditional_quran_only_artists",
+      "artist_full_phrase_and_aliases",
+      "safe_whitelist_keywords",
+      "blocked_keywords_multilingual"
+    ],
+    "never_block_single_first_names": [
+      "عبد الباسط",
+      "سعد",
+      "مسلم",
+      "رمضان",
+      "طه",
+      "يوسف",
+      "فارس",
+      "الحذيفي",
+      "محمود",
+      "مصطفى",
+      "خالد",
+      "حسن",
+      "عمر",
+      "منصور",
+      "بدر",
+      "بلال",
+      "ياسر",
+      "ناصر",
+      "ماهر",
+      "علي",
+      "أحمد",
+      "محمد",
+      "حسين",
+      "كريم",
+      "طارق",
+      "رامي",
+      "فؤاد",
+      "صالح",
+      "جمال",
+      "إبراهيم",
+      "عادل",
+      "نبيل",
+      "سمير",
+      "سليم"
+    ]
+  },
+  "safe_whitelist_keywords": {
+    "ar": [
+      "القرآن الكريم",
+      "القران الكريم",
+      "تلاوة",
+      "تلاوه",
+      "يرتل",
+      "ترتيل",
+      "تجويد",
+      "المصحف المرتل",
+      "المصحف المجود",
+      "ما تيسر من",
+      "قراءة خاشعة",
+      "تلاوة خاشعة",
+      "آية الكرسي",
+      "ايه الكرسي",
+      "جزء عم",
+      "برواية حفص",
+      "برواية ورش",
+      "بدون موسيقى",
+      "بدون موسيقي",
+      "دون موسيقى",
+      "دون موسيقي",
+      "بلا موسيقى",
+      "بدون إيقاع",
+      "بدون ايقاع",
+      "دون إيقاع",
+      "دف فقط",
+      "مؤثرات صوتية فقط",
+      "خطبة",
+      "محاضرة",
+      "درس ديني",
+      "الرقية الشرعية",
+      "أذكار الصباح",
+      "أذكار المساء",
+      "صحيح مسلم",
+      "حصن المسلم"
+    ],
+    "en": [
+      "quran",
+      "qur'an",
+      "quran recitation",
+      "surah",
+      "surat",
+      "tilawah",
+      "tilawat",
+      "recitation",
+      "tajweed",
+      "mushaf",
+      "juz",
+      "ayah",
+      "ayat",
+      "hafs",
+      "warsh",
+      "without music",
+      "no music",
+      "non-music",
+      "non music",
+      "vocals only",
+      "acapella",
+      "a cappella",
+      "voice only",
+      "islamic lecture",
+      "khutbah",
+      "nasheed no music",
+      "adhkar",
+      "ruqyah",
+      "sahih muslim",
+      "hisn al-muslim"
+    ],
+    "other": [
+      "sans musique",
+      "sin música",
+      "sin musica",
+      "ohne musik",
+      "без музыки",
+      "müziksiz",
+      "muziksiz"
+    ]
+  },
+  "blocked_keywords_multilingual": {
+    "ar": [
+      "أغنية",
+      "أغاني",
+      "اغنية",
+      "اغاني",
+      "اغنيه",
+      "أغنيه",
+      "مهرجان",
+      "مهرجانات",
+      "موال",
+      "مواويل",
+      "طرب",
+      "كليب",
+      "فيديو كليب",
+      "ألبوم غنائي",
+      "توزيع موسيقي",
+      "موسيقى",
+      "موسيقي",
+      "عزف",
+      "تقاسيم",
+      "بيانو",
+      "جيتار",
+      "عود",
+      "كمان",
+      "ناي",
+      "قانون",
+      "طبلة",
+      "إيقاع",
+      "دندنة",
+      "ريمكس",
+      "دي جي",
+      "كاريوكي",
+      "مدبلج",
+      "موسيقى تصويرية",
+      "تتر مسلسل",
+      "حفلة غنائية",
+      "حفل غنائي",
+      "جلسة طرب",
+      "ألحان",
+      "زفة",
+      "شيلة",
+      "شيلات",
+      "دبكة",
+      "راي"
+    ],
+    "en": [
+      "song",
+      "songs",
+      "music",
+      "single",
+      "festival",
+      "mahragan",
+      "mahraganat",
+      "mawwal",
+      "mawal",
+      "remix",
+      "dj",
+      "dj mix",
+      "karaoke",
+      "off vocal",
+      "backing track",
+      "instrumental",
+      "beat",
+      "beats",
+      "type beat",
+      "concert",
+      "live concert",
+      "official music video",
+      "music video",
+      "lyric video",
+      "lyrics video",
+      "vevo",
+      "record label",
+      "records",
+      "lo-fi",
+      "lofi",
+      "chillhop",
+      "synthwave",
+      "pop",
+      "rock",
+      "hip hop",
+      "hip-hop",
+      "rap",
+      "edm",
+      "trap",
+      "jazz",
+      "classical",
+      "orchestra",
+      "symphony",
+      "sonata",
+      "concerto",
+      "soundtrack",
+      "ost",
+      "bgm",
+      "anime ost",
+      "game ost",
+      "guitar",
+      "piano",
+      "drums",
+      "violin",
+      "cello",
+      "saxophone",
+      "flute",
+      "trumpet",
+      "oud",
+      "cover song",
+      "slowed",
+      "nightcore",
+      "mashup",
+      "acoustic cover"
+    ],
+    "fr": [
+      "chanson",
+      "chansons",
+      "musique",
+      "festival",
+      "clip officiel",
+      "paroles",
+      "orchestre",
+      "instrumental"
+    ],
+    "es": [
+      "canción",
+      "canciones",
+      "cancion",
+      "música",
+      "musica",
+      "concierto",
+      "festival",
+      "videoclip",
+      "letra"
+    ],
+    "de": [
+      "lied",
+      "lieder",
+      "musik",
+      "musikvideo",
+      "schlager",
+      "konzert",
+      "orchester"
+    ],
+    "tr": [
+      "şarkı",
+      "şarkılar",
+      "sarki",
+      "sarkilar",
+      "müzik",
+      "muzik",
+      "konser",
+      "klip",
+      "arabesk",
+      "türkü"
+    ],
+    "hi_ur": [
+      "gaana",
+      "gana",
+      "geet",
+      "ghazal",
+      "qawwali",
+      "bollywood song",
+      "گانا",
+      "گیت",
+      "موسیقی",
+      "संगीत",
+      "गीत",
+      "गाना"
+    ],
+    "fa": [
+      "آهنگ",
+      "ترانه",
+      "موزیک",
+      "کنسرت",
+      "موزیک ویدیو",
+      "پاپ"
+    ],
+    "id_ms": [
+      "lagu",
+      "musik",
+      "konser",
+      "dangdut",
+      "koplo",
+      "lirik"
+    ],
+    "ru": [
+      "песня",
+      "песни",
+      "музыка",
+      "клип",
+      "концерт",
+      "минус",
+      "караоке"
+    ],
+    "ko": [
+      "음악",
+      "노래",
+      "뮤직비디오",
+      "콘서트",
+      "k-pop",
+      "kpop",
+      "케이팝"
+    ],
+    "ja": [
+      "音楽",
+      "歌",
+      "ミュージックビデオ",
+      "アニメ音楽",
+      "アニソン",
+      "カラオケ"
+    ],
+    "zh": [
+      "音乐",
+      "音樂",
+      "歌曲",
+      "演唱会",
+      "純音樂",
+      "纯音乐"
+    ]
+  },
+  "conditional_quran_only_artists": [
+    {
+      "id": "adham_nabulsi",
+      "name_ar": "أدهم نابلسي",
+      "name_en": "Adham Nabulsi",
+      "aliases": [
+        "أدهم النابلسي",
+        "ادهم نابلسي",
+        "ادهم النابلسي"
+      ],
+      "status": "retired_from_singing_recites_quran",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "قرآن",
+        "القرآن",
+        "تلاوة",
+        "يرتل",
+        "ترتيل",
+        "تجويد",
+        "سورة",
+        "آية",
+        "إجازة",
+        "quran",
+        "surah",
+        "surat",
+        "tilawah",
+        "recitation"
+      ],
+      "negative_music_hints": [
+        "أغنية",
+        "اغنية",
+        "كليب",
+        "ألبوم",
+        "اكس فاكتور",
+        "إكس فاكتور",
+        "قصتنا خلصت",
+        "قصة اعتزال",
+        "مقابلة",
+        "ردود",
+        "حفلة",
+        "song",
+        "music",
+        "x factor",
+        "interview",
+        "clip"
+      ]
+    },
+    {
+      "id": "ali_kaddoura",
+      "name_ar": "علي قدورة",
+      "name_en": "Ali Kaddoura",
+      "aliases": [
+        "علي قدوره",
+        "على قدورة",
+        "على قدوره"
+      ],
+      "status": "retired_from_mahraganat_recites_quran",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "قرآن",
+        "القرآن",
+        "تلاوة",
+        "يرتل",
+        "ترتيل",
+        "سورة",
+        "آيات",
+        "quran",
+        "surah",
+        "recitation"
+      ],
+      "negative_music_hints": [
+        "مهرجان",
+        "مهرجانات",
+        "أغنية",
+        "اغنية",
+        "كليب",
+        "حمو بيكا",
+        "شاكوش",
+        "سليم",
+        "mahragan",
+        "song",
+        "music"
+      ]
+    },
+    {
+      "id": "fares_hamida",
+      "name_ar": "فارس حميدة",
+      "name_en": "Fares Hamida",
+      "aliases": [
+        "فارس حميده"
+      ],
+      "status": "retired_from_mahraganat_recites_quran",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "قرآن",
+        "القرآن",
+        "تلاوة",
+        "يرتل",
+        "ترتيل",
+        "سورة",
+        "آل عمران",
+        "المجد",
+        "quran",
+        "surah",
+        "recitation"
+      ],
+      "negative_music_hints": [
+        "مهرجان",
+        "مهرجانات",
+        "مفيش صاحب",
+        "شبيك لبيك",
+        "ولاد سليم",
+        "أنشودة",
+        "انشودة",
+        "العليل",
+        "أغنية",
+        "توزيع",
+        "بودكاست",
+        "mahragan",
+        "song",
+        "music"
+      ]
+    },
+    {
+      "id": "al_mukhtar_jadouan",
+      "name_ar": "المختار جدوان",
+      "name_en": "Al-Mukhtar Jadouan",
+      "aliases": [
+        "جدوان",
+        "المختار الجدوان"
+      ],
+      "status": "retired_from_singing_recites_quran",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "قرآن",
+        "القرآن",
+        "تلاوة",
+        "سورة",
+        "أذان",
+        "اذان",
+        "quran",
+        "surah",
+        "adhan"
+      ],
+      "negative_music_hints": [
+        "أغنية",
+        "شعبي",
+        "طرب",
+        "حفلة",
+        "سهرة",
+        "song",
+        "music"
+      ]
+    },
+    {
+      "id": "khaled_el_fayed",
+      "name_ar": "خالد الفايد",
+      "name_en": "Khaled El Fayed",
+      "aliases": [
+        "خالد فايد"
+      ],
+      "status": "retired_from_singing_recites_quran",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "قرآن",
+        "القرآن",
+        "تلاوة",
+        "ترتيل",
+        "سورة",
+        "quran",
+        "surah",
+        "recitation"
+      ],
+      "negative_music_hints": [
+        "ذا فويس",
+        "the voice",
+        "أغنية",
+        "اغنية",
+        "كليب",
+        "حفلة",
+        "song",
+        "music"
+      ]
+    },
+    {
+      "id": "yusuf_islam",
+      "name_ar": "يوسف إسلام",
+      "name_en": "Yusuf Islam",
+      "aliases": [
+        "يوسف اسلام",
+        "Cat Stevens",
+        "كات ستيفنز"
+      ],
+      "status": "converted_and_retired_from_pop_has_quran_recitation",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "قرآن",
+        "القرآن",
+        "تلاوة",
+        "سورة",
+        "أذان",
+        "quran",
+        "surah",
+        "al-fatiha",
+        "al-ikhlas",
+        "recitation",
+        "adhan",
+        "call to prayer"
+      ],
+      "negative_music_hints": [
+        "cat stevens",
+        "peace train",
+        "album",
+        "guitar",
+        "rock",
+        "pop",
+        "hall of fame",
+        "song",
+        "music",
+        "أغنية",
+        "جيتار"
+      ]
+    },
+    {
+      "id": "junaid_jamshed",
+      "name_ar": "جنيد جمشيد",
+      "name_en": "Junaid Jamshed",
+      "aliases": [
+        "Junaid Jamshed Quran"
+      ],
+      "status": "retired_from_pop_recites_quran_and_nasheed",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "قرآن",
+        "تلاوة",
+        "سورة",
+        "quran",
+        "surah",
+        "tilawat",
+        "recitation"
+      ],
+      "negative_music_hints": [
+        "vital signs",
+        "dil dil pakistan",
+        "pop",
+        "rock",
+        "song",
+        "music",
+        "album",
+        "أغنية"
+      ]
+    },
+    {
+      "id": "hussein_al_ahmad",
+      "name_ar": "حسين الأحمد",
+      "name_en": "Hussein Al-Ahmad",
+      "aliases": [
+        "حسين الاحمد"
+      ],
+      "status": "retired_from_singing_2006",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "قرآن",
+        "القرآن",
+        "تلاوة",
+        "ترتيل",
+        "سورة",
+        "quran",
+        "surah"
+      ],
+      "negative_music_hints": [
+        "أغنية",
+        "اغنية",
+        "ألبوم",
+        "جلسة",
+        "عود",
+        "حفلة",
+        "song",
+        "music"
+      ]
+    },
+    {
+      "id": "mohamed_el_mazem",
+      "name_ar": "محمد المازم",
+      "name_en": "Mohamed El Mazem",
+      "aliases": [
+        "محمد المازم الإنشاد"
+      ],
+      "status": "retired_from_emotional_singing_2007",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "قرآن",
+        "القرآن",
+        "تلاوة",
+        "سورة",
+        "quran",
+        "surah"
+      ],
+      "negative_music_hints": [
+        "أغنية",
+        "اغنية",
+        "كليب",
+        "عاطفية",
+        "ألبوم",
+        "يا هلا",
+        "أنشودة",
+        "البداية",
+        "song",
+        "music"
+      ]
+    },
+    {
+      "id": "cheb_rizki",
+      "name_ar": "الشاب رزقي",
+      "name_en": "Cheb Rizki",
+      "aliases": [
+        "الشاب رزقى"
+      ],
+      "status": "retired_from_singing_2011",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "قرآن",
+        "القرآن",
+        "تلاوة",
+        "سورة",
+        "quran",
+        "surah"
+      ],
+      "negative_music_hints": [
+        "أغنية",
+        "راي",
+        "سهرة",
+        "أنا الغلطان",
+        "علاش الحب",
+        "rai",
+        "song",
+        "music"
+      ]
+    },
+    {
+      "id": "abdelhadi_belkhayat",
+      "name_ar": "عبد الهادي بلخياط",
+      "name_en": "Abdelhadi Belkhayat",
+      "aliases": [
+        "عبدالهادي بلخياط"
+      ],
+      "status": "retired_from_singing",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "قرآن",
+        "القرآن",
+        "تلاوة",
+        "سورة",
+        "أذان",
+        "quran",
+        "surah"
+      ],
+      "negative_music_hints": [
+        "أغنية",
+        "طرب",
+        "حفل",
+        "song",
+        "music"
+      ]
+    },
+    {
+      "id": "cheb_bilal_maghribi",
+      "name_ar": "الشاب بلال المغربي",
+      "name_en": "Cheb Bilal Al-Maghribi",
+      "aliases": [
+        "بلال المغربي"
+      ],
+      "status": "retired_from_singing_2014_distinct_from_algerian_cheb_bilal",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "قرآن",
+        "القرآن",
+        "تلاوة",
+        "سورة",
+        "quran",
+        "surah"
+      ],
+      "negative_music_hints": [
+        "راي",
+        "أغنية",
+        "موسيقى",
+        "حفلة",
+        "rai",
+        "song",
+        "music"
+      ]
+    },
+    {
+      "id": "loon",
+      "name_ar": "لون",
+      "name_en": "Loon",
+      "aliases": [
+        "Rapper Loon"
+      ],
+      "status": "retired_from_rap_converted_to_islam",
+      "policy": "quran_only",
+      "require_positive_quran_in_title": true,
+      "block_any_music_or_show_indicator": true,
+      "positive_quran_hints": [
+        "quran",
+        "surah",
+        "recitation",
+        "قرآن",
+        "تلاوة"
+      ],
+      "negative_music_hints": [
+        "rap",
+        "hip hop",
+        "diddy",
+        "usher",
+        "album",
+        "song",
+        "music"
+      ]
+    }
+  ],
+  "blocked_channels": [
+    {
+      "name": "Rotana Music Group",
+      "name_ar": "روتانا للصوتيات والمرئيات",
+      "name_en": "Rotana Music Group",
+      "aliases": [
+        "روتانا",
+        "Rotana",
+        "روتانا موسيقى"
+      ],
+      "handle": "@Rotana",
+      "channel_id": "UCNhqvQMXIgRfjAGmxQqdNRw",
+      "category": "Arabic Music Label",
+      "region": "Pan-Arab",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Rotana Khalijia",
+      "name_ar": "روتانا خليجية",
+      "name_en": "Rotana Khalijia",
+      "aliases": [
+        "روتانا خليجية"
+      ],
+      "handle": "",
+      "channel_id": "UCsVQJ4sjopcYEQHxWnS2Spg",
+      "category": "Arabic Entertainment/Music TV",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Rotana Classic",
+      "name_ar": "روتانا كلاسيك",
+      "name_en": "Rotana Classic",
+      "aliases": [
+        "Rotana Classic"
+      ],
+      "handle": "",
+      "channel_id": "UCJY3eGNWSFRi5YnQiUyIgRA",
+      "category": "Arabic Classic Music/Film TV",
+      "region": "Pan-Arab",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Rotana Cinema",
+      "name_ar": "روتانا سينما",
+      "name_en": "Rotana Cinema",
+      "aliases": [
+        "Channel Rotana Cinema"
+      ],
+      "handle": "",
+      "channel_id": "UC39t9YJ_RzgKmmAkq19lhYw",
+      "category": "Arabic Cinema/Music Promo TV",
+      "region": "Pan-Arab",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Rotana Drama",
+      "name_ar": "روتانا دراما",
+      "name_en": "Rotana Drama",
+      "aliases": [
+        "Rotana Masriya"
+      ],
+      "handle": "",
+      "channel_id": "UCnja1uqe1p4sBN0bXmbrcWQ",
+      "category": "Arabic Drama/Music Promo TV",
+      "region": "EG/Pan-Arab",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Amr Diab",
+      "name_ar": "عمرو دياب",
+      "name_en": "Amr Diab",
+      "aliases": [
+        "عمرو دياب",
+        "عمرو ذياب"
+      ],
+      "handle": "@AmrDiab",
+      "channel_id": "UCpui0-2JqcAcII4ybpB1q3w",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Tamer Hosny",
+      "name_ar": "تامر حسني",
+      "name_en": "Tamer Hosny",
+      "aliases": [
+        "تامر حسنى"
+      ],
+      "handle": "@TamerHosny",
+      "channel_id": "UC0PClesNONq7W_h1Mvj1z2g",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nancy Ajram",
+      "name_ar": "نانسي عجرم",
+      "name_en": "Nancy Ajram",
+      "aliases": [
+        "نانسى عجرم"
+      ],
+      "handle": "@nancyajram",
+      "channel_id": "UChnf7fs7mlfbzsJpwWnJBYA",
+      "category": "Arabic Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Elissa",
+      "name_ar": "إليسا",
+      "name_en": "Elissa",
+      "aliases": [
+        "اليسا",
+        "إليسار زكريا خوري",
+        "Elissar Zakaria Khoury"
+      ],
+      "handle": "@Elissa",
+      "channel_id": "UCwVXB9hCnLiarr3pZLmnr2w",
+      "category": "Arabic Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Sherine Abdel-Wahab",
+      "name_ar": "شيرين عبد الوهاب",
+      "name_en": "Sherine Abdel-Wahab",
+      "aliases": [
+        "شيرين عبدالوهاب",
+        "شيرين",
+        "Sherine"
+      ],
+      "handle": "@Sherine",
+      "channel_id": "UC4FPEho0zT1W9gftBydPWIw",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Saad Lamjarred",
+      "name_ar": "سعد لمجرد",
+      "name_en": "Saad Lamjarred",
+      "aliases": [
+        "سعد لمجرد"
+      ],
+      "handle": "@SaadLamjarred",
+      "channel_id": "UC9hJ5XcjHXYjwDOqrlQUuow",
+      "category": "Arabic Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Cairokee",
+      "name_ar": "كايروكي",
+      "name_en": "Cairokee",
+      "aliases": [
+        "كايروكى"
+      ],
+      "handle": "@Cairokeeofficial",
+      "channel_id": "UCp-brkrLhdNTkAVoR1qHm3A",
+      "category": "Arabic Band",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Wegz",
+      "name_ar": "ويجز",
+      "name_en": "Wegz",
+      "aliases": [
+        "ويجز"
+      ],
+      "handle": "@Wegz",
+      "channel_id": "UC9gXps6xggAzxjjzquNXIaQ",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Ramadan",
+      "name_ar": "محمد رمضان",
+      "name_en": "Mohamed Ramadan",
+      "aliases": [
+        "محمد رمضان"
+      ],
+      "handle": "@MohamedRamadan",
+      "channel_id": "UCJCj2HtcnbOyCj1rmKaxwJg",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Kadim Al Sahir",
+      "name_ar": "كاظم الساهر",
+      "name_en": "Kadim Al Sahir",
+      "aliases": [
+        "Kazem Al Saher",
+        "Kadim Al Saher"
+      ],
+      "handle": "@KadimAlSahir",
+      "channel_id": "UCU-PNFiD-ro6F6kXhnE5IAg",
+      "category": "Arabic Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Rashed Al-Majed",
+      "name_ar": "راشد الماجد",
+      "name_en": "Rashed Al-Majed",
+      "aliases": [
+        "راشد الماجد"
+      ],
+      "handle": "@RashedAlMajed",
+      "channel_id": "UCpbRCTCwZHVQMqNRKCa8Wqw",
+      "category": "Arabic Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hussain Al Jassmi",
+      "name_ar": "حسين الجسمي",
+      "name_en": "Hussain Al Jassmi",
+      "aliases": [
+        "حسين الجسمى",
+        "Hussein Al Jasmi"
+      ],
+      "handle": "@HussainAlJassmi",
+      "channel_id": "UC3WI3Ut8Hvc6kzlLcG0IJHw",
+      "category": "Arabic Singer",
+      "region": "AE",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Majid Al Mohandis",
+      "name_ar": "ماجد المهندس",
+      "name_en": "Majid Al Mohandis",
+      "aliases": [
+        "Majed Al Mohandes"
+      ],
+      "handle": "@MajidAlMohandis",
+      "channel_id": "UC9FCkwbKLCLwjvoGRLg9mzQ",
+      "category": "Arabic Singer",
+      "region": "IQ/SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Assala Nasri",
+      "name_ar": "أصالة نصري",
+      "name_en": "Assala Nasri",
+      "aliases": [
+        "اصالة نصري",
+        "أصالة",
+        "Assala"
+      ],
+      "handle": "@Assala",
+      "channel_id": "UCkToh0AM-mn01WOT2TFR6JQ",
+      "category": "Arabic Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ahlam",
+      "name_ar": "أحلام الشامسي",
+      "name_en": "Ahlam",
+      "aliases": [
+        "احلام الشامسي",
+        "أحلام",
+        "Ahlam Ali Al Shamsi"
+      ],
+      "handle": "@Ahlam",
+      "channel_id": "UCoRF9Eqslz82_7whXnbhzRQ",
+      "category": "Arabic Singer",
+      "region": "AE",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "George Wassouf",
+      "name_ar": "جورج وسوف",
+      "name_en": "George Wassouf",
+      "aliases": [
+        "Georg Wassouf"
+      ],
+      "handle": "@GeorgeWassouf",
+      "channel_id": "UCRpVH-l7I3j1bZHcrW1c-dg",
+      "category": "Arabic Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Cheb Khaled",
+      "name_ar": "الشاب خالد",
+      "name_en": "Cheb Khaled",
+      "aliases": [
+        "خالد حاج إبراهيم",
+        "Khaled"
+      ],
+      "handle": "@Khaled",
+      "channel_id": "UCCcdzVT1LwAdD7pozFar8TA",
+      "category": "Arabic Rai Singer",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Samira Said",
+      "name_ar": "سميرة سعيد",
+      "name_en": "Samira Said",
+      "aliases": [
+        "سميره سعيد"
+      ],
+      "handle": "@SamiraSaid",
+      "channel_id": "UCo3_H3VNVSvmixcNFRXY1Cg",
+      "category": "Arabic Singer",
+      "region": "MA/EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Myriam Fares",
+      "name_ar": "ميريام فارس",
+      "name_en": "Myriam Fares",
+      "aliases": [
+        "ميريام فارس"
+      ],
+      "handle": "@MyriamFares",
+      "channel_id": "UCMiPhkcJiT4Z7qgsO3FXQFg",
+      "category": "Arabic Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Majida El Roumi",
+      "name_ar": "ماجدة الرومي",
+      "name_en": "Majida El Roumi",
+      "aliases": [
+        "ماجده الرومي"
+      ],
+      "handle": "@MajidaElRoumi",
+      "channel_id": "UCNevrb_HdiyHAouOpZ37A0Q",
+      "category": "Arabic Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Haifa Wehbe",
+      "name_ar": "هيفاء وهبي",
+      "name_en": "Haifa Wehbe",
+      "aliases": [
+        "هيفاء وهبى"
+      ],
+      "handle": "@HaifaWehbe",
+      "channel_id": "UCUpLrHLtpJKplgkR__bZfMw",
+      "category": "Arabic Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ragheb Alama",
+      "name_ar": "راغب علامة",
+      "name_en": "Ragheb Alama",
+      "aliases": [
+        "راغب علامه"
+      ],
+      "handle": "@RaghebAlama",
+      "channel_id": "UCvRoxL3xFaXyU6w9o0lxGPQ",
+      "category": "Arabic Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ramy Sabry",
+      "name_ar": "رامي صبري",
+      "name_en": "Ramy Sabry",
+      "aliases": [
+        "رامى صبرى"
+      ],
+      "handle": "@RamySabry",
+      "channel_id": "UCgco-cyIo51X1QWSVvb_bSw",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Tamer Ashour",
+      "name_ar": "تامر عاشور",
+      "name_en": "Tamer Ashour",
+      "aliases": [
+        "تامر عاشور"
+      ],
+      "handle": "@TamerAshour",
+      "channel_id": "UCwDDThx-5fL0-q2_mcULC1Q",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ramy Gamal",
+      "name_ar": "رامي جمال",
+      "name_en": "Ramy Gamal",
+      "aliases": [
+        "رامى جمال"
+      ],
+      "handle": "@RamyGamal",
+      "channel_id": "UCBKWkKUSa249UIhWPLCXK_w",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Amani Swissi",
+      "name_ar": "أماني السويسي",
+      "name_en": "Amani Swissi",
+      "aliases": [
+        "اماني السويسي"
+      ],
+      "handle": "",
+      "channel_id": "UCKipgCI9o77r-fjYkxg3-pQ",
+      "category": "Arabic Singer",
+      "region": "TN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Sherine Wagdy",
+      "name_ar": "شيرين وجدي",
+      "name_en": "Sherine Wagdy",
+      "aliases": [
+        "شيرين وجدى"
+      ],
+      "handle": "",
+      "channel_id": "UCcI43C61Jq1Vc2LFm3lFi2A",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Haidy Moussa",
+      "name_ar": "هايدي موسى",
+      "name_en": "Haidy Moussa",
+      "aliases": [
+        "هايدى موسى"
+      ],
+      "handle": "",
+      "channel_id": "UCZ86AnSOGzZHurMrTOAZj7w",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nourine Abou Seada",
+      "name_ar": "نورين أبو سعدة",
+      "name_en": "Nourine Abou Seada",
+      "aliases": [
+        "نورين ابو سعدة"
+      ],
+      "handle": "",
+      "channel_id": "UCTiV-88FjbWY_SAt2FPbPOQ",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "YouTube Music Hub",
+      "name_ar": "مركز موسيقى يوتيوب",
+      "name_en": "YouTube Music Hub",
+      "aliases": [
+        "YouTube Music"
+      ],
+      "handle": "",
+      "channel_id": "UC-9-kyTW8ZkZNDHQJ6FgpwQ",
+      "category": "YouTube Music Hub",
+      "region": "Global",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Vevo",
+      "name_ar": "فيفو",
+      "name_en": "Vevo",
+      "aliases": [
+        "VEVO"
+      ],
+      "handle": "@VEVO",
+      "channel_id": "UC2pmfLm7iq6Ov1UwYrWYkZA",
+      "category": "International Music Label",
+      "region": "Global",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "113VEVO",
+      "name_ar": "113 فيفو",
+      "name_en": "113VEVO",
+      "aliases": [
+        "113VEVO"
+      ],
+      "handle": "",
+      "channel_id": "UCmzFt6Q9SBifmVbpHnyIZqQ",
+      "category": "French Rap VEVO",
+      "region": "FR",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "homemadekazokuVEVO",
+      "name_ar": "هوم ميد كازوكو فيفو",
+      "name_en": "homemadekazokuVEVO",
+      "aliases": [
+        "homemadekazokuVEVO"
+      ],
+      "handle": "",
+      "channel_id": "UChjlaM7NzrRgUWYGAHE4PGQ",
+      "category": "Japanese Hip-Hop VEVO",
+      "region": "JP",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Sony Music Entertainment",
+      "name_ar": "سوني ميوزك",
+      "name_en": "Sony Music Entertainment",
+      "aliases": [
+        "Sony Music"
+      ],
+      "handle": "@sonymusic",
+      "channel_id": "UCxtB5XgpGdeDtmLLtC4oI3Q",
+      "category": "International Music Label",
+      "region": "Global",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Universal Music Group",
+      "name_ar": "يونيفرسال ميوزك",
+      "name_en": "Universal Music Group",
+      "aliases": [
+        "UMG",
+        "Universal Music"
+      ],
+      "handle": "@UniversalMusicGroup",
+      "channel_id": "UCU4qlPNKbtQxH3KEiy4_aIA",
+      "category": "International Music Label",
+      "region": "Global",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Warner Records",
+      "name_ar": "وارنر ريكوردز",
+      "name_en": "Warner Records",
+      "aliases": [
+        "Warner Music Group",
+        "Warner Music"
+      ],
+      "handle": "@WarnerRecords",
+      "channel_id": "UCDj64sior23IP_7xLe8R7sg",
+      "category": "International Music Label",
+      "region": "Global",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Atlantic Records",
+      "name_ar": "أتلانتيك ريكوردز",
+      "name_en": "Atlantic Records",
+      "aliases": [
+        "Atlantic Records Group"
+      ],
+      "handle": "@AtlanticRecords",
+      "channel_id": "UCe4LM_eKc9ywRmVuBm5pjQg",
+      "category": "International Music Label",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Spinnin' Records",
+      "name_ar": "سبينين ريكوردز",
+      "name_en": "Spinnin' Records",
+      "aliases": [
+        "Spinnin Records"
+      ],
+      "handle": "@SpinninRecords",
+      "channel_id": "UCpDJl2EmP7Oh90Vylx0dZtA",
+      "category": "EDM Label",
+      "region": "NL",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Monstercat: Uncaged",
+      "name_ar": "مونستركات",
+      "name_en": "Monstercat: Uncaged",
+      "aliases": [
+        "Monstercat"
+      ],
+      "handle": "@MonstercatUncaged",
+      "channel_id": "UCJ6td3C9QlPO9O_J5dF4ZzA",
+      "category": "EDM Label",
+      "region": "CA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Trap Nation",
+      "name_ar": "تراب نيشن",
+      "name_en": "Trap Nation",
+      "aliases": [
+        "Trap Nation"
+      ],
+      "handle": "@TrapNation",
+      "channel_id": "UCa10nxShhzNrCE1o2ZOPztg",
+      "category": "EDM/Trap Promotion",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Lofi Girl",
+      "name_ar": "لوفي جيرل",
+      "name_en": "Lofi Girl",
+      "aliases": [
+        "Lofi Girl"
+      ],
+      "handle": "",
+      "channel_id": "UCrOw0E3-URvN_y54hX9Jg6Q",
+      "category": "Non-Singer Lo-fi Music Channel",
+      "region": "FR",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Two Steps from Hell",
+      "name_ar": "تو ستيبس فروم هيل",
+      "name_en": "Two Steps from Hell",
+      "aliases": [
+        "Two Steps From Hell"
+      ],
+      "handle": "@TwoStepsFromHell",
+      "channel_id": "UC3swwxiALG5c0Tvom83tPGg",
+      "category": "Orchestral/Trailer Music",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hans Zimmer",
+      "name_ar": "هانز زيمر",
+      "name_en": "Hans Zimmer",
+      "aliases": [
+        "Hans Zimmer"
+      ],
+      "handle": "@HansZimmer",
+      "channel_id": "UCJeBQabyLa_FvMxb6G67lkw",
+      "category": "Film Score Composer",
+      "region": "DE/US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "netd müzik",
+      "name_ar": "نت د ميوزك التركية",
+      "name_en": "netd müzik",
+      "aliases": [
+        "netd",
+        "netdmuzik"
+      ],
+      "handle": "@netdmuzik",
+      "channel_id": "UCR5wZcXtOUka8jTA57flzMg",
+      "category": "Turkish Music Network",
+      "region": "TR",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Radio Javan",
+      "name_ar": "راديو جوان",
+      "name_en": "Radio Javan",
+      "aliases": [
+        "RadioJavan"
+      ],
+      "handle": "@RadioJavan",
+      "channel_id": "UCVjt1H4u5z3Ya7_hxHGus6w",
+      "category": "Persian Music Network",
+      "region": "IR/US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "T-Series",
+      "name_ar": "تي سيريز",
+      "name_en": "T-Series",
+      "aliases": [
+        "T-Series"
+      ],
+      "handle": "@tseries",
+      "channel_id": "UCq-Fj5jknLsUf-MWSy4_brA",
+      "category": "Indian Music Label",
+      "region": "IN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Zee Music Company",
+      "name_ar": "زي ميوزك",
+      "name_en": "Zee Music Company",
+      "aliases": [
+        "Zee Music Company"
+      ],
+      "handle": "@zeemusiccompany",
+      "channel_id": "UCFFbwnve3yF62-tVXkTyHqg",
+      "category": "Indian Music Label",
+      "region": "IN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "YRF (Yash Raj Films)",
+      "name_ar": "ياش راج فيلمز",
+      "name_en": "YRF (Yash Raj Films)",
+      "aliases": [
+        "YRF"
+      ],
+      "handle": "@yrf",
+      "channel_id": "UCbTLwN10NoCU4WDzLf1JMOA",
+      "category": "Indian Film & Music Label",
+      "region": "IN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "HYBE LABELS",
+      "name_ar": "هايب لابلز",
+      "name_en": "HYBE LABELS",
+      "aliases": [
+        "HYBE LABELS"
+      ],
+      "handle": "@HYBELABELS",
+      "channel_id": "UC3IZKseVpdzPSBaWxBxundA",
+      "category": "K-Pop Label",
+      "region": "KR",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "SMTOWN",
+      "name_ar": "إس إم تاون",
+      "name_en": "SMTOWN",
+      "aliases": [
+        "SMTOWN"
+      ],
+      "handle": "@SMTOWN",
+      "channel_id": "UCEf_Bc-KVd7onSeifS3py9g",
+      "category": "K-Pop Label",
+      "region": "KR",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "YG Entertainment",
+      "name_ar": "واي جي إنترتينمنت",
+      "name_en": "YG Entertainment",
+      "aliases": [
+        "YG Entertainment"
+      ],
+      "handle": "@YGEntertainment",
+      "channel_id": "UCQi67q4kGdmnJaHzXSlc2ug",
+      "category": "K-Pop Label",
+      "region": "KR",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "JYP Entertainment",
+      "name_ar": "جي واي بي إنترتينمنت",
+      "name_en": "JYP Entertainment",
+      "aliases": [
+        "JYP Entertainment"
+      ],
+      "handle": "@JYPEntertainment",
+      "channel_id": "UCaO6TYtlC8U5ttz62hTrZgg",
+      "category": "K-Pop Label",
+      "region": "KR",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "1theK",
+      "name_ar": "وان ذا كيه",
+      "name_en": "1theK",
+      "aliases": [
+        "원더케이"
+      ],
+      "handle": "@1theK",
+      "channel_id": "UCweOkPb1wVVH0Q0Tlj4a5Pw",
+      "category": "K-Pop Distributor",
+      "region": "KR",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Taylor Swift",
+      "name_ar": "تايلور سويفت",
+      "name_en": "Taylor Swift",
+      "aliases": [
+        "Taylor Swift"
+      ],
+      "handle": "@TaylorSwift",
+      "channel_id": "UCqECaJ8Gagnn7YCbPEzWH6g",
+      "category": "Global Pop Singer",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Taylor Swift Vault",
+      "name_ar": "تايلور سويفت (قناة ثانية)",
+      "name_en": "Taylor Swift Vault",
+      "aliases": [
+        "Taylor Swift"
+      ],
+      "handle": "",
+      "channel_id": "UCANLZYMidaCbLQFWXBC95Jg",
+      "category": "Global Pop Singer",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "The Weeknd",
+      "name_ar": "ذا ويكند",
+      "name_en": "The Weeknd",
+      "aliases": [
+        "The Weeknd"
+      ],
+      "handle": "@TheWeeknd",
+      "channel_id": "UC0WP5P-ufpRfjbNrmOWwLBQ",
+      "category": "Global R&B/Pop Singer",
+      "region": "CA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Adele",
+      "name_ar": "أديل",
+      "name_en": "Adele",
+      "aliases": [
+        "Adele"
+      ],
+      "handle": "@Adele",
+      "channel_id": "UCsRM0YB_dabtEPGPTKo-gcw",
+      "category": "Global Pop Singer",
+      "region": "UK",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Eminem",
+      "name_ar": "إيمينيم",
+      "name_en": "Eminem",
+      "aliases": [
+        "Eminem"
+      ],
+      "handle": "@eminem",
+      "channel_id": "UCfM3zsQsOnfWNUppiycmBuw",
+      "category": "Global Rapper",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Drake",
+      "name_ar": "دريك",
+      "name_en": "Drake",
+      "aliases": [
+        "Drake"
+      ],
+      "handle": "@DrakeOfficial",
+      "channel_id": "UCByOQJjav0CUDwxCk-jVNRQ",
+      "category": "Global Rapper",
+      "region": "CA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Justin Bieber",
+      "name_ar": "جاستن بيبر",
+      "name_en": "Justin Bieber",
+      "aliases": [
+        "JustinBieberVEVO"
+      ],
+      "handle": "@justinbieber",
+      "channel_id": "UCHkj014U2CQ2Nv0UZeYpE_A",
+      "category": "Global Pop Singer",
+      "region": "CA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ariana Grande",
+      "name_ar": "أريانا غراندي",
+      "name_en": "Ariana Grande",
+      "aliases": [
+        "Ariana Grande"
+      ],
+      "handle": "@ArianaGrande",
+      "channel_id": "UC9CoOnJkIBMdeijd9qYoT_g",
+      "category": "Global Pop Singer",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ed Sheeran",
+      "name_ar": "إد شيران",
+      "name_en": "Ed Sheeran",
+      "aliases": [
+        "Ed Sheeran"
+      ],
+      "handle": "@EdSheeran",
+      "channel_id": "UC0C-w0YjGpqDXGB8IHb662A",
+      "category": "Global Pop Singer",
+      "region": "UK",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Billie Eilish",
+      "name_ar": "بيلي إيليش",
+      "name_en": "Billie Eilish",
+      "aliases": [
+        "Billie Eilish"
+      ],
+      "handle": "@BillieEilish",
+      "channel_id": "UCiGm_E4ZwYSHV3bcW1pnSeQ",
+      "category": "Global Pop Singer",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Bad Bunny",
+      "name_ar": "باد باني",
+      "name_en": "Bad Bunny",
+      "aliases": [
+        "Bad Bunny"
+      ],
+      "handle": "@BadBunnyPR",
+      "channel_id": "UCmBA_wu8xGg1OfOkfW13Q0Q",
+      "category": "Latin/Reggaeton Singer",
+      "region": "PR",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "BLACKPINK",
+      "name_ar": "بلاك بينك",
+      "name_en": "BLACKPINK",
+      "aliases": [
+        "BLACKPINK"
+      ],
+      "handle": "@BLACKPINK",
+      "channel_id": "UCOmHUn--16B90oW2L6FRR3A",
+      "category": "K-Pop Group",
+      "region": "KR",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "JENNIE",
+      "name_ar": "جيني (بلاك بينك)",
+      "name_en": "JENNIE (BLACKPINK)",
+      "aliases": [
+        "제니(BLACKPINK)"
+      ],
+      "handle": "",
+      "channel_id": "UCNYi_zGmR519r5gYdOKLTjQ",
+      "category": "K-Pop Singer",
+      "region": "KR",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "BTS (BANGTANTV)",
+      "name_ar": "بي تي إس",
+      "name_en": "BTS (BANGTANTV)",
+      "aliases": [
+        "BANGTANTV",
+        "BTS"
+      ],
+      "handle": "@BTS",
+      "channel_id": "UCLkAepWjdylmXSltofFvsYQ",
+      "category": "K-Pop Group",
+      "region": "KR",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Alan Walker",
+      "name_ar": "آلان ووكر",
+      "name_en": "Alan Walker",
+      "aliases": [
+        "Alan Walker"
+      ],
+      "handle": "@AlanWalkerMusic",
+      "channel_id": "UCJrOtniJ0-NWz37R30urifQ",
+      "category": "EDM DJ/Producer",
+      "region": "NO",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Marshmello",
+      "name_ar": "مارشميلو",
+      "name_en": "Marshmello",
+      "aliases": [
+        "Marshmello"
+      ],
+      "handle": "@marshmello",
+      "channel_id": "UCEdvpU2pFRCVqU6yIPyTpMQ",
+      "category": "EDM DJ/Producer",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Rihanna",
+      "name_ar": "ريهانا",
+      "name_en": "Rihanna",
+      "aliases": [
+        "rihanna"
+      ],
+      "handle": "@rihanna",
+      "channel_id": "UCcgqSM4YEo5vVQpqwN-MaNw",
+      "category": "Global Pop Singer",
+      "region": "BB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Imagine Dragons - Topic",
+      "name_ar": "إيماجن دراغونز",
+      "name_en": "Imagine Dragons - Topic",
+      "aliases": [
+        "Imagine Dragons"
+      ],
+      "handle": "@ImagineDragons",
+      "channel_id": "UC0aXrjVxG5pZr99v77wZdPQ",
+      "category": "Rock Band (Topic)",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Beyoncé",
+      "name_ar": "بيونسيه",
+      "name_en": "Beyoncé",
+      "aliases": [
+        "Beyoncé"
+      ],
+      "handle": "@beyonce",
+      "channel_id": "UCuHzBCaKmtaLcRAOoazhCPA",
+      "category": "Global Pop/R&B Singer",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Coldplay",
+      "name_ar": "كولدبلاي",
+      "name_en": "Coldplay",
+      "aliases": [
+        "Coldplay"
+      ],
+      "handle": "@coldplay",
+      "channel_id": "UCDPM_n1atn2ijUwHd0NNRQw",
+      "category": "Rock/Pop Band",
+      "region": "UK",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Linkin Park",
+      "name_ar": "لينكين بارك",
+      "name_en": "Linkin Park",
+      "aliases": [
+        "Linkin Park"
+      ],
+      "handle": "@LinkinPark",
+      "channel_id": "UCZU9T1ceaOgwfLRq7OKFU4Q",
+      "category": "Rock Band",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Shakira",
+      "name_ar": "شاكيرا",
+      "name_en": "Shakira",
+      "aliases": [
+        "Shakira"
+      ],
+      "handle": "@Shakira",
+      "channel_id": "UCYLNGLIzMhRTi6ZOLjAPSmw",
+      "category": "Latin/Global Pop Singer",
+      "region": "CO",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Topic",
+      "name_ar": "توبيك (دي جي)",
+      "name_en": "Topic",
+      "aliases": [
+        "Tobias Topic",
+        "TopicMusicTV"
+      ],
+      "handle": "@TopicMusicTV",
+      "channel_id": "UCa11JO6WBzyxUV4fOPczfFw",
+      "category": "EDM DJ/Producer",
+      "region": "DE",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Shreya Ghoshal",
+      "name_ar": "شريا غوشال",
+      "name_en": "Shreya Ghoshal",
+      "aliases": [
+        "Shreya Ghoshal"
+      ],
+      "handle": "",
+      "channel_id": "UCcL78rRNuUQ8t7Dx4CLmRqA",
+      "category": "Indian Playback Singer",
+      "region": "IN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Benson Boone",
+      "name_ar": "بنسون بون",
+      "name_en": "Benson Boone",
+      "aliases": [
+        "Benson Boone"
+      ],
+      "handle": "",
+      "channel_id": "UCvILah8hAWYhYOmAG3ZjvBA",
+      "category": "Global Pop Singer",
+      "region": "US",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mazzika",
+      "name_ar": "مزيكا",
+      "name_en": "Mazzika",
+      "aliases": [
+        "موسيقي مزيكا"
+      ],
+      "handle": "@Mazzika",
+      "channel_id": "",
+      "category": "Arabic Music Label",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nogoum FM",
+      "name_ar": "نجوم إف إم",
+      "name_en": "Nogoum FM",
+      "aliases": [
+        "نجوم اف ام",
+        "NogoumFM"
+      ],
+      "handle": "@NogoumFM",
+      "channel_id": "",
+      "category": "Arabic Music Radio",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Melody Hits",
+      "name_ar": "ميلودي هيتس",
+      "name_en": "Melody Hits",
+      "aliases": [
+        "MelodyHits"
+      ],
+      "handle": "@MelodyHits",
+      "channel_id": "",
+      "category": "Arabic Music Label",
+      "region": "EG/Pan-Arab",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "100Copies Music",
+      "name_ar": "100 كوبيز",
+      "name_en": "100Copies Music",
+      "aliases": [
+        "100CopiesMusic"
+      ],
+      "handle": "@100CopiesMusic",
+      "channel_id": "",
+      "category": "Arabic Music Label",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mahraganat Official",
+      "name_ar": "مهرجانات أوفيشال",
+      "name_en": "Mahraganat Official",
+      "aliases": [
+        "Mahraganat"
+      ],
+      "handle": "@Mahraganat",
+      "channel_id": "",
+      "category": "Mahraganat Label",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Backstage Production",
+      "name_ar": "باكسستيج برودكشن",
+      "name_en": "Backstage Production",
+      "aliases": [],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Music Label",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Platinum Records",
+      "name_ar": "بلاتينوم ريكوردز",
+      "name_en": "Platinum Records",
+      "aliases": [
+        "بلاتينيوم ريكوردز"
+      ],
+      "handle": "@PlatinumRecords",
+      "channel_id": "",
+      "category": "Arabic Music Label",
+      "region": "AE/Pan-Arab",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Alam El Phan",
+      "name_ar": "عالم الفن",
+      "name_en": "Alam El Phan",
+      "aliases": [
+        "عالم الفن ومزيكا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Music Label",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Free Music",
+      "name_ar": "فري ميوزك",
+      "name_en": "Free Music",
+      "aliases": [
+        "نصر محروس",
+        "Nasr Mahrous"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Music Label",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nogoum Records",
+      "name_ar": "نجوم ريكوردز",
+      "name_en": "Nogoum Records",
+      "aliases": [],
+      "handle": "@NogoumRecords",
+      "channel_id": "",
+      "category": "Arabic Music Label",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Watary",
+      "name_ar": "وتري",
+      "name_en": "Watary",
+      "aliases": [
+        "وتري ميوزك",
+        "Watary Production"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Music Label",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Hamaki",
+      "name_ar": "محمد حماقي",
+      "name_en": "Mohamed Hamaki",
+      "aliases": [
+        "محمد حماقى",
+        "Hamaki"
+      ],
+      "handle": "@Hamaki",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Mounir",
+      "name_ar": "محمد منير",
+      "name_en": "Mohamed Mounir",
+      "aliases": [
+        "الكينج محمد منير",
+        "محمد منير"
+      ],
+      "handle": "@MohamedMounir",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Angham",
+      "name_ar": "أنغام",
+      "name_en": "Angham",
+      "aliases": [
+        "انغام",
+        "Angham Official"
+      ],
+      "handle": "@Angham",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Amal Maher",
+      "name_ar": "آمال ماهر",
+      "name_en": "Amal Maher",
+      "aliases": [
+        "امال ماهر"
+      ],
+      "handle": "@AmalMaher",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Fouad",
+      "name_ar": "محمد فؤاد",
+      "name_en": "Mohamed Fouad",
+      "aliases": [
+        "محمد فؤاد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hany Shaker",
+      "name_ar": "هاني شاكر",
+      "name_en": "Hany Shaker",
+      "aliases": [
+        "هانى شاكر"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ehab Tawfik",
+      "name_ar": "إيهاب توفيق",
+      "name_en": "Ehab Tawfik",
+      "aliases": [
+        "ايهاب توفيق"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mostafa Amar",
+      "name_ar": "مصطفى قمر",
+      "name_en": "Mostafa Amar",
+      "aliases": [
+        "مصطفى قمر",
+        "Mustafa Amar"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hisham Abbas",
+      "name_ar": "هشام عباس",
+      "name_en": "Hisham Abbas",
+      "aliases": [
+        "هشام عباس"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hamid El Shaeri",
+      "name_ar": "حميد الشاعري",
+      "name_en": "Hamid El Shaeri",
+      "aliases": [
+        "حميد الشاعرى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer/Producer",
+      "region": "EG/LY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hakim",
+      "name_ar": "حكيم",
+      "name_en": "Hakim",
+      "aliases": [
+        "المطرب حكيم",
+        "Hakim Official"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Shaabi Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Bahaa Sultan",
+      "name_ar": "بهاء سلطان",
+      "name_en": "Bahaa Sultan",
+      "aliases": [
+        "بهاء سلطان"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ahmed Saad",
+      "name_ar": "أحمد سعد",
+      "name_en": "Ahmed Saad",
+      "aliases": [
+        "احمد سعد"
+      ],
+      "handle": "@AhmedSaadOfficial",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mahmoud El Esseily",
+      "name_ar": "محمود العسيلي",
+      "name_en": "Mahmoud El Esseily",
+      "aliases": [
+        "محمود العسيلى",
+        "العسيلي"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hamada Helal",
+      "name_ar": "حمادة هلال",
+      "name_en": "Hamada Helal",
+      "aliases": [
+        "حماده هلال"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ali El Haggar",
+      "name_ar": "علي الحجار",
+      "name_en": "Ali El Haggar",
+      "aliases": [
+        "على الحجار"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Medhat Saleh",
+      "name_ar": "مدحت صالح",
+      "name_en": "Medhat Saleh",
+      "aliases": [
+        "مدحت صالح"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Mohsen",
+      "name_ar": "محمد محسن",
+      "name_en": "Mohamed Mohsen",
+      "aliases": [
+        "محمد محسن"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hossam Habib",
+      "name_ar": "حسام حبيب",
+      "name_en": "Hossam Habib",
+      "aliases": [
+        "حسام حبيب"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Khaled Selim",
+      "name_ar": "خالد سليم",
+      "name_en": "Khaled Selim",
+      "aliases": [
+        "خالد سليم"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Khaled Agag",
+      "name_ar": "خالد عجاج",
+      "name_en": "Khaled Agag",
+      "aliases": [
+        "خالد عجاج"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Mohie",
+      "name_ar": "محمد محيي",
+      "name_en": "Mohamed Mohie",
+      "aliases": [
+        "محمد محيى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Amer Mounib",
+      "name_ar": "عامر منيب",
+      "name_en": "Amer Mounib",
+      "aliases": [
+        "عامر منيب"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Alaa Abdel Khalek",
+      "name_ar": "علاء عبد الخالق",
+      "name_en": "Alaa Abdel Khalek",
+      "aliases": [
+        "علاء عبدالخالق"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ali Hamida",
+      "name_ar": "علي حميدة",
+      "name_en": "Ali Hamida",
+      "aliases": [
+        "على حميدة"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hossam Hosny",
+      "name_ar": "حسام حسني",
+      "name_en": "Hossam Hosny",
+      "aliases": [
+        "حسام حسنى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Shehab Hosny",
+      "name_ar": "شهاب حسني",
+      "name_en": "Shehab Hosny",
+      "aliases": [
+        "شهاب حسنى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Helmy Abdel Baky",
+      "name_ar": "حلمي عبد الباقي",
+      "name_en": "Helmy Abdel Baky",
+      "aliases": [
+        "حلمى عبدالباقى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mostafa Kamel",
+      "name_ar": "مصطفى كامل",
+      "name_en": "Mostafa Kamel",
+      "aliases": [
+        "مصطفى كامل"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mostafa Hagag",
+      "name_ar": "مصطفى حجاج",
+      "name_en": "Mostafa Hagag",
+      "aliases": [
+        "مصطفى حجاج"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed El Sharnouby",
+      "name_ar": "محمد الشرنوبي",
+      "name_en": "Mohamed El Sharnouby",
+      "aliases": [
+        "محمد الشرنوبى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Nour",
+      "name_ar": "محمد نور",
+      "name_en": "Mohamed Nour",
+      "aliases": [
+        "محمد نور"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Loai",
+      "name_ar": "لؤي",
+      "name_en": "Loai",
+      "aliases": [
+        "المطرب لؤي"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ahmed Gamal",
+      "name_ar": "أحمد جمال",
+      "name_en": "Ahmed Gamal",
+      "aliases": [
+        "احمد جمال"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Rashad",
+      "name_ar": "محمد رشاد",
+      "name_en": "Mohamed Rashad",
+      "aliases": [
+        "محمد رشاد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mina Atta",
+      "name_ar": "مينا عطا",
+      "name_en": "Mina Atta",
+      "aliases": [
+        "مينا عطا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Carmen Soliman",
+      "name_ar": "كارمن سليمان",
+      "name_en": "Carmen Soliman",
+      "aliases": [
+        "كارمن سليمان"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ruby",
+      "name_ar": "روبي",
+      "name_en": "Ruby",
+      "aliases": [
+        "روبى",
+        "Ruby Singer"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Sandy",
+      "name_ar": "ساندي",
+      "name_en": "Sandy",
+      "aliases": [
+        "ساندى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mai Selim",
+      "name_ar": "مي سليم",
+      "name_en": "Mai Selim",
+      "aliases": [
+        "مى سليم"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Bossi",
+      "name_ar": "بوسي",
+      "name_en": "Bossi",
+      "aliases": [
+        "بوسى",
+        "المطربة بوسي"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Shaabi Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Amina",
+      "name_ar": "أمينة",
+      "name_en": "Amina",
+      "aliases": [
+        "المطربة أمينة"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Shaabi Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Reham Abdel Hakim",
+      "name_ar": "ريهام عبد الحكيم",
+      "name_en": "Reham Abdel Hakim",
+      "aliases": [
+        "ريهام عبدالحكيم"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Marwa Nagy",
+      "name_ar": "مروة ناجي",
+      "name_en": "Marwa Nagy",
+      "aliases": [
+        "مروة ناجى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mai Farouk",
+      "name_ar": "مي فاروق",
+      "name_en": "Mai Farouk",
+      "aliases": [
+        "مى فاروق"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Donia Samir Ghanem",
+      "name_ar": "دنيا سمير غانم",
+      "name_en": "Donia Samir Ghanem",
+      "aliases": [
+        "دنيا سمير غانم"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer/Actress",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Yasmina El Abd",
+      "name_ar": "ياسمينا العبد",
+      "name_en": "Yasmina El Abd",
+      "aliases": [
+        "ياسمينا العبد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Maryam Saleh",
+      "name_ar": "مريم صالح",
+      "name_en": "Maryam Saleh",
+      "aliases": [
+        "مريم صالح"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Indie Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Dina El Wedidi",
+      "name_ar": "دينا الوديدي",
+      "name_en": "Dina El Wedidi",
+      "aliases": [
+        "دينا الوديدى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Indie Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Aida El Ayoubi",
+      "name_ar": "عايدة الأيوبي",
+      "name_en": "Aida El Ayoubi",
+      "aliases": [
+        "عايده الايوبى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hanan Mady",
+      "name_ar": "حنان ماضي",
+      "name_en": "Hanan Mady",
+      "aliases": [
+        "حنان ماضى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ahmed Adaweya",
+      "name_ar": "أحمد عدوية",
+      "name_en": "Ahmed Adaweya",
+      "aliases": [
+        "احمد عدوية"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Shaabi Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Shaaban Abdel Rahim",
+      "name_ar": "شعبان عبد الرحيم",
+      "name_en": "Shaaban Abdel Rahim",
+      "aliases": [
+        "شعبان عبدالرحيم"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Shaabi Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Samir El Eskandarani",
+      "name_ar": "سمير الإسكندراني",
+      "name_en": "Samir El Eskandarani",
+      "aliases": [
+        "سمير الاسكندرانى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed El Helw",
+      "name_ar": "محمد الحلو",
+      "name_en": "Mohamed El Helw",
+      "aliases": [
+        "محمد الحلو"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Tharwat",
+      "name_ar": "محمد ثروت",
+      "name_en": "Mohamed Tharwat",
+      "aliases": [
+        "محمد ثروت"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Iman El Bahr Darwish",
+      "name_ar": "إيمان البحر درويش",
+      "name_en": "Iman El Bahr Darwish",
+      "aliases": [
+        "ايمان البحر درويش"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Omar Khairat",
+      "name_ar": "عمر خيرت",
+      "name_en": "Omar Khairat",
+      "aliases": [
+        "عمر خيرت"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Composer/Pianist",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ammar El Sherei",
+      "name_ar": "عمار الشريعي",
+      "name_en": "Ammar El Sherei",
+      "aliases": [
+        "عمار الشريعى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Composer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Baligh Hamdi",
+      "name_ar": "بليغ حمدي",
+      "name_en": "Baligh Hamdi",
+      "aliases": [
+        "بليغ حمدى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Composer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Umm Kulthum",
+      "name_ar": "أم كلثوم",
+      "name_en": "Umm Kulthum",
+      "aliases": [
+        "ام كلثوم",
+        "كوكب الشرق",
+        "Oum Kalthoum"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Abdel Halim Hafez",
+      "name_ar": "عبد الحليم حافظ",
+      "name_en": "Abdel Halim Hafez",
+      "aliases": [
+        "عبدالحليم حافظ",
+        "العندليب الأسمر"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohammed Abdel Wahab",
+      "name_ar": "محمد عبد الوهاب",
+      "name_en": "Mohammed Abdel Wahab",
+      "aliases": [
+        "محمد عبدالوهاب",
+        "موسيقار الأجيال"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer/Composer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nagat El Saghira",
+      "name_ar": "نجاة الصغيرة",
+      "name_en": "Nagat El Saghira",
+      "aliases": [
+        "نجاة الصغيره"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Faiza Ahmed",
+      "name_ar": "فايزة أحمد",
+      "name_en": "Faiza Ahmed",
+      "aliases": [
+        "فايزه احمد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "EG/SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Leila Mourad",
+      "name_ar": "ليلى مراد",
+      "name_en": "Leila Mourad",
+      "aliases": [
+        "ليلى مراد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Asmahan",
+      "name_ar": "أسمهان",
+      "name_en": "Asmahan",
+      "aliases": [
+        "اسمهان"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "SY/EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Farid al-Atrash",
+      "name_ar": "فريد الأطرش",
+      "name_en": "Farid al-Atrash",
+      "aliases": [
+        "فريد الاطرش"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "SY/EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Sayed Darwish",
+      "name_ar": "سيد درويش",
+      "name_en": "Sayed Darwish",
+      "aliases": [
+        "سيد درويش"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer/Composer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Sayed Mekawy",
+      "name_ar": "سيد مكاوي",
+      "name_en": "Sayed Mekawy",
+      "aliases": [
+        "سيد مكاوى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer/Composer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Karem Mahmoud",
+      "name_ar": "كارم محمود",
+      "name_en": "Karem Mahmoud",
+      "aliases": [
+        "كارم محمود"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Qandil",
+      "name_ar": "محمد قنديل",
+      "name_en": "Mohamed Qandil",
+      "aliases": [
+        "محمد قنديل"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed El Ezaby",
+      "name_ar": "محمد العزبي",
+      "name_en": "Mohamed El Ezaby",
+      "aliases": [
+        "محمد العزبى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Rushdy",
+      "name_ar": "محمد رشدي",
+      "name_en": "Mohamed Rushdy",
+      "aliases": [
+        "محمد رشدى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Muharram Fouad",
+      "name_ar": "محرم فؤاد",
+      "name_en": "Muharram Fouad",
+      "aliases": [
+        "محرم فؤاد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Fawzi",
+      "name_ar": "محمد فوزي",
+      "name_en": "Mohamed Fawzi",
+      "aliases": [
+        "محمد فوزى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Zakaria Ahmad",
+      "name_ar": "زكريا أحمد",
+      "name_en": "Zakaria Ahmad",
+      "aliases": [
+        "زكريا احمد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Composer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Riad Al Sunbati",
+      "name_ar": "رياض السنباطي",
+      "name_en": "Riad Al Sunbati",
+      "aliases": [
+        "رياض السنباطى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Composer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hassan Shakosh",
+      "name_ar": "حسن شاكوش",
+      "name_en": "Hassan Shakosh",
+      "aliases": [
+        "حسن شاكوش"
+      ],
+      "handle": "@HassanShakosh",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hamo Bika",
+      "name_ar": "حمو بيكا",
+      "name_en": "Hamo Bika",
+      "aliases": [
+        "حمو بيكا"
+      ],
+      "handle": "@HamoBika",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Essam Sasa",
+      "name_ar": "عصام صاصا",
+      "name_en": "Essam Sasa",
+      "aliases": [
+        "عصام صاصا"
+      ],
+      "handle": "@EssamSasa",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Omar Kamal",
+      "name_ar": "عمر كمال",
+      "name_en": "Omar Kamal",
+      "aliases": [
+        "عمر كمال"
+      ],
+      "handle": "@OmarKamal",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ahmed Sheba",
+      "name_ar": "أحمد شيبة",
+      "name_en": "Ahmed Sheba",
+      "aliases": [
+        "احمد شيبة",
+        "أحمد شيبه"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Shaabi Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Abdel Baset Hamouda",
+      "name_ar": "عبد الباسط حمودة",
+      "name_en": "Abdel Baset Hamouda",
+      "aliases": [
+        "عبدالباسط حمودة"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Shaabi Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mahmoud El Leithy",
+      "name_ar": "محمود الليثي",
+      "name_en": "Mahmoud El Leithy",
+      "aliases": [
+        "محمود الليثى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Shaabi Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Saad El Soghayar",
+      "name_ar": "سعد الصغير",
+      "name_en": "Saad El Soghayar",
+      "aliases": [
+        "سعد الصغير"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Shaabi Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Tarek El Sheikh",
+      "name_ar": "طارق الشيخ",
+      "name_en": "Tarek El Sheikh",
+      "aliases": [
+        "طارق الشيخ"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Shaabi Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Oka Wi Ortega",
+      "name_ar": "أوكا وأورتيجا",
+      "name_en": "Oka Wi Ortega",
+      "aliases": [
+        "اوكا واورتيجا",
+        "أوكا",
+        "أورتيجا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Fifty",
+      "name_ar": "فيفتي",
+      "name_en": "Fifty",
+      "aliases": [
+        "السادات وفيفتي",
+        "Sadat"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Enba",
+      "name_ar": "عنبة",
+      "name_en": "Enba",
+      "aliases": [
+        "عنبه",
+        "مصطفى عنبة"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hamo El Tekha",
+      "name_ar": "حمو الطيخا",
+      "name_en": "Hamo El Tekha",
+      "aliases": [
+        "حمو الطيخا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Muslim Shaabi",
+      "name_ar": "مسلم الشعبي",
+      "name_en": "Muslim Shaabi",
+      "aliases": [
+        "مهرجان مسلم",
+        "أغنية مسلم",
+        "اغنية مسلم"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Mahraganat/Arabic Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Reda El Bahrawy",
+      "name_ar": "رضا البحراوي",
+      "name_en": "Reda El Bahrawy",
+      "aliases": [
+        "رضا البحراوى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Shaabi Singer",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Islam Kabonga",
+      "name_ar": "إسلام كابونجا",
+      "name_en": "Islam Kabonga",
+      "aliases": [
+        "اسلام كابونجا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Karim Cristiano",
+      "name_ar": "كريم كريستيانو",
+      "name_en": "Karim Cristiano",
+      "aliases": [
+        "كريم كريستيانو"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Moaz Moza",
+      "name_ar": "معاذ موزة",
+      "name_en": "Moaz Moza",
+      "aliases": [
+        "معاذ موزه"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nour El Tout",
+      "name_ar": "نور التوت",
+      "name_en": "Nour El Tout",
+      "aliases": [
+        "نور التوت"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Amin Khattab",
+      "name_ar": "أمين خطاب",
+      "name_en": "Amin Khattab",
+      "aliases": [
+        "امين خطاب"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Mahraganat",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Marwan Pablo",
+      "name_ar": "مروان بابلو",
+      "name_en": "Marwan Pablo",
+      "aliases": [
+        "مروان بابلو"
+      ],
+      "handle": "@MarwanPablo",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Marwan Moussa",
+      "name_ar": "مروان موسى",
+      "name_en": "Marwan Moussa",
+      "aliases": [
+        "مروان موسى"
+      ],
+      "handle": "@MarwanMoussa",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Afroto",
+      "name_ar": "عفروتو",
+      "name_en": "Afroto",
+      "aliases": [
+        "عفروتو"
+      ],
+      "handle": "@Afroto",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Abyusif",
+      "name_ar": "ابيوسف",
+      "name_en": "Abyusif",
+      "aliases": [
+        "أبيوسف"
+      ],
+      "handle": "@Abyusif",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Shahyn",
+      "name_ar": "شاهين",
+      "name_en": "Shahyn",
+      "aliases": [
+        "شاهين"
+      ],
+      "handle": "@Shahyn",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Lege-Cy",
+      "name_ar": "ليجي-سي",
+      "name_en": "Lege-Cy",
+      "aliases": [
+        "ليجي سي",
+        "ليجى سى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ahmed Mekky",
+      "name_ar": "أحمد مكي",
+      "name_en": "Ahmed Mekky",
+      "aliases": [
+        "احمد مكى",
+        "مكي"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap/Actor",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Zap Tharwat",
+      "name_ar": "زاب ثروت",
+      "name_en": "Zap Tharwat",
+      "aliases": [
+        "زاب ثروت"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ziad Zaza",
+      "name_ar": "زياد ظاظا",
+      "name_en": "Ziad Zaza",
+      "aliases": [
+        "زياد ظاظا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mousa Sam",
+      "name_ar": "موسى سام",
+      "name_en": "Mousa Sam",
+      "aliases": [
+        "موسى سام"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Double Zuksh",
+      "name_ar": "دبل زوكش",
+      "name_en": "Double Zuksh",
+      "aliases": [
+        "دبل زوكش",
+        "زوكش"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "El Joker",
+      "name_ar": "الجوكر",
+      "name_en": "El Joker",
+      "aliases": [
+        "الجوكر راب"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Arsenik",
+      "name_ar": "آرسينيك",
+      "name_en": "Arsenik",
+      "aliases": [
+        "ارسينيك"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hussein Rap",
+      "name_ar": "حسين راب",
+      "name_en": "Hussein Rap",
+      "aliases": [
+        "حسين"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Shehab",
+      "name_ar": "شهاب",
+      "name_en": "Shehab",
+      "aliases": [
+        "شهاب راب"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "ElGrandeToto",
+      "name_ar": "الجراند طوطو",
+      "name_en": "ElGrandeToto",
+      "aliases": [
+        "طوطو",
+        "El Grande Toto"
+      ],
+      "handle": "@ElGrandeToto",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Don Bigg",
+      "name_ar": "دون بيغ",
+      "name_en": "Don Bigg",
+      "aliases": [
+        "البيغ"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Shayfeen",
+      "name_ar": "شايفين",
+      "name_en": "Shayfeen",
+      "aliases": [
+        "شايفين"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Dizzy DROS",
+      "name_ar": "ديزي دروس",
+      "name_en": "Dizzy DROS",
+      "aliases": [
+        "ديزى دروس"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Muslim Rapper",
+      "name_ar": "مسلم الرابر",
+      "name_en": "Muslim Rapper",
+      "aliases": [
+        "مسلم راب",
+        "راب مسلم"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Balti",
+      "name_ar": "بلطي",
+      "name_en": "Balti",
+      "aliases": [
+        "بلطى"
+      ],
+      "handle": "@BaltiOfficial",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "TN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Lotfi Double Kanon",
+      "name_ar": "لطفي دوبل كانون",
+      "name_en": "Lotfi Double Kanon",
+      "aliases": [
+        "لطفى دوبل كانون"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Soolking",
+      "name_ar": "سولكينغ",
+      "name_en": "Soolking",
+      "aliases": [
+        "سولكينج"
+      ],
+      "handle": "@Soolking",
+      "channel_id": "",
+      "category": "Arabic/French Rap",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Qusai",
+      "name_ar": "قصي خضر",
+      "name_en": "Qusai",
+      "aliases": [
+        "قصي",
+        "Qusai Kheder"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Klash",
+      "name_ar": "كلاش",
+      "name_en": "Klash",
+      "aliases": [
+        "كلاش راب"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "The Synaptik",
+      "name_ar": "ذا سينابتيك",
+      "name_en": "The Synaptik",
+      "aliases": [
+        "السينابتيك"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "JO/PS",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "BiGSaM",
+      "name_ar": "بيغ سام",
+      "name_en": "BiGSaM",
+      "aliases": [
+        "بيج سام"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Rap",
+      "region": "PS",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Al Shami",
+      "name_ar": "الشامي",
+      "name_en": "Al Shami",
+      "aliases": [
+        "الشامى",
+        "عبد الرحمن الشامي"
+      ],
+      "handle": "@AlShami",
+      "channel_id": "",
+      "category": "Arabic Pop/Rap",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Al Akhras",
+      "name_ar": "الأخرس",
+      "name_en": "Al Akhras",
+      "aliases": [
+        "الاخرس"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Singer",
+      "region": "PS/JO",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohammed Abdu",
+      "name_ar": "محمد عبده",
+      "name_en": "Mohammed Abdu",
+      "aliases": [
+        "فنان العرب",
+        "محمد عبده"
+      ],
+      "handle": "@MohammedAbdu",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Abdul Majeed Abdullah",
+      "name_ar": "عبد المجيد عبد الله",
+      "name_en": "Abdul Majeed Abdullah",
+      "aliases": [
+        "عبدالمجيد عبدالله"
+      ],
+      "handle": "@AbdulMajeedAbdullah",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Rabeh Saqer",
+      "name_ar": "رابح صقر",
+      "name_en": "Rabeh Saqer",
+      "aliases": [
+        "رابح صقر"
+      ],
+      "handle": "@RabehSaqer",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Talal Maddah",
+      "name_ar": "طلال مداح",
+      "name_en": "Talal Maddah",
+      "aliases": [
+        "طلال مداح",
+        "صوت الأرض"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Classical Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Abadi Al-Johar",
+      "name_ar": "عبادي الجوهر",
+      "name_en": "Abadi Al-Johar",
+      "aliases": [
+        "عبادى الجوهر",
+        "أخطبوط العود"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Khalid Abdulrahman",
+      "name_ar": "خالد عبد الرحمن",
+      "name_en": "Khalid Abdulrahman",
+      "aliases": [
+        "خالد عبدالرحمن",
+        "مخاوي الليل"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Abdallah Al-Rowaished",
+      "name_ar": "عبد الله الرويشد",
+      "name_en": "Abdallah Al-Rowaished",
+      "aliases": [
+        "عبدالله الرويشد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "KW",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nabil Shuail",
+      "name_ar": "نبيل شعيل",
+      "name_en": "Nabil Shuail",
+      "aliases": [
+        "نبيل شعيل",
+        "بلبل الخليج"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "KW",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nawal El Kuwaitia",
+      "name_ar": "نوال الكويتية",
+      "name_en": "Nawal El Kuwaitia",
+      "aliases": [
+        "نوال الكويتيه",
+        "نوال"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "KW",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Abdul Karim Abdul Qader",
+      "name_ar": "عبد الكريم عبد القادر",
+      "name_en": "Abdul Karim Abdul Qader",
+      "aliases": [
+        "عبدالكريم عبدالقادر"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "KW",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Balqees Fathi",
+      "name_ar": "بلقيس فتحي",
+      "name_en": "Balqees Fathi",
+      "aliases": [
+        "بلقيس",
+        "Balqees"
+      ],
+      "handle": "@Balqees",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "AE/YE",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Eida Al Menhali",
+      "name_ar": "عيضة المنهالي",
+      "name_en": "Eida Al Menhali",
+      "aliases": [
+        "عيضه المنهالى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "AE",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mehad Hamad",
+      "name_ar": "ميحد حمد",
+      "name_en": "Mehad Hamad",
+      "aliases": [
+        "ميحد حمد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "AE",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Fayez Al Saeed",
+      "name_ar": "فايز السعيد",
+      "name_en": "Fayez Al Saeed",
+      "aliases": [
+        "فايز السعيد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "AE",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mansour Zayed",
+      "name_ar": "منصور زايد",
+      "name_en": "Mansour Zayed",
+      "aliases": [
+        "منصور زايد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "AE",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ayed Yousef",
+      "name_ar": "عائض يوسف",
+      "name_en": "Ayed Yousef",
+      "aliases": [
+        "عايض",
+        "عايض يوسف"
+      ],
+      "handle": "@AyedYousef",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Dalia Mubarak",
+      "name_ar": "داليا مبارك",
+      "name_en": "Dalia Mubarak",
+      "aliases": [
+        "داليا مبارك"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Fahad Al Kubaisi",
+      "name_ar": "فهد الكبيسي",
+      "name_en": "Fahad Al Kubaisi",
+      "aliases": [
+        "فهد الكبيسى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "QA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ismail Mubarak",
+      "name_ar": "إسماعيل مبارك",
+      "name_en": "Ismail Mubarak",
+      "aliases": [
+        "اسماعيل مبارك"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Fouad Abdulwahed",
+      "name_ar": "فؤاد عبد الواحد",
+      "name_en": "Fouad Abdulwahed",
+      "aliases": [
+        "فؤاد عبدالواحد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "YE/AE",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Aseel Abu Bakr",
+      "name_ar": "أصيل أبو بكر",
+      "name_en": "Aseel Abu Bakr",
+      "aliases": [
+        "اصيل ابو بكر"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Abu Bakr Salem",
+      "name_ar": "أبو بكر سالم",
+      "name_en": "Abu Bakr Salem",
+      "aliases": [
+        "ابو بكر سالم"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf/Yemeni Singer",
+      "region": "YE/SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Badr Alshuaibi",
+      "name_ar": "بدر الشعيبي",
+      "name_en": "Badr Alshuaibi",
+      "aliases": [
+        "بدر الشعيبي"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "KW",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Humood AlKhudher",
+      "name_ar": "حمود الخضر",
+      "name_en": "Humood AlKhudher",
+      "aliases": [
+        "حمود الخضر"
+      ],
+      "handle": "@HumoodAlKhudher",
+      "channel_id": "",
+      "category": "Arabic Singer/Nasheed",
+      "region": "KW",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mutref Al Mutref",
+      "name_ar": "مطرف المطرف",
+      "name_en": "Mutref Al Mutref",
+      "aliases": [
+        "مطرف المطرف"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Gulf Singer",
+      "region": "KW",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Fahad Bin Fasla",
+      "name_ar": "فهد بن فصلا",
+      "name_en": "Fahad Bin Fasla",
+      "aliases": [
+        "فهد بن فصلا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Shilat/Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Gharib Al Mukhlas",
+      "name_ar": "غريب آل مخلص",
+      "name_en": "Gharib Al Mukhlas",
+      "aliases": [
+        "غريب ال مخلص"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Shilat/Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Abdullah Al Mukhlas",
+      "name_ar": "عبد الله آل مخلص",
+      "name_en": "Abdullah Al Mukhlas",
+      "aliases": [
+        "عبدالله ال مخلص"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Shilat/Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Bader Al Ezzi",
+      "name_ar": "بدر العزي",
+      "name_en": "Bader Al Ezzi",
+      "aliases": [
+        "بدر العزى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Shilat/Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nader Al Sharari",
+      "name_ar": "نادر الشراري",
+      "name_en": "Nader Al Sharari",
+      "aliases": [
+        "نادر الشرارى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Shilat/Gulf Singer",
+      "region": "SA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Fairuz",
+      "name_ar": "فيروز",
+      "name_en": "Fairuz",
+      "aliases": [
+        "فيروز",
+        "جارة القمر",
+        "Fairouz"
+      ],
+      "handle": "@Fairuz",
+      "channel_id": "",
+      "category": "Levantine Classical Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Najwa Karam",
+      "name_ar": "نجوى كرم",
+      "name_en": "Najwa Karam",
+      "aliases": [
+        "نجوى كرم",
+        "شمس الأغنية"
+      ],
+      "handle": "@NajwaKaram",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Wael Kfoury",
+      "name_ar": "وائل كفوري",
+      "name_en": "Wael Kfoury",
+      "aliases": [
+        "وائل كفورى"
+      ],
+      "handle": "@WaelKfoury",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Wael Jassar",
+      "name_ar": "وائل جسار",
+      "name_en": "Wael Jassar",
+      "aliases": [
+        "وائل جسار"
+      ],
+      "handle": "@WaelJassar",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Assi El Hallani",
+      "name_ar": "عاصي الحلاني",
+      "name_en": "Assi El Hallani",
+      "aliases": [
+        "عاصى الحلانى"
+      ],
+      "handle": "@AssiElHallani",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nawal El Zoghbi",
+      "name_ar": "نوال الزغبي",
+      "name_en": "Nawal El Zoghbi",
+      "aliases": [
+        "نوال الزغبى"
+      ],
+      "handle": "@NawalElZoghbi",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Carole Samaha",
+      "name_ar": "كارول سماحة",
+      "name_en": "Carole Samaha",
+      "aliases": [
+        "كارول سماحه"
+      ],
+      "handle": "@CaroleSamaha",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Cyrine Abdelnour",
+      "name_ar": "سيرين عبد النور",
+      "name_en": "Cyrine Abdelnour",
+      "aliases": [
+        "سيرين عبدالنور"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Maya Diab",
+      "name_ar": "مايا دياب",
+      "name_en": "Maya Diab",
+      "aliases": [
+        "مايا دياب"
+      ],
+      "handle": "@MayaDiab",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Yara",
+      "name_ar": "يارا",
+      "name_en": "Yara",
+      "aliases": [
+        "المطربة يارا",
+        "Yara Official"
+      ],
+      "handle": "@Yara",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Marwan Khoury",
+      "name_ar": "مروان خوري",
+      "name_en": "Marwan Khoury",
+      "aliases": [
+        "مروان خورى"
+      ],
+      "handle": "@MarwanKhoury",
+      "channel_id": "",
+      "category": "Levantine Singer/Composer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ramy Ayach",
+      "name_ar": "رامي عياش",
+      "name_en": "Ramy Ayach",
+      "aliases": [
+        "رامى عياش"
+      ],
+      "handle": "@RamyAyach",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Fares Karam",
+      "name_ar": "فارس كرم",
+      "name_en": "Fares Karam",
+      "aliases": [
+        "فارس كرم"
+      ],
+      "handle": "@FaresKaram",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Melhem Zein",
+      "name_ar": "ملحم زين",
+      "name_en": "Melhem Zein",
+      "aliases": [
+        "ملحم زين"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Melhem Barakat",
+      "name_ar": "ملحم بركات",
+      "name_en": "Melhem Barakat",
+      "aliases": [
+        "ملحم بركات"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer/Composer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Wadih El Safi",
+      "name_ar": "وديع الصافي",
+      "name_en": "Wadih El Safi",
+      "aliases": [
+        "وديع الصافى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Classical Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Sabah",
+      "name_ar": "صباح",
+      "name_en": "Sabah",
+      "aliases": [
+        "الشحرورة صباح"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Classical Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Julia Boutros",
+      "name_ar": "جوليا بطرس",
+      "name_en": "Julia Boutros",
+      "aliases": [
+        "جوليا بطرس"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Marcel Khalife",
+      "name_ar": "مارسيل خليفة",
+      "name_en": "Marcel Khalife",
+      "aliases": [
+        "مارسيل خليفه"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer/Oud",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ziad Rahbani",
+      "name_ar": "زياد الرحباني",
+      "name_en": "Ziad Rahbani",
+      "aliases": [
+        "زياد الرحبانى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Composer/Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Rahbani Brothers",
+      "name_ar": "الأخوين رحباني",
+      "name_en": "Rahbani Brothers",
+      "aliases": [
+        "عاصي ومنصور الرحباني"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Composers",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Walid Toufic",
+      "name_ar": "وليد توفيق",
+      "name_en": "Walid Toufic",
+      "aliases": [
+        "وليد توفيق"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ziad Bourji",
+      "name_ar": "زياد برجي",
+      "name_en": "Ziad Bourji",
+      "aliases": [
+        "زياد برجى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Joseph Attieh",
+      "name_ar": "جوزيف عطية",
+      "name_en": "Joseph Attieh",
+      "aliases": [
+        "جوزيف عطيه"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Naji Osta",
+      "name_ar": "ناجي الأسطا",
+      "name_en": "Naji Osta",
+      "aliases": [
+        "ناجى الاسطا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Moein Shreif",
+      "name_ar": "معين شريف",
+      "name_en": "Moein Shreif",
+      "aliases": [
+        "معين شريف"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ayman Zbib",
+      "name_ar": "أيمن زبيب",
+      "name_en": "Ayman Zbib",
+      "aliases": [
+        "ايمن زبيب"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Zein El Omr",
+      "name_ar": "زين العمر",
+      "name_en": "Zein El Omr",
+      "aliases": [
+        "زين العمر"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Iwan",
+      "name_ar": "إيوان",
+      "name_en": "Iwan",
+      "aliases": [
+        "ايوان"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Jad Shwery",
+      "name_ar": "جاد شويري",
+      "name_en": "Jad Shwery",
+      "aliases": [
+        "جاد شويرى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nicole Saba",
+      "name_ar": "نيكول سابا",
+      "name_en": "Nicole Saba",
+      "aliases": [
+        "نيكول سابا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Dina Hayek",
+      "name_ar": "دينا حايك",
+      "name_en": "Dina Hayek",
+      "aliases": [
+        "دينا حايك"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Layal Abboud",
+      "name_ar": "ليال عبود",
+      "name_en": "Layal Abboud",
+      "aliases": [
+        "ليال عبود"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Madline Matar",
+      "name_ar": "مادلين مطر",
+      "name_en": "Madline Matar",
+      "aliases": [
+        "مادلين مطر"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Pascal Machalani",
+      "name_ar": "باسكال مشعلاني",
+      "name_en": "Pascal Machalani",
+      "aliases": [
+        "باسكال مشعلانى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Diana Haddad",
+      "name_ar": "ديانا حداد",
+      "name_en": "Diana Haddad",
+      "aliases": [
+        "ديانا حداد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine/Gulf Singer",
+      "region": "LB/AE",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Maher Zain",
+      "name_ar": "ماهر زين",
+      "name_en": "Maher Zain",
+      "aliases": [
+        "ماهر زين"
+      ],
+      "handle": "@MaherZain",
+      "channel_id": "",
+      "category": "Arabic/Islamic Singer",
+      "region": "LB/SE",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nassif Zeytoun",
+      "name_ar": "ناصيف زيتون",
+      "name_en": "Nassif Zeytoun",
+      "aliases": [
+        "ناصيف زيتون"
+      ],
+      "handle": "@NassifZeytoun",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hussein Al Deek",
+      "name_ar": "حسين الديك",
+      "name_en": "Hussein Al Deek",
+      "aliases": [
+        "حسين الديك"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ali Al Deek",
+      "name_ar": "علي الديك",
+      "name_en": "Ali Al Deek",
+      "aliases": [
+        "على الديك"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Wafik Habib",
+      "name_ar": "وفيق حبيب",
+      "name_en": "Wafik Habib",
+      "aliases": [
+        "وفيق حبيب"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Sabah Fakhri",
+      "name_ar": "صباح فخري",
+      "name_en": "Sabah Fakhri",
+      "aliases": [
+        "صباح فخرى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Classical Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mayada El Hennawy",
+      "name_ar": "ميادة الحناوي",
+      "name_en": "Mayada El Hennawy",
+      "aliases": [
+        "مياده الحناوى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Samo Zaen",
+      "name_ar": "سامو زين",
+      "name_en": "Samo Zaen",
+      "aliases": [
+        "سامو زين"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Faia Younan",
+      "name_ar": "فايا يونان",
+      "name_en": "Faia Younan",
+      "aliases": [
+        "فايا يونان"
+      ],
+      "handle": "@FaiaYounan",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Lena Chamamyan",
+      "name_ar": "لينا شماميان",
+      "name_en": "Lena Chamamyan",
+      "aliases": [
+        "لينا شماميان"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nour Mhanna",
+      "name_ar": "نور مهنا",
+      "name_en": "Nour Mhanna",
+      "aliases": [
+        "نور مهنا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Shahd Barmada",
+      "name_ar": "شهد برمدا",
+      "name_en": "Shahd Barmada",
+      "aliases": [
+        "شهد برمدا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Safwan Bahlawan",
+      "name_ar": "صفوان بهلوان",
+      "name_en": "Safwan Bahlawan",
+      "aliases": [
+        "صفوان بهلوان"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Fahd Ballan",
+      "name_ar": "فهد بلان",
+      "name_en": "Fahd Ballan",
+      "aliases": [
+        "فهد بلان"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Omar Souleyman",
+      "name_ar": "عمر سليمان",
+      "name_en": "Omar Souleyman",
+      "aliases": [
+        "عمر سليمان"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Dabke Singer",
+      "region": "SY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Diana Karazon",
+      "name_ar": "ديانا كرزون",
+      "name_en": "Diana Karazon",
+      "aliases": [
+        "ديانا كرزون"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "JO",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Omar Al-Abdallat",
+      "name_ar": "عمر العبداللات",
+      "name_en": "Omar Al-Abdallat",
+      "aliases": [
+        "عمر العبداللات"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "JO",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Adham Nabulsi Songs",
+      "name_ar": "أدهم نابلسي (أغاني)",
+      "name_en": "Adham Nabulsi Songs",
+      "aliases": [
+        "أغنية أدهم نابلسي",
+        "قصتنا خلصت"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Blocked Old Songs Only",
+      "region": "JO",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Macadi Nahhas",
+      "name_ar": "مكادي نحاس",
+      "name_en": "Macadi Nahhas",
+      "aliases": [
+        "مكادى نحاس"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "JO",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Aziz Maraka",
+      "name_ar": "عزيز مرقة",
+      "name_en": "Aziz Maraka",
+      "aliases": [
+        "عزيز مرقه"
+      ],
+      "handle": "@AzizMaraka",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "JO",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohammed Assaf",
+      "name_ar": "محمد عساف",
+      "name_en": "Mohammed Assaf",
+      "aliases": [
+        "محمد عساف"
+      ],
+      "handle": "@MohammedAssaf",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "PS",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Yacoub Shaheen",
+      "name_ar": "يعقوب شاهين",
+      "name_en": "Yacoub Shaheen",
+      "aliases": [
+        "يعقوب شاهين"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "PS",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Rim Banna",
+      "name_ar": "ريم بنا",
+      "name_en": "Rim Banna",
+      "aliases": [
+        "ريم بنا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Levantine Singer",
+      "region": "PS",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Saif Nabeel",
+      "name_ar": "سيف نبيل",
+      "name_en": "Saif Nabeel",
+      "aliases": [
+        "سيف نبيل"
+      ],
+      "handle": "@SaifNabeel",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Rahma Riad",
+      "name_ar": "رحمة رياض",
+      "name_en": "Rahma Riad",
+      "aliases": [
+        "رحمه رياض"
+      ],
+      "handle": "@RahmaRiad",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Aseel Hameem",
+      "name_ar": "أصيل هميم",
+      "name_en": "Aseel Hameem",
+      "aliases": [
+        "اصيل هميم"
+      ],
+      "handle": "@AseelHameem",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mahmoud Al Turky",
+      "name_ar": "محمود التركي",
+      "name_en": "Mahmoud Al Turky",
+      "aliases": [
+        "محمود التركى"
+      ],
+      "handle": "@MahmoudAlTurky",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Noor Al Zain",
+      "name_ar": "نور الزين",
+      "name_en": "Noor Al Zain",
+      "aliases": [
+        "نور الزين"
+      ],
+      "handle": "@NoorAlZain",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hussam Al Rassam",
+      "name_ar": "حسام الرسام",
+      "name_en": "Hussam Al Rassam",
+      "aliases": [
+        "حسام الرسام"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hatem Al Iraqi",
+      "name_ar": "حاتم العراقي",
+      "name_en": "Hatem Al Iraqi",
+      "aliases": [
+        "حاتم العراقى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Waleed Al Shami",
+      "name_ar": "وليد الشامي",
+      "name_en": "Waleed Al Shami",
+      "aliases": [
+        "وليد الشامى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed Al Salem",
+      "name_ar": "محمد السالم",
+      "name_en": "Mohamed Al Salem",
+      "aliases": [
+        "محمد السالم"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Esraa Al Aseel",
+      "name_ar": "إسراء الأصيل",
+      "name_en": "Esraa Al Aseel",
+      "aliases": [
+        "اسراء الاصيل"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Shatha Hassoun",
+      "name_ar": "شذى حسون",
+      "name_en": "Shatha Hassoun",
+      "aliases": [
+        "شذى حسون"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Yasser Abdel Wahab",
+      "name_ar": "ياسر عبد الوهاب",
+      "name_en": "Yasser Abdel Wahab",
+      "aliases": [
+        "ياسر عبدالوهاب"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Saadoun Jaber",
+      "name_ar": "سعدون جابر",
+      "name_en": "Saadoun Jaber",
+      "aliases": [
+        "سعدون جابر"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Haitham Yousif",
+      "name_ar": "هيثم يوسف",
+      "name_en": "Haitham Yousif",
+      "aliases": [
+        "هيثم يوسف"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nazem Al-Ghazali",
+      "name_ar": "ناظم الغزالي",
+      "name_en": "Nazem Al-Ghazali",
+      "aliases": [
+        "ناظم الغزالى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Classical Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohamed El Qabbanji",
+      "name_ar": "محمد القبانجي",
+      "name_en": "Mohamed El Qabbanji",
+      "aliases": [
+        "محمد القبانجى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Classical Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Afifa Iskandar",
+      "name_ar": "عفيفة إسكندر",
+      "name_en": "Afifa Iskandar",
+      "aliases": [
+        "عفيفه اسكندر"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Classical Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Zuhur Hussein",
+      "name_ar": "زهور حسين",
+      "name_en": "Zuhur Hussein",
+      "aliases": [
+        "زهور حسين"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Classical Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Lami'a Tawfiq",
+      "name_ar": "لميعة توفيق",
+      "name_en": "Lami'a Tawfiq",
+      "aliases": [
+        "لميعه توفيق"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Classical Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Wahida Khalil",
+      "name_ar": "وحيدة خليل",
+      "name_en": "Wahida Khalil",
+      "aliases": [
+        "وحيده خليل"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Classical Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Siddika Al-Mulaya",
+      "name_ar": "صديقة الملاية",
+      "name_en": "Siddika Al-Mulaya",
+      "aliases": [
+        "صديقه الملايه"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Classical Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Maida Nazhat",
+      "name_ar": "مايدة نزهت",
+      "name_en": "Maida Nazhat",
+      "aliases": [
+        "مايده نزهت"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Classical Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ali Jassim",
+      "name_ar": "علي جاسم",
+      "name_en": "Ali Jassim",
+      "aliases": [
+        "على جاسم"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mustafa Al Abdullah",
+      "name_ar": "مصطفى العبد الله",
+      "name_en": "Mustafa Al Abdullah",
+      "aliases": [
+        "مصطفى العبدالله"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Qais Hisham",
+      "name_ar": "قيس هشام",
+      "name_en": "Qais Hisham",
+      "aliases": [
+        "قيس هشام"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi Singer",
+      "region": "IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Sultan Al Omani",
+      "name_ar": "سلطان العماني",
+      "name_en": "Sultan Al Omani",
+      "aliases": [
+        "سلطان العمانى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Iraqi/Gulf Singer",
+      "region": "IQ/OM",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Asma Lmnawar",
+      "name_ar": "أسماء لمنور",
+      "name_en": "Asma Lmnawar",
+      "aliases": [
+        "اسماء لمنور"
+      ],
+      "handle": "@AsmaLmnawar",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Hatem Ammor",
+      "name_ar": "حاتم عمور",
+      "name_en": "Hatem Ammor",
+      "aliases": [
+        "حاتم عمور"
+      ],
+      "handle": "@HatemAmmor",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Zouhair Bahaoui",
+      "name_ar": "زهير بهاوي",
+      "name_en": "Zouhair Bahaoui",
+      "aliases": [
+        "زهير بهاوى"
+      ],
+      "handle": "@ZouhairBahaoui",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Douzi",
+      "name_ar": "دوزي",
+      "name_en": "Douzi",
+      "aliases": [
+        "عبد الحفيظ الدوزي"
+      ],
+      "handle": "@Douzi",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Abdel Fattah Grini",
+      "name_ar": "عبد الفتاح الجريني",
+      "name_en": "Abdel Fattah Grini",
+      "aliases": [
+        "عبدالفتاح الجرينى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Jannat",
+      "name_ar": "جنات",
+      "name_en": "Jannat",
+      "aliases": [
+        "جنات مهيد"
+      ],
+      "handle": "@Jannat",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA/EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Abdelwahab Doukkali",
+      "name_ar": "عبد الوهاب الدكالي",
+      "name_en": "Abdelwahab Doukkali",
+      "aliases": [
+        "عبدالوهاب الدكالى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Maghrebi Classical Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Naima Samih",
+      "name_ar": "نعيمة سميح",
+      "name_en": "Naima Samih",
+      "aliases": [
+        "نعيمه سميح"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Latifa Raafat",
+      "name_ar": "لطيفة رأفت",
+      "name_en": "Latifa Raafat",
+      "aliases": [
+        "لطيفه رافت"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Manal Benchlikha",
+      "name_ar": "منال بنشليخة",
+      "name_en": "Manal Benchlikha",
+      "aliases": [
+        "منال بنشليخه"
+      ],
+      "handle": "@Manal",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Salma Rachid",
+      "name_ar": "سلمى رشيد",
+      "name_en": "Salma Rachid",
+      "aliases": [
+        "سلمى رشيد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Dounia Batma",
+      "name_ar": "دنيا بطمة",
+      "name_en": "Dounia Batma",
+      "aliases": [
+        "دنيا بطمه"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ibtissam Tiskat",
+      "name_ar": "ابتسام تسكت",
+      "name_en": "Ibtissam Tiskat",
+      "aliases": [
+        "ابتسام تسكت"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Cheb Hasni",
+      "name_ar": "الشاب حسني",
+      "name_en": "Cheb Hasni",
+      "aliases": [
+        "الشاب حسنى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Algerian Rai Singer",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Cheb Mami",
+      "name_ar": "الشاب مامي",
+      "name_en": "Cheb Mami",
+      "aliases": [
+        "الشاب مامى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Algerian Rai Singer",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Cheb Bilal",
+      "name_ar": "الشاب بلال",
+      "name_en": "Cheb Bilal",
+      "aliases": [
+        "الشاب بلال الجزائري"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Algerian Rai Singer",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Cheb Nasro",
+      "name_ar": "الشاب نصرو",
+      "name_en": "Cheb Nasro",
+      "aliases": [
+        "الشاب نصرو"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Algerian Rai Singer",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Cheb Akil",
+      "name_ar": "الشاب عقيل",
+      "name_en": "Cheb Akil",
+      "aliases": [
+        "الشاب عقيل"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Algerian Rai Singer",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Faudel",
+      "name_ar": "الشاب فضيل",
+      "name_en": "Faudel",
+      "aliases": [
+        "فضيل"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Algerian Rai Singer",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Cheb Kader",
+      "name_ar": "الشاب قادر",
+      "name_en": "Cheb Kader",
+      "aliases": [
+        "الشاب قادر"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Algerian Rai Singer",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Cheba Zahouania",
+      "name_ar": "الشابة زهرة",
+      "name_en": "Cheba Zahouania",
+      "aliases": [
+        "الزهوانية"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Algerian Rai Singer",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Warda Al-Jazairia",
+      "name_ar": "وردة الجزائرية",
+      "name_en": "Warda Al-Jazairia",
+      "aliases": [
+        "ورده الجزائريه"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Classical Singer",
+      "region": "DZ/EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Souad Massi",
+      "name_ar": "سعاد ماسي",
+      "name_en": "Souad Massi",
+      "aliases": [
+        "سعاد ماسى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Algerian Singer",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Idir",
+      "name_ar": "إيدير",
+      "name_en": "Idir",
+      "aliases": [
+        "ايدير"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Algerian Singer",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Saber Rebai",
+      "name_ar": "صابر الرباعي",
+      "name_en": "Saber Rebai",
+      "aliases": [
+        "صابر الرباعى"
+      ],
+      "handle": "@SaberRebai",
+      "channel_id": "",
+      "category": "Tunisian Singer",
+      "region": "TN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Latifa",
+      "name_ar": "لطيفة التونسية",
+      "name_en": "Latifa",
+      "aliases": [
+        "لطيفة العرفاوي",
+        "لطيفه"
+      ],
+      "handle": "@Latifa",
+      "channel_id": "",
+      "category": "Tunisian Singer",
+      "region": "TN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Thekra",
+      "name_ar": "ذكرى",
+      "name_en": "Thekra",
+      "aliases": [
+        "ذكرى محمد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Tunisian Singer",
+      "region": "TN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nour Chiba",
+      "name_ar": "نور شيبة",
+      "name_en": "Nour Chiba",
+      "aliases": [
+        "نور شيبه"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Tunisian Singer",
+      "region": "TN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Chaima / Sirine Lajmi",
+      "name_ar": "شيرين اللجمي",
+      "name_en": "Chaima / Sirine Lajmi",
+      "aliases": [
+        "شيرين اللجمى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Tunisian Singer",
+      "region": "TN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Imen Cherif",
+      "name_ar": "إيمان الشريف",
+      "name_en": "Imen Cherif",
+      "aliases": [
+        "ايمان الشريف"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Tunisian Singer",
+      "region": "TN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Emel Mathlouthi",
+      "name_ar": "آمال المثلوثي",
+      "name_en": "Emel Mathlouthi",
+      "aliases": [
+        "امال المثلوثى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Tunisian Singer",
+      "region": "TN",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ahmed Chawki",
+      "name_ar": "أحمد الشوكي",
+      "name_en": "Ahmed Chawki",
+      "aliases": [
+        "شوقي",
+        "Ahmed Chawki"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Maghrebi Singer",
+      "region": "MA",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mohammed Wardi",
+      "name_ar": "محمد وردي",
+      "name_en": "Mohammed Wardi",
+      "aliases": [
+        "محمد وردى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Sudanese Singer",
+      "region": "SD",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Nancy Ajaj",
+      "name_ar": "نانسي عجاج",
+      "name_en": "Nancy Ajaj",
+      "aliases": [
+        "نانسى عجاج"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Sudanese Singer",
+      "region": "SD",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Ayman Al Rabie",
+      "name_ar": "أيمن الربيع",
+      "name_en": "Ayman Al Rabie",
+      "aliases": [
+        "ايمن الربيع"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Sudanese Singer",
+      "region": "SD",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Cheb Jilani",
+      "name_ar": "الشاب جيلاني",
+      "name_en": "Cheb Jilani",
+      "aliases": [
+        "الشاب جيلانى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Libyan Singer",
+      "region": "LY",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Massar Egbari",
+      "name_ar": "مسار إجباري",
+      "name_en": "Massar Egbari",
+      "aliases": [
+        "مسار اجبارى"
+      ],
+      "handle": "@MassarEgbari",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Sharmoofers",
+      "name_ar": "شارموفرز",
+      "name_en": "Sharmoofers",
+      "aliases": [
+        "شارموفرز"
+      ],
+      "handle": "@Sharmoofers",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Wust El-Balad",
+      "name_ar": "وسط البلد",
+      "name_en": "Wust El-Balad",
+      "aliases": [
+        "وسط البلد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mashrou' Leila",
+      "name_ar": "مشروع ليلى",
+      "name_en": "Mashrou' Leila",
+      "aliases": [
+        "مشروع ليلى"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Adonis Band",
+      "name_ar": "أدونيس",
+      "name_en": "Adonis Band",
+      "aliases": [
+        "فرقة أدونيس"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "LB",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Jadal",
+      "name_ar": "جدل",
+      "name_en": "Jadal",
+      "aliases": [
+        "فرقة جدل"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "JO",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Autostrad",
+      "name_ar": "أوتوستراد",
+      "name_en": "Autostrad",
+      "aliases": [
+        "فرقة أوتوستراد"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "JO",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "El Morabba3",
+      "name_ar": "المربع",
+      "name_en": "El Morabba3",
+      "aliases": [
+        "فرقة المربع"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "JO",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Akher Zapheer",
+      "name_ar": "آخر زفير",
+      "name_en": "Akher Zapheer",
+      "aliases": [
+        "اخر زفير"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "JO",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Black Theama",
+      "name_ar": "بلاك تيما",
+      "name_en": "Black Theama",
+      "aliases": [
+        "بلاك تيما"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Eskenderella",
+      "name_ar": "اسكندريلا",
+      "name_en": "Eskenderella",
+      "aliases": [
+        "إسكندريلا"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Mounib Band",
+      "name_ar": "منيب باند",
+      "name_en": "Mounib Band",
+      "aliases": [
+        "أحمد منيب",
+        "Ahmed Mounib"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "EG",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "TarabBand",
+      "name_ar": "طرب باند",
+      "name_en": "TarabBand",
+      "aliases": [
+        "طرب باند"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "SE/IQ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Babylone",
+      "name_ar": "بابيلون",
+      "name_en": "Babylone",
+      "aliases": [
+        "فرقة بابيلون"
+      ],
+      "handle": "",
+      "channel_id": "",
+      "category": "Arabic Band",
+      "region": "DZ",
+      "match_mode": "always_block"
+    },
+    {
+      "name": "Fadl Shaker",
+      "name_ar": "فضل شاكر",
+      "name_en": "Fadl Shaker",
+      "aliases": [
+        "محمد فضل شاكر",
+        "Mohamed Fadl Shaker"
+      ],
+      "handle": "@FadlShaker",
+      "channel_id": "",
+      "category": "Arabic Singer (Active 2026)",
+      "region": "LB",
+      "match_mode": "always_block"
+    }
+  ],
+  "blocked_artist_phrases": {
+    "ar": [
+      "100 كوبيز",
+      "113 فيفو",
+      "آخر زفير",
+      "آرسينيك",
+      "آلان ووكر",
+      "آمال المثلوثي",
+      "آمال ماهر",
+      "أبو بكر سالم",
+      "أبيوسف",
+      "أتلانتيك ريكوردز",
+      "أحلام",
+      "أحلام الشامسي",
+      "أحمد الشوكي",
+      "أحمد جمال",
+      "أحمد سعد",
+      "أحمد شيبة",
+      "أحمد شيبه",
+      "أحمد عدوية",
+      "أحمد مكي",
+      "أحمد منيب",
+      "أخطبوط العود",
+      "أدهم نابلسي (أغاني)",
+      "أدونيس",
+      "أديل",
+      "أريانا غراندي",
+      "أسماء لمنور",
+      "أسمهان",
+      "أصالة",
+      "أصالة نصري",
+      "أصيل أبو بكر",
+      "أصيل هميم",
+      "أغنية أدهم نابلسي",
+      "أغنية مسلم",
+      "أم كلثوم",
+      "أماني السويسي",
+      "أمين خطاب",
+      "أمينة",
+      "أنغام",
+      "أوتوستراد",
+      "أورتيجا",
+      "أوكا",
+      "أوكا وأورتيجا",
+      "أيمن الربيع",
+      "أيمن زبيب",
+      "إد شيران",
+      "إس إم تاون",
+      "إسراء الأصيل",
+      "إسكندريلا",
+      "إسلام كابونجا",
+      "إسماعيل مبارك",
+      "إليسا",
+      "إليسار زكريا خوري",
+      "إيدير",
+      "إيماجن دراغونز",
+      "إيمان البحر درويش",
+      "إيمان الشريف",
+      "إيمينيم",
+      "إيهاب توفيق",
+      "إيوان",
+      "ابتسام تسكت",
+      "ابو بكر سالم",
+      "ابيوسف",
+      "احلام الشامسي",
+      "احمد جمال",
+      "احمد سعد",
+      "احمد شيبة",
+      "احمد عدوية",
+      "احمد مكى",
+      "اخر زفير",
+      "ارسينيك",
+      "اسراء الاصيل",
+      "اسكندريلا",
+      "اسلام كابونجا",
+      "اسماء لمنور",
+      "اسماعيل مبارك",
+      "اسمهان",
+      "اصالة نصري",
+      "اصيل ابو بكر",
+      "اصيل هميم",
+      "اغنية مسلم",
+      "الأخرس",
+      "الأخوين رحباني",
+      "الاخرس",
+      "البيغ",
+      "الجراند طوطو",
+      "الجوكر",
+      "الجوكر راب",
+      "الزهوانية",
+      "السادات وفيفتي",
+      "السينابتيك",
+      "الشاب بلال",
+      "الشاب بلال الجزائري",
+      "الشاب جيلانى",
+      "الشاب جيلاني",
+      "الشاب حسنى",
+      "الشاب حسني",
+      "الشاب خالد",
+      "الشاب عقيل",
+      "الشاب فضيل",
+      "الشاب قادر",
+      "الشاب مامى",
+      "الشاب مامي",
+      "الشاب نصرو",
+      "الشابة زهرة",
+      "الشامى",
+      "الشامي",
+      "الشحرورة صباح",
+      "العسيلي",
+      "العندليب الأسمر",
+      "الكينج محمد منير",
+      "المربع",
+      "المطرب حكيم",
+      "المطرب لؤي",
+      "المطربة أمينة",
+      "المطربة بوسي",
+      "المطربة يارا",
+      "اليسا",
+      "ام كلثوم",
+      "امال المثلوثى",
+      "امال ماهر",
+      "اماني السويسي",
+      "امين خطاب",
+      "انغام",
+      "اوكا واورتيجا",
+      "ايدير",
+      "ايمان البحر درويش",
+      "ايمان الشريف",
+      "ايمن الربيع",
+      "ايمن زبيب",
+      "ايهاب توفيق",
+      "ايوان",
+      "بابيلون",
+      "باد باني",
+      "باسكال مشعلانى",
+      "باسكال مشعلاني",
+      "باكسستيج برودكشن",
+      "بدر الشعيبي",
+      "بدر العزى",
+      "بدر العزي",
+      "بلاتينوم ريكوردز",
+      "بلاتينيوم ريكوردز",
+      "بلاك بينك",
+      "بلاك تيما",
+      "بلبل الخليج",
+      "بلطى",
+      "بلطي",
+      "بلقيس",
+      "بلقيس فتحي",
+      "بليغ حمدى",
+      "بليغ حمدي",
+      "بنسون بون",
+      "بهاء سلطان",
+      "بوسى",
+      "بوسي",
+      "بي تي إس",
+      "بيج سام",
+      "بيغ سام",
+      "بيلي إيليش",
+      "بيونسيه",
+      "تامر حسنى",
+      "تامر حسني",
+      "تامر عاشور",
+      "تايلور سويفت",
+      "تايلور سويفت (قناة ثانية)",
+      "تراب نيشن",
+      "تو ستيبس فروم هيل",
+      "توبيك (دي جي)",
+      "تي سيريز",
+      "جاد شويرى",
+      "جاد شويري",
+      "جارة القمر",
+      "جاستن بيبر",
+      "جدل",
+      "جنات",
+      "جنات مهيد",
+      "جورج وسوف",
+      "جوزيف عطية",
+      "جوزيف عطيه",
+      "جوليا بطرس",
+      "جي واي بي إنترتينمنت",
+      "جيني (بلاك بينك)",
+      "حاتم العراقى",
+      "حاتم العراقي",
+      "حاتم عمور",
+      "حسام الرسام",
+      "حسام حبيب",
+      "حسام حسنى",
+      "حسام حسني",
+      "حسن شاكوش",
+      "حسين",
+      "حسين الجسمى",
+      "حسين الجسمي",
+      "حسين الديك",
+      "حسين راب",
+      "حكيم",
+      "حلمى عبدالباقى",
+      "حلمي عبد الباقي",
+      "حمادة هلال",
+      "حماده هلال",
+      "حمو الطيخا",
+      "حمو بيكا",
+      "حمود الخضر",
+      "حميد الشاعرى",
+      "حميد الشاعري",
+      "حنان ماضى",
+      "حنان ماضي",
+      "خالد حاج إبراهيم",
+      "خالد سليم",
+      "خالد عبد الرحمن",
+      "خالد عبدالرحمن",
+      "خالد عجاج",
+      "داليا مبارك",
+      "دبل زوكش",
+      "دريك",
+      "دنيا بطمة",
+      "دنيا بطمه",
+      "دنيا سمير غانم",
+      "دوزي",
+      "دون بيغ",
+      "ديانا حداد",
+      "ديانا كرزون",
+      "ديزى دروس",
+      "ديزي دروس",
+      "دينا الوديدى",
+      "دينا الوديدي",
+      "دينا حايك",
+      "ذا سينابتيك",
+      "ذا ويكند",
+      "ذكرى",
+      "ذكرى محمد",
+      "راب مسلم",
+      "رابح صقر",
+      "راديو جوان",
+      "راشد الماجد",
+      "راغب علامة",
+      "راغب علامه",
+      "رامى جمال",
+      "رامى صبرى",
+      "رامى عياش",
+      "رامي جمال",
+      "رامي صبري",
+      "رامي عياش",
+      "رحمة رياض",
+      "رحمه رياض",
+      "رضا البحراوى",
+      "رضا البحراوي",
+      "روبى",
+      "روبي",
+      "روتانا",
+      "روتانا خليجية",
+      "روتانا دراما",
+      "روتانا سينما",
+      "روتانا كلاسيك",
+      "روتانا للصوتيات والمرئيات",
+      "روتانا موسيقى",
+      "رياض السنباطى",
+      "رياض السنباطي",
+      "ريم بنا",
+      "ريهام عبد الحكيم",
+      "ريهام عبدالحكيم",
+      "ريهانا",
+      "زاب ثروت",
+      "زكريا أحمد",
+      "زكريا احمد",
+      "زهور حسين",
+      "زهير بهاوى",
+      "زهير بهاوي",
+      "زوكش",
+      "زي ميوزك",
+      "زياد الرحبانى",
+      "زياد الرحباني",
+      "زياد برجى",
+      "زياد برجي",
+      "زياد ظاظا",
+      "زين العمر",
+      "سامو زين",
+      "ساندى",
+      "ساندي",
+      "سبينين ريكوردز",
+      "سعاد ماسى",
+      "سعاد ماسي",
+      "سعد الصغير",
+      "سعد لمجرد",
+      "سعدون جابر",
+      "سلطان العمانى",
+      "سلطان العماني",
+      "سلمى رشيد",
+      "سمير الإسكندراني",
+      "سمير الاسكندرانى",
+      "سميرة سعيد",
+      "سميره سعيد",
+      "سولكينج",
+      "سولكينغ",
+      "سوني ميوزك",
+      "سيد درويش",
+      "سيد مكاوى",
+      "سيد مكاوي",
+      "سيرين عبد النور",
+      "سيرين عبدالنور",
+      "سيف نبيل",
+      "شارموفرز",
+      "شاكيرا",
+      "شاهين",
+      "شايفين",
+      "شذى حسون",
+      "شريا غوشال",
+      "شعبان عبد الرحيم",
+      "شعبان عبدالرحيم",
+      "شمس الأغنية",
+      "شهاب",
+      "شهاب حسنى",
+      "شهاب حسني",
+      "شهاب راب",
+      "شهد برمدا",
+      "شوقي",
+      "شيرين",
+      "شيرين اللجمى",
+      "شيرين اللجمي",
+      "شيرين عبد الوهاب",
+      "شيرين عبدالوهاب",
+      "شيرين وجدى",
+      "شيرين وجدي",
+      "صابر الرباعى",
+      "صابر الرباعي",
+      "صباح",
+      "صباح فخرى",
+      "صباح فخري",
+      "صديقة الملاية",
+      "صديقه الملايه",
+      "صفوان بهلوان",
+      "صوت الأرض",
+      "طارق الشيخ",
+      "طرب باند",
+      "طلال مداح",
+      "طوطو",
+      "عائض يوسف",
+      "عاصى الحلانى",
+      "عاصي الحلاني",
+      "عاصي ومنصور الرحباني",
+      "عالم الفن",
+      "عالم الفن ومزيكا",
+      "عامر منيب",
+      "عايدة الأيوبي",
+      "عايده الايوبى",
+      "عايض",
+      "عايض يوسف",
+      "عبادى الجوهر",
+      "عبادي الجوهر",
+      "عبد الباسط حمودة",
+      "عبد الحفيظ الدوزي",
+      "عبد الحليم حافظ",
+      "عبد الرحمن الشامي",
+      "عبد الفتاح الجريني",
+      "عبد الكريم عبد القادر",
+      "عبد الله آل مخلص",
+      "عبد الله الرويشد",
+      "عبد المجيد عبد الله",
+      "عبد الوهاب الدكالي",
+      "عبدالباسط حمودة",
+      "عبدالحليم حافظ",
+      "عبدالفتاح الجرينى",
+      "عبدالكريم عبدالقادر",
+      "عبدالله ال مخلص",
+      "عبدالله الرويشد",
+      "عبدالمجيد عبدالله",
+      "عبدالوهاب الدكالى",
+      "عزيز مرقة",
+      "عزيز مرقه",
+      "عصام صاصا",
+      "عفروتو",
+      "عفيفة إسكندر",
+      "عفيفه اسكندر",
+      "علاء عبد الخالق",
+      "علاء عبدالخالق",
+      "على الحجار",
+      "على الديك",
+      "على جاسم",
+      "على حميدة",
+      "علي الحجار",
+      "علي الديك",
+      "علي جاسم",
+      "علي حميدة",
+      "عمار الشريعى",
+      "عمار الشريعي",
+      "عمر العبداللات",
+      "عمر خيرت",
+      "عمر سليمان",
+      "عمر كمال",
+      "عمرو دياب",
+      "عمرو ذياب",
+      "عنبة",
+      "عنبه",
+      "عيضة المنهالي",
+      "عيضه المنهالى",
+      "غريب آل مخلص",
+      "غريب ال مخلص",
+      "فؤاد عبد الواحد",
+      "فؤاد عبدالواحد",
+      "فارس كرم",
+      "فايا يونان",
+      "فايز السعيد",
+      "فايزة أحمد",
+      "فايزه احمد",
+      "فرقة أدونيس",
+      "فرقة أوتوستراد",
+      "فرقة المربع",
+      "فرقة بابيلون",
+      "فرقة جدل",
+      "فري ميوزك",
+      "فريد الأطرش",
+      "فريد الاطرش",
+      "فضل شاكر",
+      "فضيل",
+      "فنان العرب",
+      "فهد الكبيسى",
+      "فهد الكبيسي",
+      "فهد بلان",
+      "فهد بن فصلا",
+      "فيروز",
+      "فيفتي",
+      "فيفو",
+      "قصتنا خلصت",
+      "قصي",
+      "قصي خضر",
+      "قيس هشام",
+      "كارم محمود",
+      "كارمن سليمان",
+      "كارول سماحة",
+      "كارول سماحه",
+      "كاظم الساهر",
+      "كايروكى",
+      "كايروكي",
+      "كريم كريستيانو",
+      "كلاش",
+      "كلاش راب",
+      "كوكب الشرق",
+      "كولدبلاي",
+      "لؤي",
+      "لطفى دوبل كانون",
+      "لطفي دوبل كانون",
+      "لطيفة التونسية",
+      "لطيفة العرفاوي",
+      "لطيفة رأفت",
+      "لطيفه",
+      "لطيفه رافت",
+      "لميعة توفيق",
+      "لميعه توفيق",
+      "لوفي جيرل",
+      "ليال عبود",
+      "ليجى سى",
+      "ليجي سي",
+      "ليجي-سي",
+      "ليلى مراد",
+      "لينا شماميان",
+      "لينكين بارك",
+      "ماجد المهندس",
+      "ماجدة الرومي",
+      "ماجده الرومي",
+      "مادلين مطر",
+      "مارسيل خليفة",
+      "مارسيل خليفه",
+      "مارشميلو",
+      "ماهر زين",
+      "مايا دياب",
+      "مايدة نزهت",
+      "مايده نزهت",
+      "محرم فؤاد",
+      "محمد الحلو",
+      "محمد السالم",
+      "محمد الشرنوبى",
+      "محمد الشرنوبي",
+      "محمد العزبى",
+      "محمد العزبي",
+      "محمد القبانجى",
+      "محمد القبانجي",
+      "محمد ثروت",
+      "محمد حماقى",
+      "محمد حماقي",
+      "محمد رشاد",
+      "محمد رشدى",
+      "محمد رشدي",
+      "محمد رمضان",
+      "محمد عبد الوهاب",
+      "محمد عبدالوهاب",
+      "محمد عبده",
+      "محمد عساف",
+      "محمد فؤاد",
+      "محمد فضل شاكر",
+      "محمد فوزى",
+      "محمد فوزي",
+      "محمد قنديل",
+      "محمد محسن",
+      "محمد محيى",
+      "محمد محيي",
+      "محمد منير",
+      "محمد نور",
+      "محمد وردى",
+      "محمد وردي",
+      "محمود التركى",
+      "محمود التركي",
+      "محمود العسيلى",
+      "محمود العسيلي",
+      "محمود الليثى",
+      "محمود الليثي",
+      "مخاوي الليل",
+      "مدحت صالح",
+      "مركز موسيقى يوتيوب",
+      "مروان بابلو",
+      "مروان خورى",
+      "مروان خوري",
+      "مروان موسى",
+      "مروة ناجى",
+      "مروة ناجي",
+      "مريم صالح",
+      "مزيكا",
+      "مسار إجباري",
+      "مسار اجبارى",
+      "مسلم الرابر",
+      "مسلم الشعبي",
+      "مسلم راب",
+      "مشروع ليلى",
+      "مصطفى العبد الله",
+      "مصطفى العبدالله",
+      "مصطفى حجاج",
+      "مصطفى عنبة",
+      "مصطفى قمر",
+      "مصطفى كامل",
+      "مطرف المطرف",
+      "معاذ موزة",
+      "معاذ موزه",
+      "معين شريف",
+      "مكادى نحاس",
+      "مكادي نحاس",
+      "مكي",
+      "ملحم بركات",
+      "ملحم زين",
+      "منال بنشليخة",
+      "منال بنشليخه",
+      "منصور زايد",
+      "منيب باند",
+      "مهرجان مسلم",
+      "مهرجانات أوفيشال",
+      "موسى سام",
+      "موسيقار الأجيال",
+      "موسيقي مزيكا",
+      "مونستركات",
+      "مى سليم",
+      "مى فاروق",
+      "مي سليم",
+      "مي فاروق",
+      "ميادة الحناوي",
+      "مياده الحناوى",
+      "ميحد حمد",
+      "ميريام فارس",
+      "ميلودي هيتس",
+      "مينا عطا",
+      "ناجى الاسطا",
+      "ناجي الأسطا",
+      "نادر الشرارى",
+      "نادر الشراري",
+      "ناصيف زيتون",
+      "ناظم الغزالى",
+      "ناظم الغزالي",
+      "نانسى عجاج",
+      "نانسى عجرم",
+      "نانسي عجاج",
+      "نانسي عجرم",
+      "نبيل شعيل",
+      "نت د ميوزك التركية",
+      "نجاة الصغيرة",
+      "نجاة الصغيره",
+      "نجوم إف إم",
+      "نجوم اف ام",
+      "نجوم ريكوردز",
+      "نجوى كرم",
+      "نصر محروس",
+      "نعيمة سميح",
+      "نعيمه سميح",
+      "نوال",
+      "نوال الزغبى",
+      "نوال الزغبي",
+      "نوال الكويتية",
+      "نوال الكويتيه",
+      "نور التوت",
+      "نور الزين",
+      "نور شيبة",
+      "نور شيبه",
+      "نور مهنا",
+      "نورين أبو سعدة",
+      "نورين ابو سعدة",
+      "نيكول سابا",
+      "هانز زيمر",
+      "هانى شاكر",
+      "هاني شاكر",
+      "هايب لابلز",
+      "هايدى موسى",
+      "هايدي موسى",
+      "هشام عباس",
+      "هوم ميد كازوكو فيفو",
+      "هيثم يوسف",
+      "هيفاء وهبى",
+      "هيفاء وهبي",
+      "وائل جسار",
+      "وائل كفورى",
+      "وائل كفوري",
+      "وارنر ريكوردز",
+      "وان ذا كيه",
+      "واي جي إنترتينمنت",
+      "وتري",
+      "وتري ميوزك",
+      "وحيدة خليل",
+      "وحيده خليل",
+      "وديع الصافى",
+      "وديع الصافي",
+      "وردة الجزائرية",
+      "ورده الجزائريه",
+      "وسط البلد",
+      "وفيق حبيب",
+      "وليد الشامى",
+      "وليد الشامي",
+      "وليد توفيق",
+      "ويجز",
+      "يارا",
+      "ياسر عبد الوهاب",
+      "ياسر عبدالوهاب",
+      "ياسمينا العبد",
+      "ياش راج فيلمز",
+      "يعقوب شاهين",
+      "يونيفرسال ميوزك"
+    ],
+    "en": [
+      "100Copies Music",
+      "100CopiesMusic",
+      "113VEVO",
+      "1theK",
+      "Abadi Al-Johar",
+      "Abdallah Al-Rowaished",
+      "Abdel Baset Hamouda",
+      "Abdel Fattah Grini",
+      "Abdel Halim Hafez",
+      "Abdelwahab Doukkali",
+      "Abdul Karim Abdul Qader",
+      "Abdul Majeed Abdullah",
+      "Abdullah Al Mukhlas",
+      "Abu Bakr Salem",
+      "Abyusif",
+      "Adele",
+      "Adham Nabulsi Songs",
+      "Adonis Band",
+      "Afifa Iskandar",
+      "Afroto",
+      "Ahlam",
+      "Ahlam Ali Al Shamsi",
+      "Ahmed Adaweya",
+      "Ahmed Chawki",
+      "Ahmed Gamal",
+      "Ahmed Mekky",
+      "Ahmed Mounib",
+      "Ahmed Saad",
+      "Ahmed Sheba",
+      "Aida El Ayoubi",
+      "Akher Zapheer",
+      "Al Akhras",
+      "Al Shami",
+      "Alaa Abdel Khalek",
+      "Alam El Phan",
+      "Alan Walker",
+      "Ali Al Deek",
+      "Ali El Haggar",
+      "Ali Hamida",
+      "Ali Jassim",
+      "Amal Maher",
+      "Amani Swissi",
+      "Amer Mounib",
+      "Amin Khattab",
+      "Amina",
+      "Ammar El Sherei",
+      "Amr Diab",
+      "Angham",
+      "Angham Official",
+      "Ariana Grande",
+      "Arsenik",
+      "Aseel Abu Bakr",
+      "Aseel Hameem",
+      "Asma Lmnawar",
+      "Asmahan",
+      "Assala",
+      "Assala Nasri",
+      "Assi El Hallani",
+      "Atlantic Records",
+      "Atlantic Records Group",
+      "Autostrad",
+      "Ayed Yousef",
+      "Ayman Al Rabie",
+      "Ayman Zbib",
+      "Aziz Maraka",
+      "BANGTANTV",
+      "BLACKPINK",
+      "BTS",
+      "BTS (BANGTANTV)",
+      "Babylone",
+      "Backstage Production",
+      "Bad Bunny",
+      "Bader Al Ezzi",
+      "Badr Alshuaibi",
+      "Bahaa Sultan",
+      "Baligh Hamdi",
+      "Balqees",
+      "Balqees Fathi",
+      "Balti",
+      "Benson Boone",
+      "Beyoncé",
+      "BiGSaM",
+      "Billie Eilish",
+      "Black Theama",
+      "Bossi",
+      "Cairokee",
+      "Carmen Soliman",
+      "Carole Samaha",
+      "Chaima / Sirine Lajmi",
+      "Channel Rotana Cinema",
+      "Cheb Akil",
+      "Cheb Bilal",
+      "Cheb Hasni",
+      "Cheb Jilani",
+      "Cheb Kader",
+      "Cheb Khaled",
+      "Cheb Mami",
+      "Cheb Nasro",
+      "Cheba Zahouania",
+      "Coldplay",
+      "Cyrine Abdelnour",
+      "Dalia Mubarak",
+      "Diana Haddad",
+      "Diana Karazon",
+      "Dina El Wedidi",
+      "Dina Hayek",
+      "Dizzy DROS",
+      "Don Bigg",
+      "Donia Samir Ghanem",
+      "Double Zuksh",
+      "Dounia Batma",
+      "Douzi",
+      "Drake",
+      "Ed Sheeran",
+      "Ehab Tawfik",
+      "Eida Al Menhali",
+      "El Grande Toto",
+      "El Joker",
+      "El Morabba3",
+      "ElGrandeToto",
+      "Elissa",
+      "Elissar Zakaria Khoury",
+      "Emel Mathlouthi",
+      "Eminem",
+      "Enba",
+      "Eskenderella",
+      "Esraa Al Aseel",
+      "Essam Sasa",
+      "Fadl Shaker",
+      "Fahad Al Kubaisi",
+      "Fahad Bin Fasla",
+      "Fahd Ballan",
+      "Faia Younan",
+      "Fairouz",
+      "Fairuz",
+      "Faiza Ahmed",
+      "Fares Karam",
+      "Farid al-Atrash",
+      "Faudel",
+      "Fayez Al Saeed",
+      "Fifty",
+      "Fouad Abdulwahed",
+      "Free Music",
+      "Georg Wassouf",
+      "George Wassouf",
+      "Gharib Al Mukhlas",
+      "HYBE LABELS",
+      "Haidy Moussa",
+      "Haifa Wehbe",
+      "Haitham Yousif",
+      "Hakim",
+      "Hakim Official",
+      "Hamada Helal",
+      "Hamaki",
+      "Hamid El Shaeri",
+      "Hamo Bika",
+      "Hamo El Tekha",
+      "Hanan Mady",
+      "Hans Zimmer",
+      "Hany Shaker",
+      "Hassan Shakosh",
+      "Hatem Al Iraqi",
+      "Hatem Ammor",
+      "Helmy Abdel Baky",
+      "Hisham Abbas",
+      "Hossam Habib",
+      "Hossam Hosny",
+      "Humood AlKhudher",
+      "Hussain Al Jassmi",
+      "Hussam Al Rassam",
+      "Hussein Al Deek",
+      "Hussein Al Jasmi",
+      "Hussein Rap",
+      "Ibtissam Tiskat",
+      "Idir",
+      "Imagine Dragons",
+      "Imagine Dragons - Topic",
+      "Iman El Bahr Darwish",
+      "Imen Cherif",
+      "Islam Kabonga",
+      "Ismail Mubarak",
+      "Iwan",
+      "JENNIE (BLACKPINK)",
+      "JYP Entertainment",
+      "Jad Shwery",
+      "Jadal",
+      "Jannat",
+      "Joseph Attieh",
+      "Julia Boutros",
+      "Justin Bieber",
+      "JustinBieberVEVO",
+      "Kadim Al Saher",
+      "Kadim Al Sahir",
+      "Karem Mahmoud",
+      "Karim Cristiano",
+      "Kazem Al Saher",
+      "Khaled",
+      "Khaled Agag",
+      "Khaled Selim",
+      "Khalid Abdulrahman",
+      "Klash",
+      "Lami'a Tawfiq",
+      "Latifa",
+      "Latifa Raafat",
+      "Layal Abboud",
+      "Lege-Cy",
+      "Leila Mourad",
+      "Lena Chamamyan",
+      "Linkin Park",
+      "Loai",
+      "Lofi Girl",
+      "Lotfi Double Kanon",
+      "Macadi Nahhas",
+      "Madline Matar",
+      "Maher Zain",
+      "Mahmoud Al Turky",
+      "Mahmoud El Esseily",
+      "Mahmoud El Leithy",
+      "Mahraganat",
+      "Mahraganat Official",
+      "Mai Farouk",
+      "Mai Selim",
+      "Maida Nazhat",
+      "Majed Al Mohandes",
+      "Majid Al Mohandis",
+      "Majida El Roumi",
+      "Manal Benchlikha",
+      "Mansour Zayed",
+      "Marcel Khalife",
+      "Marshmello",
+      "Marwa Nagy",
+      "Marwan Khoury",
+      "Marwan Moussa",
+      "Marwan Pablo",
+      "Maryam Saleh",
+      "Mashrou' Leila",
+      "Massar Egbari",
+      "Maya Diab",
+      "Mayada El Hennawy",
+      "Mazzika",
+      "Medhat Saleh",
+      "Mehad Hamad",
+      "Melhem Barakat",
+      "Melhem Zein",
+      "Melody Hits",
+      "MelodyHits",
+      "Mina Atta",
+      "Moaz Moza",
+      "Moein Shreif",
+      "Mohamed Al Salem",
+      "Mohamed El Ezaby",
+      "Mohamed El Helw",
+      "Mohamed El Qabbanji",
+      "Mohamed El Sharnouby",
+      "Mohamed Fadl Shaker",
+      "Mohamed Fawzi",
+      "Mohamed Fouad",
+      "Mohamed Hamaki",
+      "Mohamed Mohie",
+      "Mohamed Mohsen",
+      "Mohamed Mounir",
+      "Mohamed Nour",
+      "Mohamed Qandil",
+      "Mohamed Ramadan",
+      "Mohamed Rashad",
+      "Mohamed Rushdy",
+      "Mohamed Tharwat",
+      "Mohammed Abdel Wahab",
+      "Mohammed Abdu",
+      "Mohammed Assaf",
+      "Mohammed Wardi",
+      "Monstercat",
+      "Monstercat: Uncaged",
+      "Mostafa Amar",
+      "Mostafa Hagag",
+      "Mostafa Kamel",
+      "Mounib Band",
+      "Mousa Sam",
+      "Muharram Fouad",
+      "Muslim Rapper",
+      "Muslim Shaabi",
+      "Mustafa Al Abdullah",
+      "Mustafa Amar",
+      "Mutref Al Mutref",
+      "Myriam Fares",
+      "Nabil Shuail",
+      "Nader Al Sharari",
+      "Nagat El Saghira",
+      "Naima Samih",
+      "Naji Osta",
+      "Najwa Karam",
+      "Nancy Ajaj",
+      "Nancy Ajram",
+      "Nasr Mahrous",
+      "Nassif Zeytoun",
+      "Nawal El Kuwaitia",
+      "Nawal El Zoghbi",
+      "Nazem Al-Ghazali",
+      "Nicole Saba",
+      "Nogoum FM",
+      "Nogoum Records",
+      "NogoumFM",
+      "Noor Al Zain",
+      "Nour Chiba",
+      "Nour El Tout",
+      "Nour Mhanna",
+      "Nourine Abou Seada",
+      "Oka Wi Ortega",
+      "Omar Al-Abdallat",
+      "Omar Kamal",
+      "Omar Khairat",
+      "Omar Souleyman",
+      "Oum Kalthoum",
+      "Pascal Machalani",
+      "Platinum Records",
+      "Qais Hisham",
+      "Qusai",
+      "Qusai Kheder",
+      "Rabeh Saqer",
+      "Radio Javan",
+      "RadioJavan",
+      "Ragheb Alama",
+      "Rahbani Brothers",
+      "Rahma Riad",
+      "Ramy Ayach",
+      "Ramy Gamal",
+      "Ramy Sabry",
+      "Rashed Al-Majed",
+      "Reda El Bahrawy",
+      "Reham Abdel Hakim",
+      "Riad Al Sunbati",
+      "Rihanna",
+      "Rim Banna",
+      "Rotana",
+      "Rotana Cinema",
+      "Rotana Classic",
+      "Rotana Drama",
+      "Rotana Khalijia",
+      "Rotana Masriya",
+      "Rotana Music Group",
+      "Ruby",
+      "Ruby Singer",
+      "SMTOWN",
+      "Saad El Soghayar",
+      "Saad Lamjarred",
+      "Saadoun Jaber",
+      "Sabah",
+      "Sabah Fakhri",
+      "Saber Rebai",
+      "Sadat",
+      "Safwan Bahlawan",
+      "Saif Nabeel",
+      "Salma Rachid",
+      "Samir El Eskandarani",
+      "Samira Said",
+      "Samo Zaen",
+      "Sandy",
+      "Sayed Darwish",
+      "Sayed Mekawy",
+      "Shaaban Abdel Rahim",
+      "Shahd Barmada",
+      "Shahyn",
+      "Shakira",
+      "Sharmoofers",
+      "Shatha Hassoun",
+      "Shayfeen",
+      "Shehab",
+      "Shehab Hosny",
+      "Sherine",
+      "Sherine Abdel-Wahab",
+      "Sherine Wagdy",
+      "Shreya Ghoshal",
+      "Siddika Al-Mulaya",
+      "Sony Music",
+      "Sony Music Entertainment",
+      "Soolking",
+      "Souad Massi",
+      "Spinnin Records",
+      "Spinnin' Records",
+      "Sultan Al Omani",
+      "T-Series",
+      "Talal Maddah",
+      "Tamer Ashour",
+      "Tamer Hosny",
+      "TarabBand",
+      "Tarek El Sheikh",
+      "Taylor Swift",
+      "Taylor Swift Vault",
+      "The Synaptik",
+      "The Weeknd",
+      "Thekra",
+      "Tobias Topic",
+      "Topic",
+      "TopicMusicTV",
+      "Trap Nation",
+      "Two Steps From Hell",
+      "Two Steps from Hell",
+      "UMG",
+      "Umm Kulthum",
+      "Universal Music",
+      "Universal Music Group",
+      "VEVO",
+      "Vevo",
+      "Wadih El Safi",
+      "Wael Jassar",
+      "Wael Kfoury",
+      "Wafik Habib",
+      "Wahida Khalil",
+      "Waleed Al Shami",
+      "Walid Toufic",
+      "Warda Al-Jazairia",
+      "Warner Music",
+      "Warner Music Group",
+      "Warner Records",
+      "Watary",
+      "Watary Production",
+      "Wegz",
+      "Wust El-Balad",
+      "YG Entertainment",
+      "YRF",
+      "YRF (Yash Raj Films)",
+      "Yacoub Shaheen",
+      "Yara",
+      "Yara Official",
+      "Yasmina El Abd",
+      "Yasser Abdel Wahab",
+      "YouTube Music",
+      "YouTube Music Hub",
+      "Zakaria Ahmad",
+      "Zap Tharwat",
+      "Zee Music Company",
+      "Zein El Omr",
+      "Ziad Bourji",
+      "Ziad Rahbani",
+      "Ziad Zaza",
+      "Zouhair Bahaoui",
+      "Zuhur Hussein",
+      "homemadekazokuVEVO",
+      "netd",
+      "netd müzik",
+      "netdmuzik",
+      "rihanna",
+      "원더케이",
+      "제니(BLACKPINK)"
+    ]
+  }
+}

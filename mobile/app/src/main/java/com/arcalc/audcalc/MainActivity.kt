@@ -242,7 +242,7 @@ private fun AudcalcRootScreen(
                             shape = MaterialTheme.shapes.small
                         ) {
                             Text(
-                                "v3.0.0",
+                                "v3.5.0",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

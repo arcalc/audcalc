@@ -22,7 +22,7 @@ object BackupManager {
         val dao = db.dao()
         val root = JSONObject().apply {
             put("format", "audcalc-backup")
-            put("version", "3.0.0")
+            put("version", "3.5.0")
             put("exportedAt", Instant.now().toString())
 
             val favArr = JSONArray()

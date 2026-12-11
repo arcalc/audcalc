@@ -145,7 +145,7 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
-                            "audcalc Mobile v3.0.0",
+                            "audcalc Mobile v3.5.0",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,
@@ -429,7 +429,7 @@ fun SettingsScreen(
                 Text(strings.backupRestore, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { backupExportLauncher.launch("audcalc-v3.0.0.audcalc-backup.json") },
+                        onClick = { backupExportLauncher.launch("audcalc-v3.5.0.audcalc-backup.json") },
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(strings.exportBackup, maxLines = 1, overflow = TextOverflow.Ellipsis)

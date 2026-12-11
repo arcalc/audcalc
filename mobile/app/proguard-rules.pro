@@ -1,4 +1,4 @@
-# audcalc v3.0.0 ProGuard / R8 Rules
+# audcalc v3.5.0 ProGuard / R8 Rules
 -keep class com.arcalc.audcalc.model.** { *; }
 -keep class com.arcalc.audcalc.data.** { *; }
 -keep class com.arcalc.audcalc.providers.** { *; }

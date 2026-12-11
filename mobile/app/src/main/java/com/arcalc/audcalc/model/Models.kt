@@ -29,7 +29,9 @@ data class Track(
     val webUrl: String = "",
     val coverUrl: String = "",
     val hasVideo: Boolean = false,
-    val isLive: Boolean = false
+    val isLive: Boolean = false,
+    val channelId: String = "",
+    val channelHandle: String = ""
 ) {
     val uid: String get() = "${source.key}:$id"
 
@@ -55,6 +57,8 @@ data class Track(
         put("coverUrl", coverUrl)
         put("hasVideo", hasVideo)
         put("isLive", isLive)
+        if (channelId.isNotEmpty()) put("channelId", channelId)
+        if (channelHandle.isNotEmpty()) put("channelHandle", channelHandle)
     }
 
     companion object {
@@ -70,7 +74,9 @@ data class Track(
             webUrl = o.optString("webUrl"),
             coverUrl = ArtworkResolver.upgradeArtworkUrl(o.optString("coverUrl")),
             hasVideo = o.optBoolean("hasVideo", false),
-            isLive = o.optBoolean("isLive", false)
+            isLive = o.optBoolean("isLive", false),
+            channelId = o.optString("channelId"),
+            channelHandle = o.optString("channelHandle")
         )
     }
 }

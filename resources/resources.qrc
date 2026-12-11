@@ -3,5 +3,6 @@
         <file>styles/light.qss</file>
         <file>styles/dark.qss</file>
         <file>icons/audcalc.svg</file>
+        <file>blocked_channels.json</file>
     </qresource>
 </RCC>
