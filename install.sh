@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# audcalc v3.5.0 installer for Linux
+# audcalc v3.7.0 installer for Linux
 #
 #   curl -fsSL https://raw.githubusercontent.com/arcalc/audcalc/main/install.sh | bash
 #   curl -fsSL https://raw.githubusercontent.com/arcalc/audcalc/main/install.sh | bash -s -- --prefix "$HOME/.local"
