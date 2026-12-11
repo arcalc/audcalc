@@ -1,6 +1,6 @@
 {
-  "version": "3.7.0",
-  "updated_at": "2026-12-11T06:16:00Z",
+  "version": "3.7.1",
+  "updated_at": "2026-12-11T08:03:41Z",
   "source_url": "https://raw.githubusercontent.com/arcalc/audcalc/main/blocklist/blocked_channels.json",
   "matching_priority_rules": {
     "normalize_arabic": true,
@@ -5885,6 +5885,21 @@
       "category": "Arabic Singer (Active 2026)",
       "region": "LB",
       "match_mode": "always_block"
+    },
+    {
+      "name": "Tul8te",
+      "name_ar": "توليت",
+      "name_en": "Tul8te",
+      "aliases": [
+        "Tul8te",
+        "توليت",
+        "@Tul8te"
+      ],
+      "handle": "@Tul8te",
+      "channel_id": "",
+      "category": "Arabic Music Artist",
+      "region": "EG",
+      "match_mode": "always_block"
     }
   ],
   "blocked_artist_phrases": {
@@ -6517,7 +6532,8 @@
       "ياسمينا العبد",
       "ياش راج فيلمز",
       "يعقوب شاهين",
-      "يونيفرسال ميوزك"
+      "يونيفرسال ميوزك",
+      "توليت"
     ],
     "en": [
       "100Copies Music",
@@ -6963,7 +6979,8 @@
       "netdmuzik",
       "rihanna",
       "원더케이",
-      "제니(BLACKPINK)"
+      "제니(BLACKPINK)",
+      "Tul8te"
     ]
   }
 }
