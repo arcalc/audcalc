@@ -533,12 +533,12 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
         if (tracks.isEmpty()) return
         val cleanName = name.trim().ifBlank { "Playlist" }
         viewModelScope.launch(Dispatchers.IO) {
-            val pid = db.dao().insertPlaylist(PlaylistEntity(name = cleanName, createdAt = System.currentTimeMillis()))
+            val pid = db.dao().insertPlaylist(PlaylistEntity(name = cleanName, createdAtMs = System.currentTimeMillis()))
             tracks.forEachIndexed { idx, t ->
                 db.dao().insertPlaylistTrack(
                     PlaylistTrackEntity(
                         playlistId = pid,
-                        uid = t.uid,
+                        trackUid = t.uid,
                         position = idx,
                         trackJson = t.toJson().toString()
                     )
