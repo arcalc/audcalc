@@ -9,37 +9,68 @@
 
 namespace audcalc {
 
-enum class Source { YouTube, YouTubeMusic, SoundCloud, Spotify, Local };
+enum class Source {
+    YouTube,
+    YouTubeMusic,
+    SoundCloud,
+    Spotify,
+    ArchiveOrg,
+    MP3Quran,
+    QuranicAudio,
+    Islamway,
+    CustomRepo,
+    Local
+};
 
 inline QString sourceToString(Source s)
 {
     switch (s) {
-    case Source::YouTube:    return QStringLiteral("youtube");
+    case Source::YouTube:      return QStringLiteral("youtube");
     case Source::YouTubeMusic: return QStringLiteral("youtubemusic");
-    case Source::SoundCloud: return QStringLiteral("soundcloud");
-    case Source::Spotify:    return QStringLiteral("spotify");
-    case Source::Local:      return QStringLiteral("local");
+    case Source::SoundCloud:   return QStringLiteral("soundcloud");
+    case Source::Spotify:      return QStringLiteral("spotify");
+    case Source::ArchiveOrg:   return QStringLiteral("archiveorg");
+    case Source::MP3Quran:     return QStringLiteral("mp3quran");
+    case Source::QuranicAudio: return QStringLiteral("quranicaudio");
+    case Source::Islamway:     return QStringLiteral("islamway");
+    case Source::CustomRepo:   return QStringLiteral("customrepo");
+    case Source::Local:        return QStringLiteral("local");
     }
     return QStringLiteral("local");
 }
 
 inline Source sourceFromString(const QString& s)
 {
-    if (s == QLatin1String("youtube"))    return Source::YouTube;
-    if (s == QLatin1String("youtubemusic")) return Source::YouTubeMusic;
-    if (s == QLatin1String("soundcloud")) return Source::SoundCloud;
-    if (s == QLatin1String("spotify"))    return Source::Spotify;
+    const QString lower = s.trimmed().toLower();
+    if (lower == QLatin1String("youtube"))      return Source::YouTube;
+    if (lower == QLatin1String("youtubemusic")) return Source::YouTubeMusic;
+    if (lower == QLatin1String("soundcloud"))   return Source::SoundCloud;
+    if (lower == QLatin1String("spotify"))      return Source::Spotify;
+    if (lower == QLatin1String("archiveorg") || lower == QLatin1String("archive_org"))
+        return Source::ArchiveOrg;
+    if (lower == QLatin1String("mp3quran") || lower == QLatin1String("mp3_quran"))
+        return Source::MP3Quran;
+    if (lower == QLatin1String("quranicaudio") || lower == QLatin1String("quranic_audio"))
+        return Source::QuranicAudio;
+    if (lower == QLatin1String("islamway"))     return Source::Islamway;
+    if (lower == QLatin1String("customrepo") || lower == QLatin1String("custom_repo"))
+        return Source::CustomRepo;
     return Source::Local;
 }
 
 inline QString sourceDisplayName(Source s)
 {
     switch (s) {
-    case Source::YouTube:    return QStringLiteral("YouTube");
+    case Source::YouTube:      return QStringLiteral("YouTube");
     case Source::YouTubeMusic: return QStringLiteral("YouTube Music");
-    case Source::SoundCloud: return QStringLiteral("SoundCloud");
-    case Source::Spotify:    return QStringLiteral("Spotify");
-    case Source::Local:      return QStringLiteral("Local");
+    case Source::SoundCloud:   return QStringLiteral("SoundCloud");
+    case Source::Spotify:      return QStringLiteral("Spotify");
+    case Source::ArchiveOrg:   return QStringLiteral("Archive.org");
+    case Source::MP3Quran:     return QStringLiteral("MP3Quran");
+    case Source::QuranicAudio: return QStringLiteral("Quranicaudio");
+    case Source::Islamway:     return QStringLiteral("Islamway");
+    case Source::CustomRepo:   return QStringLiteral("Custom Repo");
+    case Source::Local:        return QStringLiteral("Local");
     }
     return QStringLiteral("Local");
 }
@@ -77,10 +108,10 @@ struct Track {
     QString title;
     QString artist;
     QString album;
-    QString category;           // e.g. "Music" from yt-dlp categories / - Topic
+    QString category;           // e.g. "Music", "Quran", "Lecture"
     QString isrc;               // used for Spotify bridging
     qint64  durationMs = 0;
-    QUrl    webUrl;             // canonical page URL (what yt-dlp / mpv open)
+    QUrl    webUrl;             // canonical page URL or direct stream URL
     QUrl    coverUrl;
     bool    hasVideo = false;   // true when a video stream can be played
 

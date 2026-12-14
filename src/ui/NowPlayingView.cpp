@@ -193,18 +193,34 @@ NowPlayingView::NowPlayingView(MpvEngine* engine, YtDlpEngine* ytdlp, QWidget* p
     });
     connect(m_loopBButton, &QPushButton::clicked, this, [this]() {
         if (m_engine) {
-            m_engine->setLoopB(m_engine->positionMs());
+            const qint64 bMs = m_engine->positionMs();
+            m_engine->setLoopB(bMs);
+            if (m_engine->loopAMs() >= 0 && bMs > m_engine->loopAMs() && m_currentTrack.isValid()) {
+                DatabaseManager::instance().saveAbLoop(m_currentTrack.uid(), m_engine->loopAMs(), bMs);
+            }
         }
     });
     connect(m_loopClearButton, &QPushButton::clicked, this, [this]() {
         if (m_engine) {
             m_engine->clearLoopAB();
         }
+        if (m_currentTrack.isValid()) {
+            DatabaseManager::instance().deleteAbLoop(m_currentTrack.uid());
+        }
     });
     if (m_engine) {
         connect(m_engine, &MpvEngine::loopABChanged, this, &NowPlayingView::updateLoopLabel);
     }
+    m_lyricsToggle->setVisible(ConfigManager::instance().showLyricsInPlayer());
     connect(m_lyricsToggle, &QPushButton::toggled, m_lyricsPanel, &QWidget::setVisible);
+    connect(&ConfigManager::instance(), &ConfigManager::settingsChanged, this, [this]() {
+        const bool show = ConfigManager::instance().showLyricsInPlayer();
+        m_lyricsToggle->setVisible(show);
+        if (!show) {
+            m_lyricsToggle->setChecked(false);
+            m_lyricsPanel->setVisible(false);
+        }
+    });
     connect(m_lyricsFetch, &QPushButton::clicked, this, [this]() { fetchLyrics(); });
     connect(m_lyricsSmaller, &QPushButton::clicked, this, [this]() {
         const int sz = ConfigManager::instance().lyricsFontSize() - 1;
@@ -265,6 +281,15 @@ void NowPlayingView::setTrack(const Track& track)
         CoverLoader::instance().request(m_coverUrl);
     }
     updateCover();
+    if (m_engine) {
+        const auto savedLoop = DatabaseManager::instance().getAbLoop(track.uid());
+        if (savedLoop.has_value()) {
+            m_engine->setLoopA(savedLoop->startMs);
+            m_engine->setLoopB(savedLoop->endMs);
+        } else {
+            m_engine->clearLoopAB();
+        }
+    }
 }
 
 void NowPlayingView::clearTrack()

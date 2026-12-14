@@ -1,0 +1,119 @@
+{
+  "version": "4.0.0",
+  "type": "quran_suggestions",
+  "mandatory_sync": true,
+  "playlists": [
+    {
+      "id": "PLywzwjEKA0dLL51jgl9YBkKcQ26s-Jyfu",
+      "title": "مختارات قرآنية متميزة",
+      "title_en": "Curated Quran Recitations",
+      "url": "https://youtube.com/playlist?list=PLywzwjEKA0dLL51jgl9YBkKcQ26s-Jyfu&si=pr886pp3NY5j0vhP",
+      "source": "youtube"
+    },
+    {
+      "id": "PLCbNqMB0sRYY",
+      "title": "تلاوات خاشعة مختارة",
+      "title_en": "Reverent Selected Recitations",
+      "url": "https://youtube.com/playlist?list=PLCbNqMB0sRYY&si=1DT2SqJG_N3O8-kb",
+      "source": "youtube"
+    }
+  ],
+  "items": [
+    {
+      "id": "mq_minshawi_kahf",
+      "source": "mp3quran",
+      "title": "سورة الكهف — الشيخ محمد صديق المنشاوي",
+      "artist": "محمد صديق المنشاوي",
+      "album": "المصحف المرتل — حفص عن عاصم",
+      "category": "Quran",
+      "durationMs": 2340000,
+      "webUrl": "https://server10.mp3quran.net/minsh/018.mp3",
+      "coverUrl": "https://raw.githubusercontent.com/arcalc/audcalc/main/resources/icons/audcalc.png",
+      "playlistRef": "PLywzwjEKA0dLL51jgl9YBkKcQ26s-Jyfu"
+    },
+    {
+      "id": "mq_husary_baqarah",
+      "source": "mp3quran",
+      "title": "سورة البقرة — الشيخ محمود خليل الحصري",
+      "artist": "محمود خليل الحصري",
+      "album": "المصحف المرتل — حفص عن عاصم",
+      "category": "Quran",
+      "durationMs": 7920000,
+      "webUrl": "https://server13.mp3quran.net/husr/002.mp3",
+      "coverUrl": "https://raw.githubusercontent.com/arcalc/audcalc/main/resources/icons/audcalc.png",
+      "playlistRef": "PLywzwjEKA0dLL51jgl9YBkKcQ26s-Jyfu"
+    },
+    {
+      "id": "mq_hudhaify_yusuf",
+      "source": "mp3quran",
+      "title": "سورة يوسف — الشيخ علي بن عبدالرحمن الحذيفي",
+      "artist": "علي الحذيفي",
+      "album": "المصحف المرتل — حفص عن عاصم",
+      "category": "Quran",
+      "durationMs": 2160000,
+      "webUrl": "https://server9.mp3quran.net/hthfi/012.mp3",
+      "coverUrl": "https://raw.githubusercontent.com/arcalc/audcalc/main/resources/icons/audcalc.png",
+      "playlistRef": "PLCbNqMB0sRYY"
+    },
+    {
+      "id": "mq_afasy_rahman",
+      "source": "mp3quran",
+      "title": "سورة الرحمن — الشيخ مشاري راشد العفاسي",
+      "artist": "مشاري راشد العفاسي",
+      "album": "المصحف المرتل",
+      "category": "Quran",
+      "durationMs": 640000,
+      "webUrl": "https://server8.mp3quran.net/afs/055.mp3",
+      "coverUrl": "https://raw.githubusercontent.com/arcalc/audcalc/main/resources/icons/audcalc.png",
+      "playlistRef": "PLCbNqMB0sRYY"
+    },
+    {
+      "id": "mq_dosari_maryam",
+      "source": "mp3quran",
+      "title": "سورة مريم — الشيخ ياسر الدوسري",
+      "artist": "ياسر الدوسري",
+      "album": "تلاوات خاشعة",
+      "category": "Quran",
+      "durationMs": 1140000,
+      "webUrl": "https://server11.mp3quran.net/yasser/019.mp3",
+      "coverUrl": "https://raw.githubusercontent.com/arcalc/audcalc/main/resources/icons/audcalc.png",
+      "playlistRef": "PLywzwjEKA0dLL51jgl9YBkKcQ26s-Jyfu"
+    },
+    {
+      "id": "mq_muaiqly_mulk",
+      "source": "mp3quran",
+      "title": "سورة الملك — الشيخ ماهر المعيقلي",
+      "artist": "ماهر المعيقلي",
+      "album": "الحرم المكي",
+      "category": "Quran",
+      "durationMs": 420000,
+      "webUrl": "https://server12.mp3quran.net/maher/067.mp3",
+      "coverUrl": "https://raw.githubusercontent.com/arcalc/audcalc/main/resources/icons/audcalc.png",
+      "playlistRef": "PLCbNqMB0sRYY"
+    },
+    {
+      "id": "mq_abdulbasit_waqiah",
+      "source": "mp3quran",
+      "title": "سورة الواقعة — الشيخ عبدالباسط عبدالصمد",
+      "artist": "عبدالباسط عبدالصمد",
+      "album": "المصحف المجود",
+      "category": "Quran",
+      "durationMs": 860000,
+      "webUrl": "https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/056.mp3",
+      "coverUrl": "https://raw.githubusercontent.com/arcalc/audcalc/main/resources/icons/audcalc.png",
+      "playlistRef": "PLywzwjEKA0dLL51jgl9YBkKcQ26s-Jyfu"
+    },
+    {
+      "id": "ia_quran_banna_yasin",
+      "source": "archiveorg",
+      "title": "سورة يس — الشيخ محمود علي البنا",
+      "artist": "محمود علي البنا",
+      "album": "تراث التلاوة المصرية",
+      "category": "Quran",
+      "durationMs": 910000,
+      "webUrl": "https://archive.org/download/Mahmoud_Ali_Al-Banna_Murattal/036.mp3",
+      "coverUrl": "https://raw.githubusercontent.com/arcalc/audcalc/main/resources/icons/audcalc.png",
+      "playlistRef": "PLCbNqMB0sRYY"
+    }
+  ]
+}

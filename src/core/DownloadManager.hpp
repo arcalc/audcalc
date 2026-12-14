@@ -1,7 +1,11 @@
 #pragma once
 
 #include <QList>
+#include <QHash>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 
 #include "core/Track.hpp"
@@ -76,9 +80,12 @@ private:
     void pump();
     void startItem(int id);
     void launch(int id, const Track& source);
+    void launchDirectHttp(int id, const Track& source, const QString& dir, int attempt = 0);
     void complete(int id, const QString& path, const QString& error);
 
     SearchAggregator* m_aggregator = nullptr;
+    QNetworkAccessManager* m_nam = nullptr;
+    QHash<int, QPointer<QNetworkReply>> m_httpReplies;
     QList<Item>  m_items;
     QList<Group> m_groups;
     int m_nextId = 1;

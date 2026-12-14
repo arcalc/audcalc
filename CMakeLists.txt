@@ -18,7 +18,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Network Sql OpenGLWidgets Concurrent
+find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Network Sql OpenGLWidgets Concurrent Test
              OPTIONAL_COMPONENTS DBus)
 
 # ---- libmpv -----------------------------------------------------------------
@@ -64,6 +64,9 @@ set(AUDCALC_SOURCES
     src/providers/YouTubeMusicProvider.hpp src/providers/YouTubeMusicProvider.cpp
     src/providers/YouTubeProvider.hpp    src/providers/YouTubeProvider.cpp
     src/providers/SoundCloudProvider.hpp src/providers/SoundCloudProvider.cpp
+    src/providers/ArchiveOrgProvider.hpp src/providers/ArchiveOrgProvider.cpp
+    src/providers/QuranAudioProvider.hpp src/providers/QuranAudioProvider.cpp
+    src/providers/SuggestionsManager.hpp src/providers/SuggestionsManager.cpp
     src/providers/SpotifyProvider.hpp    src/providers/SpotifyProvider.cpp
     src/providers/SearchAggregator.hpp   src/providers/SearchAggregator.cpp
     src/ui/UiUtils.hpp
@@ -73,6 +76,8 @@ set(AUDCALC_SOURCES
     src/ui/PlaylistDownloadDialog.hpp src/ui/PlaylistDownloadDialog.cpp
     src/ui/MergePlaylistsDialog.hpp   src/ui/MergePlaylistsDialog.cpp
     src/ui/CoverLoader.hpp     src/ui/CoverLoader.cpp
+    src/ui/HomeView.hpp        src/ui/HomeView.cpp
+    src/ui/QuranAudioView.hpp  src/ui/QuranAudioView.cpp
     src/ui/MainWindow.hpp      src/ui/MainWindow.cpp
     src/ui/SearchView.hpp      src/ui/SearchView.cpp
     src/ui/LibraryView.hpp     src/ui/LibraryView.cpp
@@ -121,3 +126,26 @@ if(UNIX AND NOT APPLE)
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
     endif()
 endif()
+
+# ---- Tests ------------------------------------------------------------------
+enable_testing()
+qt_add_executable(audcalc_tests
+    tests/test_v4_core.hpp tests/test_v4_core.cpp
+    src/core/Track.hpp
+    src/core/ConfigManager.hpp   src/core/ConfigManager.cpp
+    src/core/DatabaseManager.hpp src/core/DatabaseManager.cpp
+    src/core/ThemeManager.h      src/core/ThemeManager.cpp
+    src/providers/IProvider.hpp
+    src/providers/ArchiveOrgProvider.hpp src/providers/ArchiveOrgProvider.cpp
+    src/providers/QuranAudioProvider.hpp src/providers/QuranAudioProvider.cpp
+    src/providers/SuggestionsManager.hpp src/providers/SuggestionsManager.cpp
+    resources/resources.qrc
+)
+target_include_directories(audcalc_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_definitions(audcalc_tests PRIVATE
+    AUDCALC_VERSION="${AUDCALC_VERSION_STRING}"
+    QT_DISABLE_DEPRECATED_BEFORE=0x060400
+    QT_NO_CAST_TO_ASCII)
+target_link_libraries(audcalc_tests PRIVATE
+    Qt6::Widgets Qt6::Network Qt6::Sql Qt6::Test)
+add_test(NAME audcalc_v4_core COMMAND audcalc_tests)

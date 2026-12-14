@@ -211,6 +211,7 @@ class DownloadManager(
                         throw IllegalStateException("HLS download produced empty file")
                     }
                 } else {
+                    var existingBytes = if (outFile.exists()) outFile.length() else 0L
                     val reqBuilder = Request.Builder().url(streamUrl)
                     info?.headers?.forEach { (k, v) -> reqBuilder.header(k, v) }
                     if (info?.headers?.containsKey("User-Agent") != true) {
@@ -219,20 +220,36 @@ class DownloadManager(
                             "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
                         )
                     }
+                    if (info?.headers?.containsKey("Referer") != true) {
+                        reqBuilder.header("Referer", initial.track.webUrl.ifBlank { "https://archive.org/" })
+                    }
+                    if (existingBytes > 0L) {
+                        reqBuilder.header("Range", "bytes=$existingBytes-")
+                    }
 
                     http.newCall(reqBuilder.build()).execute().use { resp ->
-                        if (!resp.isSuccessful) {
-                            throw IllegalStateException("HTTP ${resp.code}")
+                        if (resp.code == 416) {
+                            existingBytes = 0L
+                        } else if (!resp.isSuccessful) {
+                            val reason = when (resp.code) {
+                                403 -> "Access denied or geo-blocked (HTTP 403)"
+                                404 -> "Audio file not found (HTTP 404)"
+                                429 -> "Rate limited — retrying shortly (HTTP 429)"
+                                else -> "HTTP ${resp.code}"
+                            }
+                            throw IllegalStateException(reason)
                         }
+                        val appendMode = resp.code == 206 && existingBytes > 0L
                         val body = resp.body ?: throw IllegalStateException("Empty response body")
-                        val total = body.contentLength()
-                        var downloaded = 0L
+                        val contentLen = body.contentLength()
+                        val total = if (contentLen > 0L) contentLen + (if (appendMode) existingBytes else 0L) else -1L
+                        var downloaded = if (appendMode) existingBytes else 0L
                         val buf = ByteArray(16 * 1024)
                         val startMs = System.currentTimeMillis()
                         var lastNotifyMs = 0L
 
                         body.byteStream().use { input ->
-                            FileOutputStream(outFile).use { output ->
+                            FileOutputStream(outFile, appendMode).use { output ->
                                 while (isActive) {
                                     val read = input.read(buf)
                                     if (read <= 0) break

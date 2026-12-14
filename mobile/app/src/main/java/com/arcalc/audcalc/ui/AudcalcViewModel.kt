@@ -17,10 +17,12 @@ import com.arcalc.audcalc.providers.PlaylistExtractionResult
 import com.arcalc.audcalc.providers.ContentFilter
 import com.arcalc.audcalc.providers.SearchSuggestionsProvider
 import com.arcalc.audcalc.providers.QuranCatalog
-import com.arcalc.audcalc.providers.AyahEntry
 import com.arcalc.audcalc.providers.FeaturedReciter
 import com.arcalc.audcalc.providers.QuranApiProvider
 import com.arcalc.audcalc.providers.QuranReciter
+import com.arcalc.audcalc.providers.ArchiveOrgProvider
+import com.arcalc.audcalc.providers.SuggestionsSyncManager
+import com.arcalc.audcalc.player.NatureSoundEngine
 import com.arcalc.audcalc.theme.ThemeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,7 +31,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class SearchFilter { ALL, QURAN, YOUTUBE, SOUNDCLOUD, SPOTIFY, LOCAL }
+enum class SearchFilter { ALL, QURAN, ARCHIVE_ORG, YOUTUBE, SOUNDCLOUD, SPOTIFY, LOCAL }
 
 object EqPresets {
     val presets: Map<String, List<Double>> = linkedMapOf(
@@ -100,6 +102,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                 it.title.contains("سورة") ||
                 it.title.contains("Surah", ignoreCase = true)
         }
+        SearchFilter.ARCHIVE_ORG -> all.filter { it.source == Source.ArchiveOrg }
         SearchFilter.YOUTUBE -> all.filter { it.source == Source.YouTube || it.source == Source.YouTubeMusic }
         SearchFilter.SOUNDCLOUD -> all.filter { it.source == Source.SoundCloud }
         SearchFilter.SPOTIFY -> all.filter { it.source == Source.Spotify }
@@ -785,14 +788,120 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
 
     suspend fun importBackupJson(raw: String): Boolean = BackupManager.importJson(raw, db, settings)
 
+    private val natureSoundEngine = NatureSoundEngine(viewModelScope)
+
+    // v4.0 Mandatory Repository-Driven Randomized Suggestions
+    private val _quranSuggestions = MutableStateFlow<List<Track>>(emptyList())
+    val quranSuggestions: StateFlow<List<Track>> = _quranSuggestions.asStateFlow()
+
+    private val _lecturesSuggestions = MutableStateFlow<List<Track>>(emptyList())
+    val lecturesSuggestions: StateFlow<List<Track>> = _lecturesSuggestions.asStateFlow()
+
+    // v4.0 Audio-Only Quran & Hundreds of Reciters Search
     private val _liveReciters = MutableStateFlow(QuranApiProvider.featuredReciters)
     val liveReciters: StateFlow<List<FeaturedReciter>> = _liveReciters.asStateFlow()
 
-    private val _surahAyahs = MutableStateFlow<List<AyahEntry>>(emptyList())
-    val surahAyahs: StateFlow<List<AyahEntry>> = _surahAyahs.asStateFlow()
+    private val _sheikhSearchQuery = MutableStateFlow("")
+    val sheikhSearchQuery: StateFlow<String> = _sheikhSearchQuery.asStateFlow()
 
-    private val _ayahsLoading = MutableStateFlow(false)
-    val ayahsLoading: StateFlow<Boolean> = _ayahsLoading.asStateFlow()
+    private val _riwayahFilter = MutableStateFlow("All")
+    val riwayahFilter: StateFlow<String> = _riwayahFilter.asStateFlow()
+
+    val filteredReciters: StateFlow<List<FeaturedReciter>> = combine(
+        _liveReciters, _sheikhSearchQuery, _riwayahFilter
+    ) { reciters, q, riw ->
+        QuranApiProvider.searchReciters(reciters, q, riw)
+    }.stateIn(viewModelScope, SharingStarted.Lazily, QuranApiProvider.featuredReciters)
+
+    // v4.0 Most Played Analytics
+    val mostPlayed: StateFlow<List<MostPlayedEntry>> = db.dao().observeMostPlayed()
+        .map { rows ->
+            rows.mapNotNull { row ->
+                AppDatabase.trackFromJsonString(row.trackJson)?.let {
+                    MostPlayedEntry(it, row.playCount, row.lastPlayedAt)
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // v4.0 Local Media, Folders & Min-Duration Filter
+    private val _rawLocalTracks = MutableStateFlow<List<Track>>(emptyList())
+    val filteredLocalTracks: StateFlow<List<Track>> = combine(
+        _rawLocalTracks,
+        settings.includedFolders,
+        settings.excludedFolders,
+        settings.minAudioDurationSec,
+        settings.trackSortOrder
+    ) { tracks, inc, exc, minSec, sortOrder ->
+        val minMs = minSec * 1000L
+        val filtered = tracks.filter { t ->
+            val durOk = minMs <= 0L || t.durationMs >= minMs
+            val folder = t.folderPath.ifBlank { t.album }
+            val incOk = inc.isEmpty() || inc.any { folder.startsWith(it, ignoreCase = true) }
+            val excOk = exc.none { folder.startsWith(it, ignoreCase = true) }
+            durOk && incOk && excOk
+        }
+        when (sortOrder) {
+            TrackSortOrder.DATE_ADDED -> filtered.sortedByDescending { it.dateAddedSec }
+            TrackSortOrder.DATE_MODIFIED -> filtered.sortedByDescending { it.dateModifiedSec }
+            TrackSortOrder.TITLE -> filtered.sortedBy { it.title.lowercase() }
+            TrackSortOrder.DURATION -> filtered.sortedByDescending { it.durationMs }
+            TrackSortOrder.ARTIST -> filtered.sortedBy { it.artist.lowercase() }
+            TrackSortOrder.FOLDER -> filtered.sortedBy { it.folderPath.lowercase() }
+            TrackSortOrder.GENRE -> filtered.sortedBy { it.genre.lowercase() }
+            TrackSortOrder.TAGS -> filtered.sortedBy { it.tags.firstOrNull().orEmpty().lowercase() }
+            TrackSortOrder.MOODS -> filtered.sortedBy { it.mood.lowercase() }
+        }
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val localFolders: StateFlow<List<FolderInfo>> = combine(
+        _rawLocalTracks, settings.includedFolders, settings.excludedFolders
+    ) { tracks, inc, exc ->
+        tracks.groupBy { it.folderPath.ifBlank { "Music" } }
+            .map { (path, list) ->
+                FolderInfo(
+                    path = path,
+                    name = path.trimEnd('/').substringAfterLast('/').ifBlank { path },
+                    trackCount = list.size,
+                    totalDurationMs = list.sumOf { it.durationMs },
+                    isIncluded = inc.isEmpty() || inc.any { path.startsWith(it, ignoreCase = true) },
+                    isExcluded = exc.any { path.startsWith(it, ignoreCase = true) }
+                )
+            }
+            .sortedByDescending { it.trackCount }
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // v4.0 Multiple Independent Queues (Musicolet-style)
+    private val _queueSessions = MutableStateFlow(listOf(QueueSession("default", "Main Queue")))
+    val queueSessions: StateFlow<List<QueueSession>> = _queueSessions.asStateFlow()
+    private val _activeQueueId = MutableStateFlow("default")
+    val activeQueueId: StateFlow<String> = _activeQueueId.asStateFlow()
+
+    init {
+        initV4Features()
+    }
+
+    private fun initV4Features() {
+        val localQ = SuggestionsSyncManager.loadLocalOrAsset(app, "quran", "quran_suggestions.json")
+        val localL = SuggestionsSyncManager.loadLocalOrAsset(app, "lectures", "lectures_suggestions.json")
+        _quranSuggestions.value = localQ.items.shuffled()
+        _lecturesSuggestions.value = localL.items.shuffled()
+        SuggestionsSyncManager.scheduleMandatorySync(app)
+        viewModelScope.launch {
+            val (qBundle, lBundle) = SuggestionsSyncManager.syncAllWithEtag(app, settings)
+            if (qBundle.items.isNotEmpty()) _quranSuggestions.value = qBundle.items.shuffled()
+            if (lBundle.items.isNotEmpty()) _lecturesSuggestions.value = lBundle.items.shuffled()
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            _rawLocalTracks.value = providers.scanLocalMedia()
+            val allRec = QuranApiProvider.fetchAllQuranReciters()
+            if (allRec.isNotEmpty()) _liveReciters.value = allRec
+        }
+        viewModelScope.launch {
+            combine(settings.natureSoundType, settings.natureSoundVolume) { t, v -> t to v }
+                .collect { (t, v) -> natureSoundEngine.update(t, v) }
+        }
+    }
 
     private val _pendingPlaylist = MutableStateFlow<PlaylistExtractionResult?>(null)
     val pendingPlaylist: StateFlow<PlaylistExtractionResult?> = _pendingPlaylist.asStateFlow()
@@ -809,19 +918,105 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
     private val _updateDownloadUrl = MutableStateFlow<String?>(null)
     val updateDownloadUrl: StateFlow<String?> = _updateDownloadUrl.asStateFlow()
 
+    fun shuffleSuggestions() {
+        _quranSuggestions.value = _quranSuggestions.value.shuffled()
+        _lecturesSuggestions.value = _lecturesSuggestions.value.shuffled()
+    }
+
+    fun setSheikhSearchQuery(q: String) {
+        _sheikhSearchQuery.value = q
+    }
+
+    fun setRiwayahFilter(riw: String) {
+        _riwayahFilter.value = riw
+    }
+
     fun refreshLiveReciters() {
         viewModelScope.launch {
-            val isAr = settings.language.value == "ar"
-            _liveReciters.value = QuranApiProvider.fetchLiveReciters(isAr)
+            _liveReciters.value = QuranApiProvider.fetchAllQuranReciters()
         }
     }
 
-    fun loadSurahAyahs(surahNumber: Int) {
-        _ayahsLoading.value = true
-        viewModelScope.launch {
-            _surahAyahs.value = QuranApiProvider.fetchSurahAyahs(surahNumber)
-            _ayahsLoading.value = false
+    fun playReciterContinuous(reciter: FeaturedReciter, startSurahIndex: Int = 0) {
+        val tracks = QuranApiProvider.allSurahTracks(reciter)
+        if (tracks.isNotEmpty()) {
+            playback.playList(tracks, startSurahIndex.coerceIn(0, tracks.lastIndex))
         }
+    }
+
+    fun downloadFullMushaf(reciter: FeaturedReciter) {
+        val tracks = QuranApiProvider.allSurahTracks(reciter)
+        downloader.enqueueBatch(tracks, "mp3", reciter.nameAr)
+    }
+
+    fun rescanLocalLibrary() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _rawLocalTracks.value = providers.scanLocalMedia()
+        }
+    }
+
+    fun toggleFolderExclusion(folderPath: String) {
+        val cur = settings.excludedFolders.value.toMutableList()
+        if (cur.any { it.equals(folderPath, ignoreCase = true) }) {
+            cur.removeAll { it.equals(folderPath, ignoreCase = true) }
+        } else {
+            cur.add(folderPath)
+        }
+        settings.setExcludedFolders(cur)
+    }
+
+    fun createQueueSession(name: String) {
+        val id = "q_${System.currentTimeMillis()}"
+        _queueSessions.value = _queueSessions.value + QueueSession(id, name.ifBlank { "Queue ${_queueSessions.value.size + 1}" })
+        _activeQueueId.value = id
+    }
+
+    fun switchQueueSession(id: String) {
+        val target = _queueSessions.value.firstOrNull { it.id == id } ?: return
+        _activeQueueId.value = id
+        if (target.tracks.isNotEmpty()) {
+            playback.playList(target.tracks, target.currentIndex.coerceAtLeast(0))
+        }
+    }
+
+    fun toggleRepository(id: String) {
+        val next = settings.repositories.value.map { if (it.id == id) it.copy(enabled = !it.enabled) else it }
+        settings.setRepositories(next)
+    }
+
+    fun addCustomRepository(name: String, type: String, endpoint: String, collectionId: String) {
+        val repo = AudioRepositoryConfig(
+            id = "custom_${System.currentTimeMillis()}",
+            name = name.trim(),
+            type = type,
+            endpoint = endpoint.trim(),
+            collectionId = collectionId.trim(),
+            enabled = true,
+            priority = settings.repositories.value.size,
+            isBuiltIn = false
+        )
+        settings.setRepositories(settings.repositories.value + repo)
+    }
+
+    fun removeRepository(id: String) {
+        settings.setRepositories(settings.repositories.value.filterNot { it.id == id && !it.isBuiltIn })
+    }
+
+    fun moveRepository(index: Int, delta: Int) {
+        val list = settings.repositories.value.toMutableList()
+        val target = index + delta
+        if (index in list.indices && target in list.indices) {
+            val item = list.removeAt(index)
+            list.add(target, item)
+            settings.setRepositories(list)
+        }
+    }
+
+    suspend fun testRepository(repo: AudioRepositoryConfig): Boolean = when (repo.type) {
+        "archiveorg" -> ArchiveOrgProvider.testConnectivity()
+        "mp3quran" -> ArchiveOrgProvider.testConnectivity("https://www.mp3quran.net/api/v3/reciters?language=ar")
+        "quranicaudio" -> ArchiveOrgProvider.testConnectivity("https://quranicaudio.com/api/qaris")
+        else -> ArchiveOrgProvider.testConnectivity(repo.endpoint.ifBlank { "https://archive.org" })
     }
 
 
@@ -859,7 +1054,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
                 val client = OkHttpClient()
                 val req = Request.Builder()
                     .url("https://api.github.com/repos/arcalc/audcalc/releases/latest")
-                    .header("User-Agent", "audcalc/3.7.0")
+                    .header("User-Agent", "audcalc/4.0.0")
                     .build()
                 client.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) {

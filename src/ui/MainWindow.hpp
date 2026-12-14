@@ -22,6 +22,10 @@ namespace audcalc {
 
 class DownloadManager;
 class DownloadsView;
+class HomeView;
+class QuranAudioProvider;
+class QuranAudioView;
+class SuggestionsManager;
 class LibraryView;
 class NowPlayingView;
 class PlaybackController;
@@ -88,6 +92,10 @@ private:
     QWidget*        m_sidebar = nullptr;
     QListWidget*    m_nav = nullptr;
     QStackedWidget* m_pages = nullptr;
+    SuggestionsManager* m_suggestions = nullptr;
+    QuranAudioProvider* m_quranProvider = nullptr;
+    HomeView*       m_homeView = nullptr;
+    QuranAudioView* m_quranView = nullptr;
     SearchView*     m_search = nullptr;
     NowPlayingView* m_nowPlaying = nullptr;
     LibraryView*    m_playlistsView = nullptr;

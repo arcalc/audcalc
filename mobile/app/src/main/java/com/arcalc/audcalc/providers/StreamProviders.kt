@@ -87,6 +87,15 @@ class StreamProviders(
                                 Source.YouTubeMusic -> searchInnertube(trimmed, isMusic = true, limitPerSource)
                                 Source.SoundCloud -> searchSoundCloud(trimmed, limitPerSource)
                                 Source.Spotify -> searchSpotify(trimmed, limitPerSource)
+                                Source.ArchiveOrg -> {
+                                    val col = settings.repositories.value.firstOrNull { it.type == "archiveorg" && it.enabled }?.collectionId.orEmpty()
+                                    ArchiveOrgProvider.search(trimmed, col, limitPerSource)
+                                }
+                                Source.MP3Quran, Source.QuranicAudio -> {
+                                    val reciters = QuranApiProvider.searchReciters(QuranApiProvider.featuredReciters, trimmed)
+                                    reciters.take(4).map { QuranApiProvider.surahTrack(it, QuranApiProvider.all114Surahs.first()) }
+                                }
+                                Source.Islamway, Source.CustomRepo -> emptyList()
                                 Source.Local -> emptyList()
                             }
                         }.getOrDefault(emptyList())
@@ -122,7 +131,7 @@ class StreamProviders(
                 isLive = track.isLive
             )
         }
-        if (rawUrl.endsWith(".mp3", true) || rawUrl.endsWith(".m4a", true) || rawUrl.endsWith(".ogg", true)) {
+        if (rawUrl.endsWith(".mp3", true) || rawUrl.endsWith(".m4a", true) || rawUrl.endsWith(".ogg", true) || rawUrl.endsWith(".flac", true) || rawUrl.endsWith(".opus", true)) {
             return@withContext StreamInfo(
                 videoUrl = "",
                 audioUrl = rawUrl,
@@ -145,6 +154,15 @@ class StreamProviders(
                     ?: resolveViaYoutubeDl(scUrl, wantVideo = false)
             }
             Source.Spotify -> resolveSpotifyBridge(track, wantVideo)
+            Source.ArchiveOrg -> {
+                val fmts = settings.repositories.value.firstOrNull { it.type == "archiveorg" }?.preferredFormats
+                    ?: listOf("FLAC", "OPUS", "M4A", "MP3")
+                ArchiveOrgProvider.resolveStream(track.id, fmts)
+            }
+            Source.MP3Quran, Source.QuranicAudio, Source.Islamway, Source.CustomRepo -> {
+                if (rawUrl.startsWith("http")) StreamInfo(audioUrl = rawUrl, headers = mapOf("User-Agent" to ua), durationMs = track.durationMs)
+                else null
+            }
             Source.Local -> null
         }
     }

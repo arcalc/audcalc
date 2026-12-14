@@ -144,6 +144,40 @@ EqualizerDialog::EqualizerDialog(MpvEngine* engine, QWidget* parent)
     }
     root->addLayout(bandsRow, 1);
 
+    auto* fxRow = new QHBoxLayout;
+    fxRow->setSpacing(12);
+    auto makeKnob = [&](const QString& title, int val, QSlider** out) {
+        auto* box = new QVBoxLayout;
+        auto* lbl = new QLabel(QStringLiteral("%1: %2%").arg(title).arg(val), this);
+        auto* sl = new QSlider(Qt::Horizontal, this);
+        sl->setRange(0, 100);
+        sl->setValue(val);
+        connect(sl, &QSlider::valueChanged, this, [lbl, title](int v) {
+            lbl->setText(QStringLiteral("%1: %2%").arg(title).arg(v));
+        });
+        box->addWidget(lbl);
+        box->addWidget(sl);
+        *out = sl;
+        fxRow->addLayout(box, 1);
+    };
+    makeKnob(i18n("Bass Boost"), cfg.bassBoost(), &m_bassSlider);
+    makeKnob(i18n("Treble Boost"), cfg.trebleBoost(), &m_trebleSlider);
+    makeKnob(i18n("Volume Booster"), cfg.volumeBoost(), &m_volBoostSlider);
+
+    auto* natBox = new QVBoxLayout;
+    natBox->addWidget(new QLabel(i18n("Nature Sounds (Non-Musical)"), this));
+    m_natureCombo = new QComboBox(this);
+    m_natureCombo->addItem(i18n("Off"), QStringLiteral("off"));
+    m_natureCombo->addItem(i18n("Rain"), QStringLiteral("rain"));
+    m_natureCombo->addItem(i18n("Wind"), QStringLiteral("wind"));
+    m_natureCombo->addItem(i18n("Birds"), QStringLiteral("birds"));
+    m_natureCombo->addItem(i18n("Night Crickets"), QStringLiteral("crickets"));
+    const int nIdx = m_natureCombo->findData(cfg.natureSound());
+    m_natureCombo->setCurrentIndex(nIdx >= 0 ? nIdx : 0);
+    natBox->addWidget(m_natureCombo);
+    fxRow->addLayout(natBox, 1);
+    root->addLayout(fxRow);
+
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     root->addWidget(buttons);
 
@@ -165,6 +199,10 @@ EqualizerDialog::EqualizerDialog(MpvEngine* engine, QWidget* parent)
         c.setEqPreset(m_preset->currentData().toString());
         c.setEqGains(currentGains());
         c.setEqPreamp(currentPreamp());
+        c.setBassBoost(m_bassSlider->value());
+        c.setTrebleBoost(m_trebleSlider->value());
+        c.setVolumeBoost(m_volBoostSlider->value());
+        c.setNatureSound(m_natureCombo->currentData().toString());
         c.save();
         accept();
     });

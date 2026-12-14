@@ -37,7 +37,11 @@
 #include "providers/SearchAggregator.hpp"
 #include "ui/DownloadsView.hpp"
 #include "ui/EqualizerDialog.hpp"
+#include "providers/QuranAudioProvider.hpp"
+#include "providers/SuggestionsManager.hpp"
+#include "ui/HomeView.hpp"
 #include "ui/LibraryView.hpp"
+#include "ui/QuranAudioView.hpp"
 #include "ui/NowPlayingView.hpp"
 #include "ui/MergePlaylistsDialog.hpp"
 #include "ui/Notice.hpp"
@@ -55,15 +59,17 @@ namespace audcalc {
 
 namespace {
 // Sidebar rows.
-constexpr int kRowSearch = 0;
-constexpr int kRowNowPlaying = 1;
-constexpr int kRowQueue = 2;
-constexpr int kRowPlaylists = 3;
-constexpr int kRowFavorites = 4;
-constexpr int kRowHistory = 5;
-constexpr int kRowDownloads = 6;
-constexpr int kRowPaste = 7;
-constexpr int kRowMerge = 8;
+constexpr int kRowHome = 0;
+constexpr int kRowQuran = 1;
+constexpr int kRowSearch = 2;
+constexpr int kRowNowPlaying = 3;
+constexpr int kRowQueue = 4;
+constexpr int kRowPlaylists = 5;
+constexpr int kRowFavorites = 6;
+constexpr int kRowHistory = 7;
+constexpr int kRowDownloads = 8;
+constexpr int kRowPaste = 9;
+constexpr int kRowMerge = 10;
 }
 
 MainWindow::MainWindow(QWidget* parent)
@@ -83,6 +89,8 @@ MainWindow::MainWindow(QWidget* parent)
     m_downloads = new DownloadManager(m_aggregator, this);
     m_tools = new ToolsManager(this);
     m_updates = new UpdateChecker(this);
+    m_suggestions = new SuggestionsManager(this);
+    m_quranProvider = new QuranAudioProvider(this);
 
     buildUi();
     buildTrayIcon();
@@ -97,6 +105,7 @@ MainWindow::MainWindow(QWidget* parent)
     Translator::instance().retranslate(this);   // stored language (English by default)
 
     // Offer to install missing tools shortly after startup (can be switched off in the dialog).
+    QTimer::singleShot(500, this, [this]() { m_suggestions->syncAll(); });
     QTimer::singleShot(1500, this, [this]() {
         if (ConfigManager::instance().dependencyCheck()) {
             checkDependencies(false);
@@ -195,6 +204,8 @@ void MainWindow::buildUi()
     m_nav->setObjectName(QStringLiteral("sidebar"));
     m_nav->setFrameShape(QFrame::NoFrame);
     m_nav->setFocusPolicy(Qt::NoFocus);
+    m_nav->addItem(QStringLiteral("Home"));
+    m_nav->addItem(QStringLiteral("Holy Quran"));
     m_nav->addItem(QStringLiteral("Search"));
     m_nav->addItem(QStringLiteral("Now Playing"));
     m_nav->addItem(QStringLiteral("Queue"));
@@ -204,7 +215,7 @@ void MainWindow::buildUi()
     m_nav->addItem(QStringLiteral("Downloads"));
     m_nav->addItem(QStringLiteral("Paste URL"));
     m_nav->addItem(QStringLiteral("Merge Playlists"));
-    m_nav->setCurrentRow(kRowSearch);
+    m_nav->setCurrentRow(kRowHome);
     sideLayout->addWidget(m_nav, 1);
 
     m_themeButton = new QPushButton(sidebar);
@@ -215,12 +226,16 @@ void MainWindow::buildUi()
 
     // Central pages.
     m_pages = new QStackedWidget(central);
+    m_homeView = new HomeView(m_suggestions, m_quranProvider, m_pages);
+    m_quranView = new QuranAudioView(m_quranProvider, m_pages);
     m_search = new SearchView(m_aggregator, m_pages);
     m_nowPlaying = new NowPlayingView(m_playback->engine(), m_aggregator->ytDlp(), m_pages);
     m_playlistsView = new LibraryView(LibraryView::Mode::Playlists, m_aggregator, m_pages);
     m_favoritesView = new LibraryView(LibraryView::Mode::Favorites, m_aggregator, m_pages);
     m_historyView = new LibraryView(LibraryView::Mode::History, m_aggregator, m_pages);
     m_downloadsView = new DownloadsView(m_downloads, m_pages);
+    m_pages->addWidget(m_homeView);
+    m_pages->addWidget(m_quranView);
     m_pages->addWidget(m_search);
     m_pages->addWidget(m_nowPlaying);
     m_pages->addWidget(m_playlistsView);
@@ -253,6 +268,16 @@ void MainWindow::buildUi()
 void MainWindow::connectSignals()
 {
     // Sidebar and buttons.
+    connect(m_homeView, &HomeView::playTrackRequested, m_playback, &PlaybackController::playFromContext);
+    connect(m_homeView, &HomeView::downloadRequested, this, &MainWindow::queueDownload);
+    connect(m_homeView, &HomeView::navigateToHistory, this, [this]() { m_nav->setCurrentRow(kRowHistory); });
+    connect(m_homeView, &HomeView::navigateToQuran, this, [this]() { m_nav->setCurrentRow(kRowQuran); });
+    connect(m_homeView, &HomeView::navigateToSearch, this, [this]() { m_nav->setCurrentRow(kRowSearch); });
+
+    connect(m_quranView, &QuranAudioView::playFromContextRequested, m_playback, &PlaybackController::playFromContext);
+    connect(m_quranView, &QuranAudioView::downloadRequested, this, &MainWindow::queueDownload);
+    connect(m_quranView, &QuranAudioView::downloadPlaylistRequested, this, &MainWindow::downloadPlaylist);
+
     connect(m_nav, &QListWidget::currentRowChanged, this, [this](int row) { onNavRow(row); });
     connect(m_themeButton, &QPushButton::clicked, this, [this]() {
         ThemeManager::instance().cycleTheme();
@@ -446,6 +471,13 @@ void MainWindow::connectSignals()
 void MainWindow::onNavRow(int row)
 {
     switch (row) {
+    case kRowHome:
+        m_homeView->refresh();
+        showPage(m_homeView, row);
+        break;
+    case kRowQuran:
+        showPage(m_quranView, row);
+        break;
     case kRowSearch:
         showPage(m_search, row);
         m_search->focusSearch();

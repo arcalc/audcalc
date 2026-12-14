@@ -15,7 +15,9 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QInputDialog>
 #include <QPushButton>
+#include <QSpinBox>
 #include <QSignalBlocker>
 #include <QSize>
 #include <QTabWidget>
@@ -63,6 +65,7 @@ SettingsDialog::SettingsDialog(ToolsManager* tools, UpdateChecker* updates, QWid
     auto* root = new QVBoxLayout(this);
     auto* tabs = new QTabWidget(this);
     tabs->addTab(buildGeneralTab(), QStringLiteral("General"));
+    tabs->addTab(buildRepositoriesTab(), QStringLiteral("Audio Repositories"));
     tabs->addTab(buildToolsTab(), QStringLiteral("Plugins & Tools"));
     tabs->addTab(buildUpdatesTab(), QStringLiteral("App Updates"));
     root->addWidget(tabs, 1);
@@ -220,6 +223,32 @@ QWidget* SettingsDialog::buildGeneralTab()
     connect(eqBtn, &QPushButton::clicked, this, &SettingsDialog::equalizerRequested);
     form->addRow(i18n("Equalizer:"), eqBtn);
 
+    m_seekBarStyle = new QComboBox(page);
+    m_seekBarStyle->addItem(i18n("Regular"), QStringLiteral("regular"));
+    m_seekBarStyle->addItem(i18n("Waveform"), QStringLiteral("waveform"));
+    m_seekBarStyle->addItem(i18n("Pill"), QStringLiteral("pill"));
+    m_seekBarStyle->addItem(i18n("Segmented"), QStringLiteral("segmented"));
+    selectData(m_seekBarStyle, cfg.seekBarStyle());
+    form->addRow(i18n("Seek bar style:"), m_seekBarStyle);
+
+    m_visualizerStyle = new QComboBox(page);
+    m_visualizerStyle->addItem(i18n("Wave"), QStringLiteral("wave"));
+    m_visualizerStyle->addItem(i18n("Bars"), QStringLiteral("bars"));
+    m_visualizerStyle->addItem(i18n("Ring"), QStringLiteral("ring"));
+    m_visualizerStyle->addItem(i18n("Spectrum"), QStringLiteral("spectrum"));
+    selectData(m_visualizerStyle, cfg.visualizerStyle());
+    form->addRow(i18n("Visualizer style:"), m_visualizerStyle);
+
+    m_showLyrics = new QCheckBox(i18n("Show Lyrics button & panel in Now Playing"), page);
+    m_showLyrics->setChecked(cfg.showLyricsInPlayer());
+    form->addRow(QString(), m_showLyrics);
+
+    m_minAudioDurSec = new QSpinBox(page);
+    m_minAudioDurSec->setRange(0, 300);
+    m_minAudioDurSec->setSuffix(QStringLiteral(" s"));
+    m_minAudioDurSec->setValue(cfg.minAudioDurationSec());
+    form->addRow(i18n("Hide short audio (< sec):"), m_minAudioDurSec);
+
     form->addRow(sectionLabel(QStringLiteral("Tools and storage"), page));
 
     auto* ytRow = new QHBoxLayout;
@@ -257,6 +286,87 @@ QWidget* SettingsDialog::buildGeneralTab()
 
     connect(ytBrowse, &QPushButton::clicked, this, [this]() { browseYtDlp(); });
     connect(dirBrowse, &QPushButton::clicked, this, [this]() { browseDownloadDir(); });
+    return page;
+}
+
+
+QWidget* SettingsDialog::buildRepositoriesTab()
+{
+    auto* page = new QWidget(this);
+    auto* lay = new QVBoxLayout(page);
+
+    lay->addWidget(sectionLabel(i18n("Audio Repositories & Sources"), page));
+    auto* hint = new QLabel(i18n("Enable/disable repositories, reorder priority, or add custom endpoints / Archive.org collections. Quran & Lectures suggestions sync stays active automatically."), page);
+    hint->setObjectName(QStringLiteral("statusLabel"));
+    hint->setWordWrap(true);
+    lay->addWidget(hint);
+
+    m_repoList = new QListWidget(page);
+    const auto repos = ConfigManager::instance().repositories();
+    for (const AudioRepositoryConfig& r : repos) {
+        auto* item = new QListWidgetItem(QStringLiteral("%1  [%2]  —  %3").arg(r.name, r.type, r.endpointUrl), m_repoList);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(r.enabled ? Qt::Checked : Qt::Unchecked);
+        item->setData(Qt::UserRole, r.toJson());
+        m_repoList->addItem(item);
+    }
+    lay->addWidget(m_repoList, 1);
+
+    auto* btnRow = new QHBoxLayout;
+    auto* addBtn = new QPushButton(i18n("Add Custom / Archive Collection"), page);
+    auto* upBtn = new QPushButton(i18n("Move Up"), page);
+    auto* downBtn = new QPushButton(i18n("Move Down"), page);
+    auto* delBtn = new QPushButton(i18n("Remove"), page);
+    btnRow->addWidget(addBtn);
+    btnRow->addStretch();
+    btnRow->addWidget(upBtn);
+    btnRow->addWidget(downBtn);
+    btnRow->addWidget(delBtn);
+    lay->addLayout(btnRow);
+
+    connect(addBtn, &QPushButton::clicked, this, [this]() {
+        bool ok = false;
+        const QString name = QInputDialog::getText(this, i18n("Add Audio Repository"),
+                                                   i18n("Display Name:"), QLineEdit::Normal, QString(), &ok).trimmed();
+        if (!ok || name.isEmpty()) return;
+        const QString url = QInputDialog::getText(this, i18n("Add Audio Repository"),
+                                                  i18n("Endpoint URL or Archive.org Collection ID:"), QLineEdit::Normal,
+                                                  QStringLiteral("https://archive.org"), &ok).trimmed();
+        if (!ok || url.isEmpty()) return;
+        AudioRepositoryConfig r;
+        r.id = QStringLiteral("custom_") + QString::number(m_repoList->count() + 1);
+        r.name = name;
+        r.type = url.startsWith(QLatin1String("http")) ? QStringLiteral("custom") : QStringLiteral("archive_org");
+        r.endpointUrl = url.startsWith(QLatin1String("http")) ? url : QStringLiteral("https://archive.org/details/") + url;
+        r.collectionId = url.startsWith(QLatin1String("http")) ? QString() : url;
+        r.enabled = true;
+        r.priority = m_repoList->count() + 1;
+        auto* item = new QListWidgetItem(QStringLiteral("%1  [%2]  —  %3").arg(r.name, r.type, r.endpointUrl), m_repoList);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(Qt::Checked);
+        item->setData(Qt::UserRole, r.toJson());
+        m_repoList->addItem(item);
+    });
+    connect(upBtn, &QPushButton::clicked, this, [this]() {
+        const int row = m_repoList->currentRow();
+        if (row > 0) {
+            QListWidgetItem* item = m_repoList->takeItem(row);
+            m_repoList->insertItem(row - 1, item);
+            m_repoList->setCurrentRow(row - 1);
+        }
+    });
+    connect(downBtn, &QPushButton::clicked, this, [this]() {
+        const int row = m_repoList->currentRow();
+        if (row >= 0 && row < m_repoList->count() - 1) {
+            QListWidgetItem* item = m_repoList->takeItem(row);
+            m_repoList->insertItem(row + 1, item);
+            m_repoList->setCurrentRow(row + 1);
+        }
+    });
+    connect(delBtn, &QPushButton::clicked, this, [this]() {
+        const int row = m_repoList->currentRow();
+        if (row >= 0) delete m_repoList->takeItem(row);
+    });
     return page;
 }
 
@@ -524,6 +634,21 @@ void SettingsDialog::applyAndAccept()
     cfg.setMinimizeToTray(m_minimizeToTray->isChecked());
     cfg.setSpotifyClientId(m_spotifyId->text());
     cfg.setSpotifyClientSecret(m_spotifySecret->text());
+    cfg.setSeekBarStyle(m_seekBarStyle->currentData().toString());
+    cfg.setVisualizerStyle(m_visualizerStyle->currentData().toString());
+    cfg.setShowLyricsInPlayer(m_showLyrics->isChecked());
+    cfg.setMinAudioDurationSec(m_minAudioDurSec->value());
+    if (m_repoList) {
+        QList<AudioRepositoryConfig> repos;
+        for (int i = 0; i < m_repoList->count(); ++i) {
+            QListWidgetItem* it = m_repoList->item(i);
+            AudioRepositoryConfig r = AudioRepositoryConfig::fromJson(it->data(Qt::UserRole).toJsonObject());
+            r.enabled = (it->checkState() == Qt::Checked);
+            r.priority = i + 1;
+            repos.append(r);
+        }
+        cfg.setRepositories(repos);
+    }
     if (QListWidgetItem* item = m_themeList->currentItem()) {
         const QString id = item->data(Qt::UserRole).toString();
         ThemeManager::instance().applyTheme(id, true);

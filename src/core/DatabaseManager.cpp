@@ -153,6 +153,9 @@ bool DatabaseManager::open()
                        "updated_at INTEGER NOT NULL, use_count INTEGER NOT NULL DEFAULT 1)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS downloaded_files ("
                        "uid TEXT PRIMARY KEY, file_path TEXT NOT NULL, updated_at INTEGER NOT NULL)"),
+        QStringLiteral("CREATE TABLE IF NOT EXISTS ab_loops ("
+                       "uid TEXT PRIMARY KEY, start_ms INTEGER NOT NULL, "
+                       "end_ms INTEGER NOT NULL, label TEXT, updated_at INTEGER NOT NULL)"),
         QStringLiteral("CREATE TABLE IF NOT EXISTS track_stats ("
                        "uid TEXT PRIMARY KEY, source INTEGER NOT NULL DEFAULT 0, "
                        "track_json TEXT NOT NULL, play_count INTEGER NOT NULL DEFAULT 0, "
@@ -797,6 +800,67 @@ ListeningStats DatabaseManager::listeningStats(int topLimit) const
 }
 
 
+
+QList<QPair<Track, int>> DatabaseManager::mostPlayed(int limit) const
+{
+    return listeningStats(limit).topTracks;
+}
+
+void DatabaseManager::saveAbLoop(const QString& uid, qint64 startMs, qint64 endMs, const QString& label)
+{
+    if (!m_open || uid.isEmpty() || startMs < 0 || endMs <= startMs) {
+        return;
+    }
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral(
+        "INSERT OR REPLACE INTO ab_loops (uid, start_ms, end_ms, label, updated_at) "
+        "VALUES (?, ?, ?, ?, ?)"));
+    q.addBindValue(uid);
+    q.addBindValue(static_cast<qlonglong>(startMs));
+    q.addBindValue(static_cast<qlonglong>(endMs));
+    q.addBindValue(label);
+    q.addBindValue(static_cast<qlonglong>(QDateTime::currentSecsSinceEpoch()));
+    if (!q.exec()) {
+        logError(q);
+    }
+}
+
+std::optional<AbLoopRange> DatabaseManager::getAbLoop(const QString& uid) const
+{
+    if (!m_open || uid.isEmpty()) {
+        return std::nullopt;
+    }
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral("SELECT start_ms, end_ms, label FROM ab_loops WHERE uid = ? LIMIT 1"));
+    q.addBindValue(uid);
+    if (!q.exec()) {
+        logError(q);
+        return std::nullopt;
+    }
+    if (!q.next()) {
+        return std::nullopt;
+    }
+    AbLoopRange r;
+    r.uid = uid;
+    r.startMs = q.value(0).toLongLong();
+    r.endMs = q.value(1).toLongLong();
+    r.label = q.value(2).toString();
+    return r;
+}
+
+void DatabaseManager::deleteAbLoop(const QString& uid)
+{
+    if (!m_open || uid.isEmpty()) {
+        return;
+    }
+    QSqlQuery q(db());
+    q.prepare(QStringLiteral("DELETE FROM ab_loops WHERE uid = ?"));
+    q.addBindValue(uid);
+    if (!q.exec()) {
+        logError(q);
+    }
+}
+
 // ---- lyrics cache ---------------------------------------------------------
 
 void DatabaseManager::putLyrics(const QString& uid, const QString& lyrics)
@@ -833,7 +897,7 @@ QByteArray DatabaseManager::exportBackupJson() const
 {
     QJsonObject root;
     root.insert(QStringLiteral("format"), QStringLiteral("audcalc-backup"));
-    root.insert(QStringLiteral("version"), QStringLiteral("3.7.0"));
+    root.insert(QStringLiteral("version"), QStringLiteral("4.0.0"));
     root.insert(QStringLiteral("exportedAt"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
 
     QJsonArray favArr;

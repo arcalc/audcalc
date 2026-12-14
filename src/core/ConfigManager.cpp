@@ -42,6 +42,32 @@ const QString kLyricsFont   = QStringLiteral("lyricsFontSize");
 const QString kSpatialMode  = QStringLiteral("spatialMode");
 const QString kPlayerStyle  = QStringLiteral("playerStyle");
 
+// v4.0 keys
+const QString kSeekBarStyle     = QStringLiteral("seekBarStyle");
+const QString kShowLyrics       = QStringLiteral("showLyricsInPlayer");
+const QString kVisualizerStyle  = QStringLiteral("visualizerStyle");
+const QString kBassBoost        = QStringLiteral("bassBoost");
+const QString kTrebleBoost      = QStringLiteral("trebleBoost");
+const QString kVolumeBoost      = QStringLiteral("volumeBoost");
+const QString kNatureSound      = QStringLiteral("natureSound");
+const QString kNatureVolume     = QStringLiteral("natureSoundVolume");
+const QString kMinAudioDurSec   = QStringLiteral("minAudioDurationSec");
+const QString kExcludedFolders  = QStringLiteral("excludedFolders");
+const QString kIncludedFolders  = QStringLiteral("includedFolders");
+const QString kTrackSortOrder   = QStringLiteral("trackSortOrder");
+const QString kRepositories     = QStringLiteral("repositories");
+const QString kQuranEtag        = QStringLiteral("quranSuggestionsEtag");
+const QString kLecturesEtag     = QStringLiteral("lecturesSuggestionsEtag");
+
+QJsonArray defaultRepositoriesJson()
+{
+    QJsonArray arr;
+    for (const AudioRepositoryConfig& r : ConfigManager::defaultRepositories()) {
+        arr.append(r.toJson());
+    }
+    return arr;
+}
+
 QJsonObject defaultValues()
 {
     QString music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
@@ -74,6 +100,23 @@ QJsonObject defaultValues()
     o.insert(kLyricsFont, 13);
     o.insert(kSpatialMode, QStringLiteral("off"));
     o.insert(kPlayerStyle, QStringLiteral("classic"));
+
+    // v4.0 defaults
+    o.insert(kSeekBarStyle, QStringLiteral("regular"));
+    o.insert(kShowLyrics, true);
+    o.insert(kVisualizerStyle, QStringLiteral("wave"));
+    o.insert(kBassBoost, 0);
+    o.insert(kTrebleBoost, 0);
+    o.insert(kVolumeBoost, 0);
+    o.insert(kNatureSound, QStringLiteral("off"));
+    o.insert(kNatureVolume, 40);
+    o.insert(kMinAudioDurSec, 0);
+    o.insert(kExcludedFolders, QJsonArray{});
+    o.insert(kIncludedFolders, QJsonArray{});
+    o.insert(kTrackSortOrder, QStringLiteral("title_asc"));
+    o.insert(kRepositories, defaultRepositoriesJson());
+    o.insert(kQuranEtag, QString());
+    o.insert(kLecturesEtag, QString());
     return o;
 }
 
@@ -83,6 +126,26 @@ QString configFilePath()
 }
 
 } // namespace
+
+QList<AudioRepositoryConfig> ConfigManager::defaultRepositories()
+{
+    return {
+        {QStringLiteral("mp3quran"), QStringLiteral("MP3Quran (Audio Quran)"), QStringLiteral("mp3quran"),
+         QStringLiteral("https://www.mp3quran.net/api/v3"), QString(), QStringLiteral("mp3"), true, 1},
+        {QStringLiteral("quranicaudio"), QStringLiteral("Quranicaudio.com"), QStringLiteral("quranicaudio"),
+         QStringLiteral("https://quranicaudio.com/api"), QString(), QStringLiteral("mp3"), true, 2},
+        {QStringLiteral("archive_org"), QStringLiteral("Internet Archive (Archive.org)"), QStringLiteral("archive_org"),
+         QStringLiteral("https://archive.org"), QString(), QStringLiteral("any"), true, 3},
+        {QStringLiteral("youtube_music"), QStringLiteral("YouTube Music"), QStringLiteral("youtubemusic"),
+         QStringLiteral("https://music.youtube.com"), QString(), QStringLiteral("any"), true, 4},
+        {QStringLiteral("youtube"), QStringLiteral("YouTube"), QStringLiteral("youtube"),
+         QStringLiteral("https://www.youtube.com"), QString(), QStringLiteral("any"), true, 5},
+        {QStringLiteral("soundcloud"), QStringLiteral("SoundCloud"), QStringLiteral("soundcloud"),
+         QStringLiteral("https://soundcloud.com"), QString(), QStringLiteral("any"), true, 6},
+        {QStringLiteral("spotify"), QStringLiteral("Spotify (Metadata Bridge)"), QStringLiteral("spotify"),
+         QStringLiteral("https://api.spotify.com"), QString(), QStringLiteral("any"), true, 7},
+    };
+}
 
 ConfigManager& ConfigManager::instance()
 {
@@ -314,6 +377,27 @@ void ConfigManager::setBool(const QString& key, bool value)
     emit settingsChanged();
 }
 
+QStringList ConfigManager::getStringList(const QString& key) const
+{
+    QStringList out;
+    const QJsonArray arr = m_data.value(key).toArray();
+    for (const QJsonValue& v : arr) {
+        const QString s = v.toString();
+        if (!s.isEmpty()) out.append(s);
+    }
+    return out;
+}
+
+void ConfigManager::setStringList(const QString& key, const QStringList& list)
+{
+    QJsonArray arr;
+    for (const QString& s : list) {
+        if (!s.isEmpty()) arr.append(s);
+    }
+    m_data.insert(key, arr);
+    emit settingsChanged();
+}
+
 bool ConfigManager::normalizeAudio() const { return getBool(kNormalize); }
 void ConfigManager::setNormalizeAudio(bool on) { setBool(kNormalize, on); }
 bool ConfigManager::autoQueueRelated() const { return getBool(kAutoQueue); }
@@ -336,7 +420,6 @@ void ConfigManager::setVolume(int volume)
     m_data.insert(kVolume, clamped);
     emit settingsChanged();
 }
-
 
 bool ConfigManager::minimizeToTray() const { return getBool(kMinToTray); }
 void ConfigManager::setMinimizeToTray(bool on) { setBool(kMinToTray, on); }
@@ -419,5 +502,150 @@ void ConfigManager::setPlayerStyle(const QString& style)
 {
     setString(kPlayerStyle, style.isEmpty() ? QStringLiteral("classic") : style);
 }
+
+// ---- v4.0 settings ----
+QString ConfigManager::seekBarStyle() const
+{
+    const QString s = getString(kSeekBarStyle);
+    if (s == QLatin1String("waveform") || s == QLatin1String("pill") || s == QLatin1String("segmented")) {
+        return s;
+    }
+    return QStringLiteral("regular");
+}
+
+void ConfigManager::setSeekBarStyle(const QString& style)
+{
+    setString(kSeekBarStyle, style.isEmpty() ? QStringLiteral("regular") : style);
+}
+
+bool ConfigManager::showLyricsInPlayer() const
+{
+    return m_data.value(kShowLyrics).toBool(true);
+}
+
+void ConfigManager::setShowLyricsInPlayer(bool show)
+{
+    setBool(kShowLyrics, show);
+}
+
+QString ConfigManager::visualizerStyle() const
+{
+    const QString s = getString(kVisualizerStyle);
+    if (s == QLatin1String("bars") || s == QLatin1String("ring") || s == QLatin1String("spectrum")) {
+        return s;
+    }
+    return QStringLiteral("wave");
+}
+
+void ConfigManager::setVisualizerStyle(const QString& style)
+{
+    setString(kVisualizerStyle, style.isEmpty() ? QStringLiteral("wave") : style);
+}
+
+int ConfigManager::bassBoost() const { return std::clamp(m_data.value(kBassBoost).toInt(0), 0, 100); }
+void ConfigManager::setBassBoost(int value)
+{
+    m_data.insert(kBassBoost, std::clamp(value, 0, 100));
+    emit settingsChanged();
+}
+
+int ConfigManager::trebleBoost() const { return std::clamp(m_data.value(kTrebleBoost).toInt(0), 0, 100); }
+void ConfigManager::setTrebleBoost(int value)
+{
+    m_data.insert(kTrebleBoost, std::clamp(value, 0, 100));
+    emit settingsChanged();
+}
+
+int ConfigManager::volumeBoost() const { return std::clamp(m_data.value(kVolumeBoost).toInt(0), 0, 100); }
+void ConfigManager::setVolumeBoost(int value)
+{
+    m_data.insert(kVolumeBoost, std::clamp(value, 0, 100));
+    emit settingsChanged();
+}
+
+QString ConfigManager::natureSound() const
+{
+    const QString s = getString(kNatureSound);
+    if (s == QLatin1String("rain") || s == QLatin1String("wind")
+        || s == QLatin1String("birds") || s == QLatin1String("crickets")) {
+        return s;
+    }
+    return QStringLiteral("off");
+}
+
+void ConfigManager::setNatureSound(const QString& sound)
+{
+    setString(kNatureSound, sound.isEmpty() ? QStringLiteral("off") : sound);
+}
+
+int ConfigManager::natureSoundVolume() const
+{
+    return std::clamp(m_data.value(kNatureVolume).toInt(40), 0, 100);
+}
+
+void ConfigManager::setNatureSoundVolume(int vol)
+{
+    m_data.insert(kNatureVolume, std::clamp(vol, 0, 100));
+    emit settingsChanged();
+}
+
+int ConfigManager::minAudioDurationSec() const
+{
+    return std::clamp(m_data.value(kMinAudioDurSec).toInt(0), 0, 300);
+}
+
+void ConfigManager::setMinAudioDurationSec(int sec)
+{
+    m_data.insert(kMinAudioDurSec, std::clamp(sec, 0, 300));
+    emit settingsChanged();
+}
+
+QStringList ConfigManager::excludedFolders() const { return getStringList(kExcludedFolders); }
+void ConfigManager::setExcludedFolders(const QStringList& folders) { setStringList(kExcludedFolders, folders); }
+QStringList ConfigManager::includedFolders() const { return getStringList(kIncludedFolders); }
+void ConfigManager::setIncludedFolders(const QStringList& folders) { setStringList(kIncludedFolders, folders); }
+
+QString ConfigManager::trackSortOrder() const
+{
+    const QString s = getString(kTrackSortOrder);
+    return s.isEmpty() ? QStringLiteral("title_asc") : s;
+}
+void ConfigManager::setTrackSortOrder(const QString& order)
+{
+    setString(kTrackSortOrder, order.isEmpty() ? QStringLiteral("title_asc") : order);
+}
+
+QList<AudioRepositoryConfig> ConfigManager::repositories() const
+{
+    QList<AudioRepositoryConfig> out;
+    const QJsonArray arr = m_data.value(kRepositories).toArray();
+    for (const QJsonValue& v : arr) {
+        if (v.isObject()) {
+            out.append(AudioRepositoryConfig::fromJson(v.toObject()));
+        }
+    }
+    if (out.isEmpty()) {
+        return defaultRepositories();
+    }
+    std::sort(out.begin(), out.end(), [](const AudioRepositoryConfig& a, const AudioRepositoryConfig& b) {
+        return a.priority < b.priority;
+    });
+    return out;
+}
+
+void ConfigManager::setRepositories(const QList<AudioRepositoryConfig>& repos)
+{
+    QJsonArray arr;
+    for (const AudioRepositoryConfig& r : repos) {
+        arr.append(r.toJson());
+    }
+    m_data.insert(kRepositories, arr);
+    emit settingsChanged();
+}
+
+QString ConfigManager::quranSuggestionsEtag() const { return getString(kQuranEtag); }
+void ConfigManager::setQuranSuggestionsEtag(const QString& etag) { setString(kQuranEtag, etag); }
+QString ConfigManager::lecturesSuggestionsEtag() const { return getString(kLecturesEtag); }
+void ConfigManager::setLecturesSuggestionsEtag(const QString& etag) { setString(kLecturesEtag, etag); }
 
 } // namespace audcalc

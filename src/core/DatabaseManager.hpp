@@ -22,6 +22,13 @@ struct PlaylistRow {
     int     trackCount = 0;
 };
 
+struct AbLoopRange {
+    QString uid;
+    qint64  startMs = -1;
+    qint64  endMs = -1;
+    QString label;
+};
+
 struct ListeningStats {
     int                         totalPlays = 0;
     qint64                      totalDurationMs = 0;
@@ -81,6 +88,12 @@ public:
     // listening statistics
     void recordPlayStats(const Track& track, qint64 listenedMs);
     ListeningStats listeningStats(int topLimit = 10) const;
+    QList<QPair<Track, int>> mostPlayed(int limit = 25) const;
+
+    // A-B loops
+    void saveAbLoop(const QString& uid, qint64 startMs, qint64 endMs, const QString& label = QString());
+    std::optional<AbLoopRange> getAbLoop(const QString& uid) const;
+    void deleteAbLoop(const QString& uid);
 
     // lyrics_cache
     void putLyrics(const QString& uid, const QString& lyrics);

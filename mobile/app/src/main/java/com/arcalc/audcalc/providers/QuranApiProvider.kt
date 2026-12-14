@@ -44,14 +44,6 @@ data class FeaturedReciter(
     )
 }
 
-data class AyahEntry(
-    val numberInSurah: Int,
-    val verseKey: String,
-    val arabicText: String,
-    val translationEn: String,
-    val tafsirMuyassar: String
-)
-
 object QuranApiProvider {
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
@@ -250,6 +242,8 @@ object QuranApiProvider {
                     val riwayah = when {
                         mName.contains("ورش") || mName.contains("Warsh", true) -> "Warsh"
                         mName.contains("قالون") || mName.contains("Qalun", true) -> "Qalun"
+                        mName.contains("شعبة") || mName.contains("Shu'bah", true) || mName.contains("Shubah", true) -> "Shu'bah"
+                        mName.contains("الدوري") || mName.contains("Duri", true) -> "Al-Duri"
                         else -> "Hafs"
                     }
                     out.add(
@@ -268,12 +262,10 @@ object QuranApiProvider {
         if (out.isEmpty()) featuredReciters else out
     }
 
-    suspend fun fetchSurahAyahs(surahNumber: Int): List<AyahEntry> = withContext(Dispatchers.IO) {
-        val url = "https://api.quran.com/api/v4/verses/by_chapter/$surahNumber" +
-            "?language=en&words=false&translations=20&tafsirs=16&fields=text_uthmani&per_page=300"
+    suspend fun fetchQuranicAudioReciters(): List<FeaturedReciter> = withContext(Dispatchers.IO) {
         val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "audcalc/3.7.0")
+            .url("https://quranicaudio.com/api/qaris")
+            .header("User-Agent", "audcalc/4.0.0")
             .build()
         val raw = runCatching {
             http.newCall(req).execute().use { resp ->
@@ -281,25 +273,72 @@ object QuranApiProvider {
             }
         }.getOrDefault("")
         if (raw.isBlank()) return@withContext emptyList()
-
-        val out = mutableListOf<AyahEntry>()
+        val out = mutableListOf<FeaturedReciter>()
         runCatching {
-            val verses = JSONObject(raw).optJSONArray("verses") ?: return@runCatching
-            for (i in 0 until verses.length()) {
-                val v = verses.getJSONObject(i)
-                val num = v.optInt("verse_number", i + 1)
-                val key = v.optString("verse_key", "$surahNumber:$num")
-                val arabic = v.optString("text_uthmani")
-                val trArr = v.optJSONArray("translations")
-                val trText = stripHtml(trArr?.optJSONObject(0)?.optString("text").orEmpty())
-                val tafArr = v.optJSONArray("tafsirs")
-                val tafText = stripHtml(tafArr?.optJSONObject(0)?.optString("text").orEmpty())
-                out.add(AyahEntry(num, key, arabic, trText, tafText))
+            val arr = org.json.JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val q = arr.getJSONObject(i)
+                val nameEn = q.optString("name").trim()
+                val nameAr = q.optString("arabic_name").ifBlank { nameEn }.trim()
+                val rel = q.optString("relative_path").trim().trim('/')
+                if (nameEn.isBlank() || rel.isBlank()) continue
+                out.add(
+                    FeaturedReciter(
+                        id = "qa_${q.optInt("id", i)}",
+                        nameAr = nameAr,
+                        nameEn = nameEn,
+                        riwayah = "Hafs",
+                        style = "Quranicaudio",
+                        serverUrl = "https://download.quranicaudio.com/quran/$rel/"
+                    )
+                )
             }
         }
         out
     }
 
-    private fun stripHtml(s: String): String =
-        s.replace(Regex("<[^>]+>"), "").replace("&quot;", "\"").replace("&amp;", "&").trim()
+    suspend fun fetchAllQuranReciters(): List<FeaturedReciter> = withContext(Dispatchers.IO) {
+        val mp3q = fetchMp3QuranReciters()
+        val qa = fetchQuranicAudioReciters()
+        val merged = (featuredReciters + mp3q + qa)
+        val seen = HashSet<String>()
+        merged.filter { seen.add(it.serverUrl.trimEnd('/')) }
+    }
+
+    fun searchReciters(
+        reciters: List<FeaturedReciter>,
+        query: String,
+        riwayahFilter: String = "All"
+    ): List<FeaturedReciter> {
+        val q = query.trim().lowercase()
+        return reciters.filter { r ->
+            val riwOk = riwayahFilter == "All" || r.riwayah.equals(riwayahFilter, ignoreCase = true)
+            val qOk = q.isEmpty() ||
+                r.nameAr.lowercase().contains(q) ||
+                r.nameEn.lowercase().contains(q) ||
+                r.riwayah.lowercase().contains(q) ||
+                r.style.lowercase().contains(q)
+            riwOk && qOk
+        }
+    }
+
+    fun surahTrack(reciter: FeaturedReciter, surah: SurahMeta): Track {
+        val base = reciter.serverUrl.trimEnd('/')
+        val code = "%03d".format(surah.number)
+        val mp3Url = "$base/$code.mp3"
+        val src = if (reciter.id.startsWith("qa_")) Source.QuranicAudio else Source.MP3Quran
+        return Track(
+            id = "${reciter.id}_$code",
+            source = src,
+            title = "سورة ${surah.nameAr} — ${surah.nameEn}",
+            artist = reciter.nameAr,
+            album = "${reciter.riwayah} • ${reciter.style}",
+            category = "Quran",
+            webUrl = mp3Url,
+            coverUrl = "https://raw.githubusercontent.com/arcalc/audcalc/main/resources/icons/audcalc.png"
+        )
+    }
+
+    fun allSurahTracks(reciter: FeaturedReciter): List<Track> =
+        all114Surahs.map { surahTrack(reciter, it) }
 }

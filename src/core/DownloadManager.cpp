@@ -1,6 +1,8 @@
 #include "core/DownloadManager.hpp"
 
 #include <QDir>
+#include <QNetworkRequest>
+#include <QTimer>
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QStorageInfo>
@@ -23,6 +25,7 @@ constexpr int kMaxConcurrent = 2;
 DownloadManager::DownloadManager(SearchAggregator* aggregator, QObject* parent)
     : QObject(parent)
     , m_aggregator(aggregator)
+    , m_nam(new QNetworkAccessManager(this))
 {
 }
 
@@ -192,6 +195,12 @@ void DownloadManager::launch(int id, const Track& source)
         return;
     }
 
+    if (source.source == Source::ArchiveOrg || source.source == Source::MP3Quran
+        || source.source == Source::QuranicAudio || source.source == Source::Islamway
+        || source.source == Source::CustomRepo) {
+        launchDirectHttp(id, source, dir, 0);
+        return;
+    }
     const quint64 requestId = m_aggregator->ytDlp()->downloadTrack(source, format, dir,
         [this, id](const YtDlpEngine::DownloadProgress& p) {
             Item* cur = findMutable(id);
@@ -221,6 +230,109 @@ void DownloadManager::launch(int id, const Track& source)
     if (Item* cur = findMutable(id)) {
         cur->requestId = requestId;
     }
+}
+
+
+void DownloadManager::launchDirectHttp(int id, const Track& source, const QString& dir, int attempt)
+{
+    m_aggregator->resolve(source, false, [this, id, source, dir, attempt](const StreamInfo& info, const Track&, const QString& err) {
+        Item* cur = findMutable(id);
+        if (!cur || cur->state != State::Running) return;
+        if (!err.isEmpty() || info.audioUrl.isEmpty()) {
+            complete(id, QString(), err.isEmpty() ? QStringLiteral("Could not resolve direct audio URL.") : err);
+            return;
+        }
+        const QUrl url(info.audioUrl);
+        QString ext = QFileInfo(url.path()).suffix().toLower();
+        if (ext.isEmpty()) ext = QStringLiteral("mp3");
+        const QString safeName = sanitizeFolderName(source.artist.isEmpty() ? source.title : (source.artist + QStringLiteral(" - ") + source.title));
+        const QString outPath = dir + QLatin1Char('/') + safeName + QLatin1Char('.') + ext;
+        const QString partPath = outPath + QStringLiteral(".part");
+        if (!cur->partialFiles.contains(outPath)) cur->partialFiles.append(outPath);
+
+        qint64 existingBytes = 0;
+        if (QFile::exists(partPath)) {
+            existingBytes = QFileInfo(partPath).size();
+        }
+
+        QNetworkRequest req(url);
+        req.setHeader(QNetworkRequest::UserAgentHeader,
+                      QStringLiteral("Mozilla/5.0 (compatible; audcalc/4.0; +https://github.com/arcalc/audcalc)"));
+        if (source.source == Source::ArchiveOrg) {
+            req.setRawHeader("Referer", "https://archive.org/");
+        }
+        if (existingBytes > 0) {
+            req.setRawHeader("Range", QByteArray("bytes=") + QByteArray::number(existingBytes) + "-");
+        }
+        req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+
+        QNetworkReply* reply = m_nam->get(req);
+        m_httpReplies.insert(id, reply);
+
+        auto filePtr = std::make_shared<QFile>(partPath);
+        const QIODevice::OpenMode mode = existingBytes > 0 ? (QIODevice::WriteOnly | QIODevice::Append) : QIODevice::WriteOnly;
+        if (!filePtr->open(mode)) {
+            reply->abort();
+            reply->deleteLater();
+            m_httpReplies.remove(id);
+            complete(id, QString(), QStringLiteral("Cannot open file for writing: ") + partPath);
+            return;
+        }
+
+        connect(reply, &QNetworkReply::readyRead, this, [filePtr, reply]() {
+            if (filePtr->isOpen()) filePtr->write(reply->readAll());
+        });
+
+        connect(reply, &QNetworkReply::downloadProgress, this, [this, id, existingBytes](qint64 received, qint64 total) {
+            Item* itemPtr = findMutable(id);
+            if (!itemPtr || itemPtr->state != State::Running) return;
+            if (total > 0) {
+                const qint64 fullTotal = existingBytes + total;
+                const qint64 fullDone = existingBytes + received;
+                itemPtr->percent = static_cast<int>(std::clamp<qint64>((fullDone * 100) / fullTotal, 0, 99));
+                emit itemChanged(id);
+            }
+        });
+
+        connect(reply, &QNetworkReply::finished, this, [this, id, source, dir, attempt, reply, filePtr, outPath, partPath]() {
+            m_httpReplies.remove(id);
+            if (filePtr->isOpen()) {
+                filePtr->write(reply->readAll());
+                filePtr->flush();
+                filePtr->close();
+            }
+            const auto netErr = reply->error();
+            const QString errStr = reply->errorString();
+            reply->deleteLater();
+
+            Item* itemPtr = findMutable(id);
+            if (!itemPtr || itemPtr->state == State::Cancelled) return;
+            if (netErr == QNetworkReply::OperationCanceledError) return;
+
+            if (netErr != QNetworkReply::NoError) {
+                if (attempt < 3) {
+                    const int delayMs = 1500 * (1 << attempt);
+                    itemPtr->status = QStringLiteral("Retrying (%1/3)...").arg(attempt + 1);
+                    emit itemChanged(id);
+                    QTimer::singleShot(delayMs, this, [this, id, source, dir, attempt]() {
+                        Item* curItem = findMutable(id);
+                        if (curItem && curItem->state == State::Running) {
+                            launchDirectHttp(id, source, dir, attempt + 1);
+                        }
+                    });
+                    return;
+                }
+                complete(id, QString(), errStr);
+                return;
+            }
+            QFile::remove(outPath);
+            if (!QFile::rename(partPath, outPath)) {
+                complete(id, QString(), QStringLiteral("Failed to finalize downloaded file."));
+                return;
+            }
+            complete(id, outPath, QString());
+        });
+    });
 }
 
 void DownloadManager::complete(int id, const QString& path, const QString& error)
@@ -264,8 +376,14 @@ void DownloadManager::cancel(int id)
     if (!it || (it->state != State::Queued && it->state != State::Running)) {
         return;
     }
-    if (it->state == State::Running && it->requestId != 0) {
-        m_aggregator->ytDlp()->cancel(it->requestId);
+    if (it->state == State::Running) {
+        if (m_httpReplies.contains(id) && m_httpReplies.value(id)) {
+            m_httpReplies.value(id)->abort();
+            m_httpReplies.remove(id);
+        }
+        if (it->requestId != 0) {
+            m_aggregator->ytDlp()->cancel(it->requestId);
+        }
     }
     it->requestId = 0;
     it->state = State::Cancelled;

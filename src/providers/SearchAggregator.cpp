@@ -13,6 +13,7 @@
 #include "providers/SpotifyProvider.hpp"
 #include "providers/TrackMatcher.hpp"
 #include "providers/YouTubeMusicProvider.hpp"
+#include "providers/ArchiveOrgProvider.hpp"
 #include "providers/YouTubeProvider.hpp"
 
 namespace audcalc {
@@ -37,6 +38,7 @@ SearchAggregator::SearchAggregator(QObject* parent)
     , m_music(new YouTubeMusicProvider(m_ytdlp, this))
     , m_soundcloud(new SoundCloudProvider(m_ytdlp, this))
     , m_spotify(new SpotifyProvider(m_ytdlp, this))
+    , m_archiveOrg(new ArchiveOrgProvider(this))
 {
 }
 
@@ -52,6 +54,11 @@ IProvider* SearchAggregator::provider(Source source) const
     case Source::YouTubeMusic: return m_music;
     case Source::SoundCloud: return m_soundcloud;
     case Source::Spotify:    return m_spotify;
+    case Source::ArchiveOrg: return m_archiveOrg;
+    case Source::MP3Quran:
+    case Source::QuranicAudio:
+    case Source::Islamway:
+    case Source::CustomRepo:
     case Source::Local:      return m_youtube;   // generic links are handled by yt-dlp
     }
     return nullptr;
@@ -146,10 +153,10 @@ void SearchAggregator::finishSearch(quint64 id)
 QList<Track> SearchAggregator::merge(const SearchState& state) const
 {
     // Interleave sources rank by rank so no service floods the list.
-    static const Source order[] = {Source::YouTubeMusic, Source::YouTube, Source::SoundCloud, Source::Spotify};
-    QList<Track> lists[4];
+    static const Source order[] = {Source::YouTubeMusic, Source::YouTube, Source::ArchiveOrg, Source::SoundCloud, Source::Spotify};
+    QList<Track> lists[5];
     qsizetype longest = 0;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         lists[i] = state.bySource.value(static_cast<int>(order[i]));
         longest = std::max<qsizetype>(longest, lists[i].size());
     }
@@ -157,7 +164,7 @@ QList<Track> SearchAggregator::merge(const SearchState& state) const
     QList<Track> out;
     QSet<QString> seen;
     for (qsizetype rank = 0; rank < longest; ++rank) {
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 5; ++i) {
             if (rank >= lists[i].size()) {
                 continue;
             }
@@ -199,6 +206,25 @@ void SearchAggregator::resolve(const Track& track, bool wantVideo, ResolveCallba
             callback(info, resolvedTrack, QString());
         });
         return;
+    }
+    if ((track.source == Source::MP3Quran || track.source == Source::QuranicAudio
+         || track.source == Source::Islamway || track.source == Source::CustomRepo)
+        && track.webUrl.isValid() && !track.webUrl.isLocalFile()) {
+        const QString urlStr = track.webUrl.toString();
+        if (urlStr.endsWith(QLatin1String(".mp3"), Qt::CaseInsensitive)
+            || urlStr.endsWith(QLatin1String(".m4a"), Qt::CaseInsensitive)
+            || urlStr.endsWith(QLatin1String(".opus"), Qt::CaseInsensitive)
+            || urlStr.endsWith(QLatin1String(".flac"), Qt::CaseInsensitive)
+            || urlStr.endsWith(QLatin1String(".ogg"), Qt::CaseInsensitive)) {
+            StreamInfo info;
+            info.audioUrl = urlStr;
+            info.durationMs = track.durationMs;
+            info.httpHeaders = {QStringLiteral("User-Agent: Mozilla/5.0 (compatible; audcalc/4.0; +https://github.com/arcalc/audcalc)")};
+            QTimer::singleShot(0, this, [callback, info, track]() {
+                callback(info, track, QString());
+            });
+            return;
+        }
     }
     IProvider* p = provider(track.source);
     if (!p) {

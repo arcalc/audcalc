@@ -1,0 +1,76 @@
+{
+  "version": "4.0.0",
+  "type": "lectures_suggestions",
+  "mandatory_sync": true,
+  "playlists": [
+    {
+      "id": "PLWywt1VgUZE2teVLKFMigstzJ2GepP9wD",
+      "title": "دروس كليات العقيدة — الشيخ وليد السعيدان",
+      "title_en": "Aqeedah Foundations — Sheikh Waleed Al-Saeidan",
+      "url": "https://youtube.com/playlist?list=PLWywt1VgUZE2teVLKFMigstzJ2GepP9wD&si=f0xSgrZl4jctF4wW",
+      "source": "youtube"
+    }
+  ],
+  "items": [
+    {
+      "id": "qf_zOEhXkVs",
+      "source": "youtube",
+      "title": "دروس كليات العقيدة — ضوابط معرفة العقائد الفاسدة",
+      "artist": "الشيخ وليد السعيدان",
+      "album": "كليات العقيدة",
+      "category": "Lectures",
+      "durationMs": 1840000,
+      "webUrl": "https://www.youtube.com/watch?v=qf_zOEhXkVs&list=PLWywt1VgUZE2teVLKFMigstzJ2GepP9wD",
+      "coverUrl": "https://i.ytimg.com/vi/qf_zOEhXkVs/hqdefault.jpg",
+      "playlistRef": "PLWywt1VgUZE2teVLKFMigstzJ2GepP9wD"
+    },
+    {
+      "id": "UD45m5UzK4g",
+      "source": "youtube",
+      "title": "معنى التوحيد وأقسامه — الميراث العلمي",
+      "artist": "الشيخ وليد السعيدان",
+      "album": "كليات العقيدة",
+      "category": "Lectures",
+      "durationMs": 1620000,
+      "webUrl": "https://www.youtube.com/watch?v=UD45m5UzK4g&list=PLWywt1VgUZE2teVLKFMigstzJ2GepP9wD",
+      "coverUrl": "https://i.ytimg.com/vi/UD45m5UzK4g/hqdefault.jpg",
+      "playlistRef": "PLWywt1VgUZE2teVLKFMigstzJ2GepP9wD"
+    },
+    {
+      "id": "Fk3lTG-LjLg",
+      "source": "youtube",
+      "title": "أصول أهل السنة والجماعة في باب الاعتقاد",
+      "artist": "الشيخ وليد السعيدان",
+      "album": "كليات العقيدة",
+      "category": "Lectures",
+      "durationMs": 1950000,
+      "webUrl": "https://www.youtube.com/watch?v=Fk3lTG-LjLg&list=PLWywt1VgUZE2teVLKFMigstzJ2GepP9wD",
+      "coverUrl": "https://i.ytimg.com/vi/Fk3lTG-LjLg/hqdefault.jpg",
+      "playlistRef": "PLWywt1VgUZE2teVLKFMigstzJ2GepP9wD"
+    },
+    {
+      "id": "ia_lecture_tafseer_fatihah",
+      "source": "archiveorg",
+      "title": "تفسير سورة الفاتحة وتدبر معانيها",
+      "artist": "دروس التفسير الميسر",
+      "album": "التدبر القرآني",
+      "category": "Lectures",
+      "durationMs": 2400000,
+      "webUrl": "https://archive.org/details/islamic-lectures-arabic",
+      "coverUrl": "https://raw.githubusercontent.com/arcalc/audcalc/main/resources/icons/audcalc.png",
+      "playlistRef": "PLWywt1VgUZE2teVLKFMigstzJ2GepP9wD"
+    },
+    {
+      "id": "ia_lecture_seerah_madinah",
+      "source": "archiveorg",
+      "title": "دروس في السيرة النبوية — العهد المدني",
+      "artist": "سلسلة السيرة النبوية",
+      "album": "السيرة النبوية",
+      "category": "Lectures",
+      "durationMs": 2700000,
+      "webUrl": "https://archive.org/details/seerah-lectures",
+      "coverUrl": "https://raw.githubusercontent.com/arcalc/audcalc/main/resources/icons/audcalc.png",
+      "playlistRef": "PLWywt1VgUZE2teVLKFMigstzJ2GepP9wD"
+    }
+  ]
+}

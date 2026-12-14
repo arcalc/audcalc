@@ -17,6 +17,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.arcalc.audcalc.data.AppDatabase
 import com.arcalc.audcalc.data.HistoryEntity
+import com.arcalc.audcalc.data.TrackStatsEntity
 import com.arcalc.audcalc.data.PlaybackPositionEntity
 import com.arcalc.audcalc.model.RepeatMode
 import com.arcalc.audcalc.model.Source
@@ -341,11 +342,22 @@ class PlaybackController(
 
         resolveJob = scope.launch {
             runCatching {
+                val now = System.currentTimeMillis()
+                val jsonStr = track.toJson().toString()
                 db.dao().insertHistory(
                     HistoryEntity(
                         uid = track.uid,
-                        trackJson = track.toJson().toString(),
-                        playedAt = System.currentTimeMillis()
+                        trackJson = jsonStr,
+                        playedAt = now
+                    )
+                )
+                val existing = db.dao().getTrackStats(track.uid)
+                db.dao().upsertTrackStats(
+                    TrackStatsEntity(
+                        uid = track.uid,
+                        trackJson = jsonStr,
+                        playCount = (existing?.playCount ?: 0) + 1,
+                        lastPlayedAt = now
                     )
                 )
             }

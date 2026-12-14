@@ -10,6 +10,7 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
+class QSpinBox;
 class QTextBrowser;
 class QTreeWidget;
 
@@ -30,6 +31,7 @@ signals:
 
 private:
     QWidget* buildGeneralTab();
+    QWidget* buildRepositoriesTab();
     QWidget* buildToolsTab();
     QWidget* buildUpdatesTab();
     void browseYtDlp();
@@ -55,6 +57,11 @@ private:
     QLineEdit*   m_spotifySecret = nullptr;
     QLineEdit*   m_ytDlp = nullptr;
     QLineEdit*   m_downloadDir = nullptr;
+    QComboBox*   m_seekBarStyle = nullptr;
+    QComboBox*   m_visualizerStyle = nullptr;
+    QCheckBox*   m_showLyrics = nullptr;
+    QSpinBox*    m_minAudioDurSec = nullptr;
+    QListWidget* m_repoList = nullptr;
 
     QTreeWidget* m_toolsTree = nullptr;
     QLabel*      m_toolsStatus = nullptr;

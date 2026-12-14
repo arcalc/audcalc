@@ -248,6 +248,38 @@ private fun AudcalcRootScreen(
         vm.playback.clearNotice()
     }
 
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("audcalc v4.0", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text("Music-Free • Ad-Free • Open Source", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+                HorizontalDivider()
+                val isAr = strings.isRtl
+                val drawerItems = listOf(
+                    Triple(if (isAr) "الرئيسية" else "Home", Icons.Default.Home) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(0) } },
+                    Triple(if (isAr) "اكتشف (القرآن والدروس)" else "Discover (Quran & Lectures)", Icons.Default.Explore) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(1) } },
+                    Triple(if (isAr) "البحث الشامل" else "Search", Icons.Default.Search) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(2) } },
+                    Triple(if (isAr) "المكتبة والتنزيلات" else "Offline Downloads & Library", Icons.Default.LibraryMusic) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(3) } },
+                    Triple(if (isAr) "قائمة الانتظار" else "Queue", Icons.Default.QueueMusic) { uiScope.launch { drawerState.close(); showQueue = true } },
+                    Triple(if (isAr) "مؤقت النوم والمعادل" else "Sleep Timer & EQ", Icons.Default.GraphicEq) { uiScope.launch { drawerState.close(); showEq = true } },
+                    Triple(if (isAr) "الإعدادات" else "Settings", Icons.Default.Settings) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(4) } }
+                )
+                drawerItems.forEach { (label, icon, action) ->
+                    NavigationDrawerItem(
+                        label = { Text(label) },
+                        selected = false,
+                        onClick = action,
+                        icon = { Icon(icon, contentDescription = null) },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                    )
+                }
+            }
+        }
+    ) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -369,15 +401,16 @@ private fun AudcalcRootScreen(
                 0 -> HomeScreen(
                     vm = vm,
                     strings = strings,
-                    onNavigateToSearch = { uiScope.launch { pagerState.animateScrollToPage(2) } },
-                    onSaveToPlaylist = { track -> trackToSavePlaylist = track }
+                    onOpenTab = { idx -> uiScope.launch { pagerState.animateScrollToPage(idx) } },
+                    onOpenSettings = { uiScope.launch { pagerState.animateScrollToPage(4) } }
                 )
-                1 -> MushafScreen(vm, strings)
+                1 -> QuranAudioScreen(vm, strings)
                 2 -> SearchScreen(vm, strings) { track -> trackToSavePlaylist = track }
                 3 -> LibraryScreen(vm, strings, initialTab = libraryInitialTab) { track -> trackToSavePlaylist = track }
                 4 -> SettingsScreen(vm, strings, onOpenSetupWizard = { showSetupWizard = true }) { showEq = true }
             }
         }
+    }
     }
 
     if (showNowPlaying && currentTrack != null) {

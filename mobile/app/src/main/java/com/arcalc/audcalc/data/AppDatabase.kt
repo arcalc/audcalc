@@ -75,6 +75,22 @@ data class PlaybackPositionEntity(
     val updatedAt: Long
 )
 
+@Entity(tableName = "track_stats")
+data class TrackStatsEntity(
+    @PrimaryKey val uid: String,
+    val trackJson: String,
+    val playCount: Int,
+    val lastPlayedAt: Long
+)
+
+@Entity(tableName = "ab_loops")
+data class AbLoopEntity(
+    @PrimaryKey val uid: String,
+    val startMs: Long,
+    val endMs: Long,
+    val updatedAt: Long
+)
+
 @Dao
 interface AudcalcDao {
     // Favorites
@@ -185,6 +201,29 @@ interface AudcalcDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPlaybackPosition(entity: PlaybackPositionEntity)
+
+    // Most Played / Track Stats (v4.0)
+    @Query("SELECT * FROM track_stats ORDER BY playCount DESC, lastPlayedAt DESC LIMIT 100")
+    fun observeMostPlayed(): Flow<List<TrackStatsEntity>>
+
+    @Query("SELECT * FROM track_stats WHERE uid = :uid LIMIT 1")
+    suspend fun getTrackStats(uid: String): TrackStatsEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTrackStats(entity: TrackStatsEntity)
+
+    @Query("DELETE FROM track_stats")
+    suspend fun clearTrackStats()
+
+    // A-B Loops (v4.0)
+    @Query("SELECT * FROM ab_loops WHERE uid = :uid LIMIT 1")
+    suspend fun getAbLoop(uid: String): AbLoopEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAbLoop(entity: AbLoopEntity)
+
+    @Query("DELETE FROM ab_loops WHERE uid = :uid")
+    suspend fun deleteAbLoop(uid: String)
 }
 
 @Database(
@@ -196,9 +235,11 @@ interface AudcalcDao {
         SearchHistoryEntity::class,
         LyricsEntity::class,
         DownloadRecordEntity::class,
-        PlaybackPositionEntity::class
+        PlaybackPositionEntity::class,
+        TrackStatsEntity::class,
+        AbLoopEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -224,13 +265,40 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `track_stats` (
+                        `uid` TEXT NOT NULL,
+                        `trackJson` TEXT NOT NULL,
+                        `playCount` INTEGER NOT NULL,
+                        `lastPlayedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`uid`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `ab_loops` (
+                        `uid` TEXT NOT NULL,
+                        `startMs` INTEGER NOT NULL,
+                        `endMs` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`uid`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun get(context: Context): AppDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(
                 context.applicationContext,
                 AppDatabase::class.java,
                 "audcalc.db"
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
                 .also { INSTANCE = it }

@@ -13,8 +13,8 @@ android {
         applicationId = "com.arcalc.audcalc"
         minSdk = 26
         targetSdk = 35
-        versionCode = 370
-        versionName = "3.7.0"
+        versionCode = 400
+        versionName = "4.0.0"
     }
 
     buildTypes {
@@ -93,4 +93,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // WorkManager for mandatory Quran & Lectures suggestions sync
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
+    // Unit testing
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

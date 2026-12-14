@@ -55,6 +55,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import com.arcalc.audcalc.data.PlayerDesign
 import com.arcalc.audcalc.data.SpatialMode
+import com.arcalc.audcalc.model.NatureSoundType
 import com.arcalc.audcalc.model.RepeatMode
 import com.arcalc.audcalc.model.Track
 import kotlinx.coroutines.delay
@@ -97,6 +98,8 @@ fun NowPlayingDialog(
     val loopBMs by vm.playback.loopBMs.collectAsState()
     val hideVideos by vm.settings.hideVideos.collectAsState()
     val seekSkipSec by vm.settings.seekSkipSeconds.collectAsState()
+    val showLyricsEnabled by vm.settings.showLyricsInPlayer.collectAsState()
+    val natureSoundType by vm.settings.natureSoundType.collectAsState()
     val swipeGesturesEnabled by vm.settings.swipeGesturesEnabled.collectAsState()
     val swipeDownMinimize by vm.settings.swipeDownMinimizeEnabled.collectAsState()
     val dynamicTintEnabled by vm.settings.dynamicCoverTintEnabled.collectAsState()
@@ -646,17 +649,27 @@ fun NowPlayingDialog(
                             },
                             leadingIcon = { Icon(Icons.Default.Repeat, null, modifier = Modifier.size(16.dp)) }
                         )
+                        if (showLyricsEnabled) {
+                            AssistChip(
+                                onClick = {
+                                    showLyrics = !showLyrics
+                                    if (showLyrics && lyricsRaw.isBlank()) vm.loadLyricsForCurrentTrack()
+                                },
+                                label = { Text(strings.lyrics, maxLines = 1) },
+                                leadingIcon = { Icon(Icons.Default.Subtitles, null, modifier = Modifier.size(16.dp)) }
+                            )
+                        }
                         AssistChip(
                             onClick = {
-                                showLyrics = !showLyrics
-                                if (showLyrics && lyricsRaw.isBlank()) vm.loadLyricsForCurrentTrack()
+                                val next = NatureSoundType.entries[(natureSoundType.ordinal + 1) % NatureSoundType.entries.size]
+                                vm.settings.setNatureSoundType(next)
                             },
-                            label = { Text(strings.lyrics, maxLines = 1) },
-                            leadingIcon = { Icon(Icons.Default.Subtitles, null, modifier = Modifier.size(16.dp)) }
+                            label = { Text("Nature: ${natureSoundType.label}", maxLines = 1) },
+                            leadingIcon = { Icon(Icons.Default.Forest, null, modifier = Modifier.size(16.dp)) }
                         )
                     }
 
-                    if (showLyrics) {
+                    if (showLyricsEnabled && showLyrics) {
                         Spacer(Modifier.height(12.dp))
                         Card(
                             modifier = Modifier.fillMaxWidth(),

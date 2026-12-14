@@ -67,6 +67,7 @@ private:
     IProvider*    m_music = nullptr;
     IProvider*    m_soundcloud = nullptr;
     IProvider*    m_spotify = nullptr;
+    IProvider*    m_archiveOrg = nullptr;
 
     QHash<quint64, SearchState> m_searches;
     quint64 m_nextSearchId = 1;

@@ -31,6 +31,10 @@ private:
     QSlider*        m_preampSlider = nullptr;
     QLabel*         m_preampValue = nullptr;
     QList<QSlider*> m_sliders;
+    QSlider*        m_bassSlider = nullptr;
+    QSlider*        m_trebleSlider = nullptr;
+    QSlider*        m_volBoostSlider = nullptr;
+    QComboBox*      m_natureCombo = nullptr;
     QList<QLabel*>  m_valueLabels;
     QString         m_initialPreset;
     QList<double>   m_initialGains;

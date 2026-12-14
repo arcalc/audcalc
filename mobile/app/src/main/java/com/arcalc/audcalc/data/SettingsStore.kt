@@ -5,6 +5,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
+import com.arcalc.audcalc.model.AudioRepositoryConfig
+import com.arcalc.audcalc.model.LibraryTab
+import com.arcalc.audcalc.model.NatureSoundType
+import com.arcalc.audcalc.model.SeekBarStyle
+import com.arcalc.audcalc.model.TrackSortOrder
+import com.arcalc.audcalc.model.VisualizerStyle
+import org.json.JSONObject
 
 enum class SpatialMode(val key: String) {
     OFF("off"),
@@ -157,6 +164,56 @@ class SettingsStore(context: Context) {
 
     private val _vocalClarityBoost = MutableStateFlow(prefs.getBoolean("vocal_clarity_boost", false))
     val vocalClarityBoost: StateFlow<Boolean> = _vocalClarityBoost.asStateFlow()
+
+    // v4.0 UI & Library Customization
+    private val _tabOrder = MutableStateFlow(loadTabOrder())
+    val tabOrder: StateFlow<List<LibraryTab>> = _tabOrder.asStateFlow()
+
+    private val _hiddenTabs = MutableStateFlow(loadStringList("hidden_tabs").toSet())
+    val hiddenTabs: StateFlow<Set<String>> = _hiddenTabs.asStateFlow()
+
+    private val _seekBarStyle = MutableStateFlow(SeekBarStyle.fromKey(prefs.getString("seek_bar_style", "regular") ?: "regular"))
+    val seekBarStyle: StateFlow<SeekBarStyle> = _seekBarStyle.asStateFlow()
+
+    private val _showLyricsInPlayer = MutableStateFlow(prefs.getBoolean("show_lyrics_in_player", true))
+    val showLyricsInPlayer: StateFlow<Boolean> = _showLyricsInPlayer.asStateFlow()
+
+    private val _visualizerStyle = MutableStateFlow(VisualizerStyle.fromKey(prefs.getString("visualizer_style", "wave") ?: "wave"))
+    val visualizerStyle: StateFlow<VisualizerStyle> = _visualizerStyle.asStateFlow()
+
+    private val _visualizerSensitivity = MutableStateFlow(prefs.getFloat("visualizer_sensitivity", 1.0f).coerceIn(0.4f, 2.0f))
+    val visualizerSensitivity: StateFlow<Float> = _visualizerSensitivity.asStateFlow()
+
+    // v4.0 Audiophile DSP & Nature Sounds
+    private val _trebleBoostPercent = MutableStateFlow(prefs.getInt("treble_boost_pct", 0).coerceIn(0, 100))
+    val trebleBoostPercent: StateFlow<Int> = _trebleBoostPercent.asStateFlow()
+
+    private val _volumeBoosterPercent = MutableStateFlow(prefs.getInt("volume_booster_pct", 0).coerceIn(0, 100))
+    val volumeBoosterPercent: StateFlow<Int> = _volumeBoosterPercent.asStateFlow()
+
+    private val _natureSoundType = MutableStateFlow(NatureSoundType.fromKey(prefs.getString("nature_sound_type", "off") ?: "off"))
+    val natureSoundType: StateFlow<NatureSoundType> = _natureSoundType.asStateFlow()
+
+    private val _natureSoundVolume = MutableStateFlow(prefs.getFloat("nature_sound_vol", 0.35f).coerceIn(0f, 1f))
+    val natureSoundVolume: StateFlow<Float> = _natureSoundVolume.asStateFlow()
+
+    // v4.0 Local Folders & Short Audio Filter
+    private val _includedFolders = MutableStateFlow(loadStringList("included_folders"))
+    val includedFolders: StateFlow<List<String>> = _includedFolders.asStateFlow()
+
+    private val _excludedFolders = MutableStateFlow(loadStringList("excluded_folders"))
+    val excludedFolders: StateFlow<List<String>> = _excludedFolders.asStateFlow()
+
+    private val _minAudioDurationSec = MutableStateFlow(prefs.getInt("min_audio_duration_sec", 0).coerceIn(0, 300))
+    val minAudioDurationSec: StateFlow<Int> = _minAudioDurationSec.asStateFlow()
+
+    private val _trackSortOrder = MutableStateFlow(TrackSortOrder.fromKey(prefs.getString("track_sort_order", "date_added") ?: "date_added"))
+    val trackSortOrder: StateFlow<TrackSortOrder> = _trackSortOrder.asStateFlow()
+
+    // v4.0 Repositories & Sources Manager
+    private val _repositories = MutableStateFlow(loadRepositories())
+    val repositories: StateFlow<List<AudioRepositoryConfig>> = _repositories.asStateFlow()
+
 
     private val _defaultRiwayah = MutableStateFlow(prefs.getString("default_riwayah", "hafs") ?: "hafs")
     val defaultRiwayah: StateFlow<String> = _defaultRiwayah.asStateFlow()
@@ -447,6 +504,116 @@ class SettingsStore(context: Context) {
         val arr = JSONArray()
         clean.forEach { arr.put(it) }
         prefs.edit().putString("custom_blocked_terms", arr.toString()).apply()
+    }
+
+
+    // v4.0 Setters
+    fun setTabOrder(order: List<LibraryTab>) {
+        val full = (order + LibraryTab.defaultOrder).distinct()
+        _tabOrder.value = full
+        prefs.edit().putString("tab_order", JSONArray(full.map { it.key }).toString()).apply()
+    }
+
+    fun setTabVisible(tab: LibraryTab, visible: Boolean) {
+        val next = _hiddenTabs.value.toMutableSet()
+        if (visible) next.remove(tab.key) else if (tab != LibraryTab.HOME) next.add(tab.key)
+        _hiddenTabs.value = next
+        prefs.edit().putString("hidden_tabs", JSONArray(next.toList()).toString()).apply()
+    }
+
+    fun setSeekBarStyle(style: SeekBarStyle) {
+        _seekBarStyle.value = style
+        prefs.edit().putString("seek_bar_style", style.key).apply()
+    }
+
+    fun setShowLyricsInPlayer(show: Boolean) {
+        _showLyricsInPlayer.value = show
+        prefs.edit().putBoolean("show_lyrics_in_player", show).apply()
+    }
+
+    fun setVisualizerStyle(style: VisualizerStyle) {
+        _visualizerStyle.value = style
+        prefs.edit().putString("visualizer_style", style.key).apply()
+    }
+
+    fun setVisualizerSensitivity(sens: Float) {
+        val clamped = sens.coerceIn(0.4f, 2.0f)
+        _visualizerSensitivity.value = clamped
+        prefs.edit().putFloat("visualizer_sensitivity", clamped).apply()
+    }
+
+    fun setTrebleBoostPercent(pct: Int) {
+        val clamped = pct.coerceIn(0, 100)
+        _trebleBoostPercent.value = clamped
+        prefs.edit().putInt("treble_boost_pct", clamped).apply()
+    }
+
+    fun setVolumeBoosterPercent(pct: Int) {
+        val clamped = pct.coerceIn(0, 100)
+        _volumeBoosterPercent.value = clamped
+        prefs.edit().putInt("volume_booster_pct", clamped).apply()
+    }
+
+    fun setNatureSoundType(type: NatureSoundType) {
+        _natureSoundType.value = type
+        prefs.edit().putString("nature_sound_type", type.key).apply()
+    }
+
+    fun setNatureSoundVolume(vol: Float) {
+        val clamped = vol.coerceIn(0f, 1f)
+        _natureSoundVolume.value = clamped
+        prefs.edit().putFloat("nature_sound_vol", clamped).apply()
+    }
+
+    fun setIncludedFolders(folders: List<String>) {
+        val clean = folders.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        _includedFolders.value = clean
+        prefs.edit().putString("included_folders", JSONArray(clean).toString()).apply()
+    }
+
+    fun setExcludedFolders(folders: List<String>) {
+        val clean = folders.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        _excludedFolders.value = clean
+        prefs.edit().putString("excluded_folders", JSONArray(clean).toString()).apply()
+    }
+
+    fun setMinAudioDurationSec(sec: Int) {
+        val clamped = sec.coerceIn(0, 300)
+        _minAudioDurationSec.value = clamped
+        prefs.edit().putInt("min_audio_duration_sec", clamped).apply()
+    }
+
+    fun setTrackSortOrder(order: TrackSortOrder) {
+        _trackSortOrder.value = order
+        prefs.edit().putString("track_sort_order", order.key).apply()
+    }
+
+    fun setRepositories(repos: List<AudioRepositoryConfig>) {
+        val sorted = repos.mapIndexed { idx, r -> r.copy(priority = idx) }
+        _repositories.value = sorted
+        val arr = JSONArray()
+        sorted.forEach { arr.put(it.toJson()) }
+        prefs.edit().putString("repositories_json", arr.toString()).apply()
+    }
+
+    fun getSuggestionEtag(key: String): String = prefs.getString("etag_$key", "") ?: ""
+    fun setSuggestionEtag(key: String, etag: String) {
+        prefs.edit().putString("etag_$key", etag).apply()
+    }
+
+    private fun loadTabOrder(): List<LibraryTab> {
+        val keys = loadStringList("tab_order")
+        val parsed = keys.mapNotNull { LibraryTab.fromKey(it) }
+        return (parsed + LibraryTab.defaultOrder).distinct()
+    }
+
+    private fun loadRepositories(): List<AudioRepositoryConfig> {
+        val raw = prefs.getString("repositories_json", null) ?: return AudioRepositoryConfig.defaults()
+        return runCatching {
+            val arr = JSONArray(raw)
+            val list = List(arr.length()) { i -> AudioRepositoryConfig.fromJson(arr.getJSONObject(i)) }
+            list.ifEmpty { AudioRepositoryConfig.defaults() }
+        }.getOrDefault(AudioRepositoryConfig.defaults())
     }
 
     private fun loadStringList(key: String): List<String> {

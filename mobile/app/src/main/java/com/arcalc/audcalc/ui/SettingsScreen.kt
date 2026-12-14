@@ -163,6 +163,8 @@ fun SettingsScreen(
             }
         }
 
+        V4SettingsSection(vm = vm, strings = strings)
+
         // 4. Search & Content Filtering
         if (matches("search", "filter", "block", "channel", "spotify", "video", "البحث", "تصفية", "حظر", "الفيديو")) {
             SettingsCategoryCard(

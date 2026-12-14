@@ -44,7 +44,7 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
 
     auto* searchRow = new QHBoxLayout;
     m_input = new QLineEdit(this);
-    m_input->setPlaceholderText(QStringLiteral("Search YouTube, Spotify and SoundCloud"));
+    m_input->setPlaceholderText(QStringLiteral("Search YouTube, Archive.org, Spotify and SoundCloud"));
     m_input->setClearButtonEnabled(true);
     m_input->setMinimumHeight(36);
     m_searchButton = new QPushButton(QStringLiteral("Search"), this);
@@ -78,7 +78,7 @@ SearchView::SearchView(SearchAggregator* aggregator, QWidget* parent)
     m_chips->setExclusive(true);
     const QStringList chipNames = {
         QStringLiteral("All Sources"), QStringLiteral("YouTube Music"),
-        QStringLiteral("YouTube"), QStringLiteral("SoundCloud"), QStringLiteral("Spotify")
+        QStringLiteral("YouTube"), QStringLiteral("Archive.org"), QStringLiteral("SoundCloud"), QStringLiteral("Spotify")
     };
     for (int i = 0; i < chipNames.size(); ++i) {
         auto* chip = new QPushButton(chipNames.at(i), this);
@@ -336,11 +336,12 @@ QList<Source> SearchView::selectedSources() const
     switch (m_chips->checkedId()) {
     case 1:  return {Source::YouTubeMusic};
     case 2:  return {Source::YouTube};
-    case 3:  return {Source::SoundCloud};
-    case 4:  return {Source::Spotify};
+    case 3:  return {Source::ArchiveOrg};
+    case 4:  return {Source::SoundCloud};
+    case 5:  return {Source::Spotify};
     default: break;
     }
-    return {Source::YouTubeMusic, Source::YouTube, Source::SoundCloud, Source::Spotify};
+    return {Source::YouTubeMusic, Source::YouTube, Source::ArchiveOrg, Source::SoundCloud, Source::Spotify};
 }
 
 void SearchView::startSearch()
