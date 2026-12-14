@@ -93,7 +93,9 @@ data class AppStrings(
     val syncBlocklistNow: String,
     val syncingBlocklist: String,
     val addedToPlayNext: String
-)
+) {
+    val isRtl: Boolean get() = isArabic
+}
 
 fun stringsFor(lang: String): AppStrings = if (lang == "ar") {
     AppStrings(

@@ -308,7 +308,7 @@ class AudcalcViewModel(application: Application) : AndroidViewModel(application)
             Source.SoundCloud -> SearchFilter.SOUNDCLOUD
             Source.Spotify -> SearchFilter.SPOTIFY
             Source.Local -> SearchFilter.LOCAL
-            null -> SearchFilter.ALL
+            Source.ArchiveOrg, Source.MP3Quran, Source.QuranicAudio, Source.Islamway, Source.CustomRepo, null -> SearchFilter.ALL
         }
         selectSearchFilter(mapped)
     }

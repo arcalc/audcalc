@@ -297,7 +297,9 @@ object QuranApiProvider {
         out
     }
 
-    suspend fun fetchAllQuranReciters(): List<FeaturedReciter> = withContext(Dispatchers.IO) {
+    suspend fun fetchMp3QuranReciters(): List<FeaturedReciter> = fetchLiveReciters(true)
+
+suspend fun fetchAllQuranReciters(): List<FeaturedReciter> = withContext(Dispatchers.IO) {
         val mp3q = fetchMp3QuranReciters()
         val qa = fetchQuranicAudioReciters()
         val merged = (featuredReciters + mp3q + qa)

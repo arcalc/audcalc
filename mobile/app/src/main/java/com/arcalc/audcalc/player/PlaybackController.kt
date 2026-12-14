@@ -283,6 +283,12 @@ class PlaybackController(
         _loopBMs.value = null
     }
 
+    fun playList(tracks: List<Track>, startIndex: Int = 0) {
+        if (tracks.isEmpty()) return
+        val idx = startIndex.coerceIn(0, tracks.lastIndex)
+        playTrack(tracks[idx], contextList = tracks, startIndex = idx)
+    }
+
     fun playTrack(
         track: Track,
         contextList: List<Track>? = null,
