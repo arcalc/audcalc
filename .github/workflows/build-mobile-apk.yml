@@ -1,4 +1,4 @@
-name: Android Build & Release (Azkare Mobile)
+name: Build Mobile APK (audcalc)
 
 on:
   push:
@@ -23,10 +23,12 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Sync bundled assets from data/adhkar
+      - name: Sync bundled suggestions assets
         run: |
-          mkdir -p mobile/app/src/main/assets/adhkar
-          cp -f data/adhkar/*.json mobile/app/src/main/assets/adhkar/
+          mkdir -p mobile/app/src/main/assets
+          if [ -d suggestions ]; then
+            cp -f suggestions/*.json mobile/app/src/main/assets/
+          fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -38,50 +40,60 @@ jobs:
       - name: Generate CI Release Keystore
         run: |
           keytool -genkeypair -v \
-            -keystore /tmp/azkare-release.keystore \
-            -alias azkare \
+            -keystore /tmp/audcalc-release.keystore \
+            -alias audcalc \
             -keyalg RSA \
             -keysize 2048 \
             -validity 10000 \
-            -storepass azkare123 \
-            -keypass azkare123 \
-            -dname "CN=Azkare, OU=Mobile, O=arcalc, L=Asyut, C=EG"
+            -storepass audcalc123 \
+            -keypass audcalc123 \
+            -dname "CN=audcalc, OU=Mobile, O=arcalc, L=Asyut, C=EG"
 
-      - name: Build Debug APK
-        working-directory: mobile
-        run: ./gradlew :app:assembleDebug --stacktrace
-
-      - name: Build Signed Release APK
+      - name: Build Debug and Release APKs
         working-directory: mobile
         env:
-          AZKARE_KEYSTORE_PATH: /tmp/azkare-release.keystore
-          AZKARE_KEYSTORE_PASS: azkare123
-          AZKARE_KEY_ALIAS: azkare
-          AZKARE_KEY_PASS: azkare123
-        run: ./gradlew :app:assembleRelease --stacktrace
+          AUDCALC_KEYSTORE_PATH: /tmp/audcalc-release.keystore
+          AUDCALC_KEYSTORE_PASS: audcalc123
+          AUDCALC_KEY_ALIAS: audcalc
+          AUDCALC_KEY_PASS: audcalc123
+        run: ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
 
-      - name: Prepare azkare-app.apk
+      - name: Prepare and Sign audcalc-app.apk
         run: |
-          cp mobile/app/build/outputs/apk/release/app-release.apk azkare-app.apk
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          if [ -f mobile/app/build/outputs/apk/release/app-release.apk ]; then
+            cp mobile/app/build/outputs/apk/release/app-release.apk audcalc-app.apk
+          else
+            "$BUILD_TOOLS/zipalign" -f -p 4 \
+              mobile/app/build/outputs/apk/release/app-release-unsigned.apk \
+              /tmp/audcalc-aligned.apk
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks /tmp/audcalc-release.keystore \
+              --ks-pass pass:audcalc123 \
+              --ks-key-alias audcalc \
+              --key-pass pass:audcalc123 \
+              --out audcalc-app.apk \
+              /tmp/audcalc-aligned.apk
+          fi
 
-      - name: Upload azkare-app.apk artifact
+      - name: Upload audcalc-app.apk artifact
         uses: actions/upload-artifact@v4
         with:
-          name: azkare-app-apk
-          path: azkare-app.apk
+          name: audcalc-app-apk
+          path: audcalc-app.apk
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: azkare-debug-apk
+          name: audcalc-debug-apk
           path: mobile/app/build/outputs/apk/debug/*.apk
 
-      - name: Publish GitHub Release (latest)
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
-          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'Azkare Android (Latest)' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'audcalc Android (Latest)' }}
           make_latest: true
           generate_release_notes: true
           files: |
-            azkare-app.apk
+            audcalc-app.apk
