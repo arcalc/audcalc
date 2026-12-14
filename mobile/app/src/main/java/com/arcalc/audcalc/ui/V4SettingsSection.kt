@@ -144,7 +144,7 @@ fun V4SettingsSection(vm: AudcalcViewModel, strings: AppStrings) {
         onToggle = { expUiTabs = !expUiTabs }
     ) {
         SettingsSwitchLine(
-            title = if (isAr) "إظهار الكلمات والملاحظات في المشغل" else "Show Lyrics / Notes in Player",
+            label = if (isAr) "إظهار الكلمات والملاحظات في المشغل" else "Show Lyrics / Notes in Player",
             checked = showLyrics,
             onCheckedChange = { vm.settings.setShowLyricsInPlayer(it) }
         )

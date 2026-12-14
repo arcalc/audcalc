@@ -333,6 +333,15 @@ Track YtDlpEngine::trackFromJson(const QJsonObject& obj, Source hint)
         t.coverUrl = QUrl(obj.value(QStringLiteral("thumbnail")).toString());
         t.hasVideo = true;
         break;
+    case Source::ArchiveOrg:
+    case Source::MP3Quran:
+    case Source::QuranicAudio:
+    case Source::Islamway:
+    case Source::CustomRepo:
+        t.webUrl = QUrl(page);
+        t.coverUrl = QUrl(obj.value(QStringLiteral("thumbnail")).toString());
+        t.hasVideo = false;
+        break;
     }
 
     if (!t.webUrl.isValid() || t.webUrl.isEmpty()) {

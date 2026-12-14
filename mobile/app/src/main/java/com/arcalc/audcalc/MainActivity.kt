@@ -42,6 +42,12 @@ import com.arcalc.audcalc.ui.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private data class DrawerEntry(
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val onClick: () -> Unit
+)
+
 class MainActivity : ComponentActivity() {
     private val vm: AudcalcViewModel by viewModels()
     private var inPipModeState = mutableStateOf(false)
@@ -260,20 +266,20 @@ private fun AudcalcRootScreen(
                 HorizontalDivider()
                 val isAr = strings.isRtl
                 val drawerItems = listOf(
-                    Triple(if (isAr) "الرئيسية" else "Home", Icons.Default.Home) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(0) } },
-                    Triple(if (isAr) "اكتشف (القرآن والدروس)" else "Discover (Quran & Lectures)", Icons.Default.Explore) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(1) } },
-                    Triple(if (isAr) "البحث الشامل" else "Search", Icons.Default.Search) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(2) } },
-                    Triple(if (isAr) "المكتبة والتنزيلات" else "Offline Downloads & Library", Icons.Default.LibraryMusic) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(3) } },
-                    Triple(if (isAr) "قائمة الانتظار" else "Queue", Icons.Default.QueueMusic) { uiScope.launch { drawerState.close(); showQueue = true } },
-                    Triple(if (isAr) "مؤقت النوم والمعادل" else "Sleep Timer & EQ", Icons.Default.GraphicEq) { uiScope.launch { drawerState.close(); showEq = true } },
-                    Triple(if (isAr) "الإعدادات" else "Settings", Icons.Default.Settings) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(4) } }
+                    DrawerEntry(if (isAr) "الرئيسية" else "Home", Icons.Default.Home) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(0) } },
+                    DrawerEntry(if (isAr) "اكتشف (القرآن والدروس)" else "Discover (Quran & Lectures)", Icons.Default.Explore) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(1) } },
+                    DrawerEntry(if (isAr) "البحث الشامل" else "Search", Icons.Default.Search) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(2) } },
+                    DrawerEntry(if (isAr) "المكتبة والتنزيلات" else "Offline Downloads & Library", Icons.Default.LibraryMusic) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(3) } },
+                    DrawerEntry(if (isAr) "قائمة الانتظار" else "Queue", Icons.AutoMirrored.Filled.QueueMusic) { uiScope.launch { drawerState.close(); showQueue = true } },
+                    DrawerEntry(if (isAr) "مؤقت النوم والمعادل" else "Sleep Timer & EQ", Icons.Default.GraphicEq) { uiScope.launch { drawerState.close(); showEq = true } },
+                    DrawerEntry(if (isAr) "الإعدادات" else "Settings", Icons.Default.Settings) { uiScope.launch { drawerState.close(); pagerState.animateScrollToPage(4) } }
                 )
-                drawerItems.forEach { (label, icon, action) ->
+                for (entry in drawerItems) {
                     NavigationDrawerItem(
-                        label = { Text(label) },
+                        label = { Text(entry.label) },
                         selected = false,
-                        onClick = action,
-                        icon = { Icon(icon, contentDescription = null) },
+                        onClick = entry.onClick,
+                        icon = { Icon(entry.icon, contentDescription = null) },
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
                 }
@@ -293,7 +299,7 @@ private fun AudcalcRootScreen(
                             shape = MaterialTheme.shapes.small
                         ) {
                             Text(
-                                "v3.7.0",
+                                "v4.0.0",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

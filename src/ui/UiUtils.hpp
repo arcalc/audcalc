@@ -30,11 +30,16 @@ inline QString formatTime(qint64 ms)
 inline QString sourceBadge(Source s)
 {
     switch (s) {
-    case Source::YouTube:    return QStringLiteral("YT");
+    case Source::YouTube:      return QStringLiteral("YT");
     case Source::YouTubeMusic: return QStringLiteral("YM");
-    case Source::SoundCloud: return QStringLiteral("SC");
-    case Source::Spotify:    return QStringLiteral("SP");
-    case Source::Local:      return QStringLiteral("LC");
+    case Source::SoundCloud:   return QStringLiteral("SC");
+    case Source::Spotify:      return QStringLiteral("SP");
+    case Source::Local:        return QStringLiteral("LC");
+    case Source::ArchiveOrg:   return QStringLiteral("IA");
+    case Source::MP3Quran:     return QStringLiteral("MQ");
+    case Source::QuranicAudio: return QStringLiteral("QA");
+    case Source::Islamway:     return QStringLiteral("IW");
+    case Source::CustomRepo:   return QStringLiteral("CR");
     }
     return QStringLiteral("??");
 }
@@ -42,11 +47,16 @@ inline QString sourceBadge(Source s)
 inline QColor sourceColor(Source s)
 {
     switch (s) {
-    case Source::YouTube:    return QColor(0xD9, 0x3A, 0x2F);
+    case Source::YouTube:      return QColor(0xD9, 0x3A, 0x2F);
     case Source::YouTubeMusic: return QColor(0xC2, 0x1F, 0x3A);
-    case Source::SoundCloud: return QColor(0xE8, 0x6A, 0x10);
-    case Source::Spotify:    return QColor(0x1E, 0x9E, 0x4F);
-    case Source::Local:      return QColor(0x80, 0x80, 0x80);
+    case Source::SoundCloud:   return QColor(0xE8, 0x6A, 0x10);
+    case Source::Spotify:      return QColor(0x1E, 0x9E, 0x4F);
+    case Source::Local:        return QColor(0x80, 0x80, 0x80);
+    case Source::ArchiveOrg:   return QColor(0x4A, 0x76, 0xA8);
+    case Source::MP3Quran:     return QColor(0x1E, 0x7A, 0x6D);
+    case Source::QuranicAudio: return QColor(0x2B, 0x6C, 0xB0);
+    case Source::Islamway:     return QColor(0x6B, 0x46, 0xC1);
+    case Source::CustomRepo:   return QColor(0x71, 0x80, 0x96);
     }
     return QColor(0x80, 0x80, 0x80);
 }

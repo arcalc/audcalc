@@ -664,7 +664,7 @@ fun NowPlayingDialog(
                                 val next = NatureSoundType.entries[(natureSoundType.ordinal + 1) % NatureSoundType.entries.size]
                                 vm.settings.setNatureSoundType(next)
                             },
-                            label = { Text("Nature: ${natureSoundType.label}", maxLines = 1) },
+                            label = { Text(if (strings.isRtl) natureSoundType.labelAr else "Nature: ${natureSoundType.labelEn}", maxLines = 1) },
                             leadingIcon = { Icon(Icons.Default.Forest, null, modifier = Modifier.size(16.dp)) }
                         )
                     }

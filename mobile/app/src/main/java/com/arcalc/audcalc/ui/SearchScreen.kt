@@ -50,6 +50,7 @@ fun SearchScreen(
         SearchFilter.ALL -> strings.allSources
         SearchFilter.QURAN -> strings.quranFilter
         SearchFilter.YOUTUBE -> Source.YouTube.displayName
+        SearchFilter.ARCHIVE_ORG -> Source.ArchiveOrg.displayName
         SearchFilter.SOUNDCLOUD -> Source.SoundCloud.displayName
         SearchFilter.SPOTIFY -> Source.Spotify.displayName
         SearchFilter.LOCAL -> strings.localFilter

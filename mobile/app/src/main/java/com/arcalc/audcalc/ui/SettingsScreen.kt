@@ -49,7 +49,6 @@ fun SettingsScreen(
     var expandPlayer by rememberSaveable { mutableStateOf(false) }
     var expandAudio by rememberSaveable { mutableStateOf(false) }
     var expandFiltering by rememberSaveable { mutableStateOf(false) }
-    var expandMushaf by rememberSaveable { mutableStateOf(false) }
     var expandDownloads by rememberSaveable { mutableStateOf(false) }
     var expandAbout by rememberSaveable { mutableStateOf(true) }
 
@@ -178,19 +177,6 @@ fun SettingsScreen(
             }
         }
 
-        // 5. Mushaf & Recitations
-        if (matches("mushaf", "quran", "reciter", "tafsir", "riwayah", "lyrics", "المصحف", "القرآن", "التلاوات", "التفسير")) {
-            SettingsCategoryCard(
-                title = if (isAr) "المصحف والتلاوات" else "Mushaf & Recitations",
-                subtitle = if (isAr) "الرواية، القرّاء المميزون، التفسير وحجم الخط" else "Riwayah, featured reciters, Tafsir, Quran font",
-                icon = Icons.Default.MenuBook,
-                expanded = expandMushaf || q.isNotBlank(),
-                onToggle = { expandMushaf = !expandMushaf }
-            ) {
-                MushafCategoryContent(vm = vm, strings = strings)
-            }
-        }
-
         // 6. Downloads, Storage & Backup
         if (matches("download", "storage", "cache", "backup", "restore", "التحميلات", "التخزين", "النسخ", "الكاش")) {
             SettingsCategoryCard(
@@ -203,7 +189,7 @@ fun SettingsScreen(
                 DownloadsBackupCategoryContent(
                     vm = vm,
                     strings = strings,
-                    onExportBackup = { backupExportLauncher.launch("audcalc-v3.7.0.audcalc-backup.json") },
+                    onExportBackup = { backupExportLauncher.launch("audcalc-v4.0.0.audcalc-backup.json") },
                     onImportBackup = { backupImportLauncher.launch(arrayOf("application/json", "*/*")) }
                 )
             }
@@ -214,7 +200,7 @@ fun SettingsScreen(
             val devUrl = "https://arcalc.github.io/arcalc/"
             SettingsCategoryCard(
                 title = if (isAr) "حول التطبيق والمطور" else "About & Developer",
-                subtitle = "audcalc Mobile v3.7.0 • mahmoud elsheikh (arcalc)",
+                subtitle = "audcalc Mobile v4.0.0 • mahmoud elsheikh (arcalc)",
                 icon = Icons.Default.Info,
                 expanded = expandAbout || q.isNotBlank(),
                 onToggle = { expandAbout = !expandAbout }
@@ -235,7 +221,7 @@ fun SettingsScreen(
                                 shape = RoundedCornerShape(6.dp)
                             ) {
                                 Text(
-                                    "audcalc Mobile v3.7.0",
+                                    "audcalc Mobile v4.0.0",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.SemiBold,

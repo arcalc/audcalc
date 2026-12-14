@@ -15,7 +15,7 @@ class AudcalcV4Test {
 
     @Test
     fun parseQuranAndLecturesSuggestionsJson() {
-        val quranFile = File("app/src/main/assets/quran_suggestions.json")
+        val quranFile = listOf(File("src/main/assets/quran_suggestions.json"), File("app/src/main/assets/quran_suggestions.json")).first { it.exists() }
         assertTrue("quran_suggestions.json asset must exist", quranFile.exists())
         val qBundle = SuggestionsSyncManager.parseBundle(quranFile.readText(Charsets.UTF_8))
         assertEquals(2, qBundle.playlists.size)
@@ -23,7 +23,7 @@ class AudcalcV4Test {
         assertTrue(qBundle.playlists.any { it.id == "PLCbNqMB0sRYY" })
         assertTrue(qBundle.items.isNotEmpty())
 
-        val lecFile = File("app/src/main/assets/lectures_suggestions.json")
+        val lecFile = listOf(File("src/main/assets/lectures_suggestions.json"), File("app/src/main/assets/lectures_suggestions.json")).first { it.exists() }
         assertTrue("lectures_suggestions.json asset must exist", lecFile.exists())
         val lBundle = SuggestionsSyncManager.parseBundle(lecFile.readText(Charsets.UTF_8))
         assertEquals(1, lBundle.playlists.size)
